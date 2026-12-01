@@ -1,6 +1,20 @@
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+
+    <!-- Nutzungsdaten anderer Apps lesen. Wird NICHT per Dialog erteilt,
+         sondern vom Nutzer unter Einstellungen > Nutzungszugriff. -->
+    <uses-permission
+        android:name="android.permission.PACKAGE_USAGE_STATS"
+        tools:ignore="ProtectedPermissions" />
+
+    <!-- Namen aller installierten Apps anzeigen (ab Android 11 nötig).
+         Muss vor einem Play-Store-Release begründet werden. -->
+    <uses-permission
+        android:name="android.permission.QUERY_ALL_PACKAGES"
+        tools:ignore="QueryAllPackagesPermission" />
+
     <application
-        android:label="tracking_app"
+        android:label="Tracking-App"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher">
         <activity

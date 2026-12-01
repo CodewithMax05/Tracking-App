@@ -36,7 +36,30 @@ Kurzfassung für Claude. Ausführliches Konzept: `docs/KONZEPT.md` (PDF: `docs/K
 
 M0 Machbarkeitstest → M1 Erfassung → M2 Session-Engine → M3 Dashboard → M4 Auswertungen → M5 Hintergrund erweitert → M6 Release → (M7 iOS, M8 Sync-Backend optional)
 
-Aktueller Stand: Projekt angelegt (`flutter create`), noch kein eigener Code. Nächster Schritt: M0.
+Aktueller Stand (01.12.2026): **M0 erledigt.** Nächster Schritt: M1 (Erfassung + drift + WorkManager).
+
+### Ergebnisse M0
+
+- UsageEvents funktionieren im Emulator (Pixel 8 Pro, API 36). Unsere Aktiv-Zeiten stimmen sekundengenau mit den Tageswerten des Systems überein.
+- Foreground-Service-Events (Start/Stop) kommen an und lassen sich als Hintergrundzeit auswerten.
+- Falle: `queryAndAggregateUsageStats()` mischt Wochen-/Monats-Buckets ein → falsche Vergleichswerte. Für Vergleiche nur `queryUsageStats(INTERVAL_DAILY)` mit Buckets innerhalb des Zeitraums nutzen.
+- Emulator läuft in UTC (GMT), nicht in deutscher Zeit – beim Vergleichen von Uhrzeiten beachten.
+- Noch nicht auf echtem Handy getestet.
+
+## Code-Struktur
+
+- `android/.../UsageCollector.kt` – liest Events, Tages-Statistik, App-Namen
+- `android/.../MainActivity.kt` – MethodChannel `com.codewithmax.tracking_app/usage` (Abfragen laufen im Hintergrund-Thread)
+- `lib/usage/usage_models.dart` – Event-Typen und Modelle
+- `lib/usage/usage_channel.dart` – Dart-Seite des Channels
+- `lib/usage/session_builder.dart` – Session-Engine (reines Dart, getestet in `test/session_builder_test.dart`)
+- `lib/screens/home_screen.dart` – M0-Testoberfläche (Übersicht / Sitzungen / Events)
+
+## Technische Hinweise
+
+- Flutter 3.50: Material-Widgets kommen aus `package:material_ui/material_ui.dart`, **nicht** mehr aus `package:flutter/material.dart` (deprecated).
+- Android SDK liegt unter `C:\Android\Sdk` (adb: `C:\Android\Sdk\platform-toolsdb.exe`, ggf. nicht im PATH). AVD: `Pixel_8_Pro`.
+- Gradle-Build aus Claudes Shell braucht `JAVA_TOOL_OPTIONS=-Djdk.net.unixdomain.tmpdir=C:\Android` (sonst "Unable to establish loopback connection"); betrifft nur Claudes Umgebung.
 
 ## Hinweise für die Arbeit
 

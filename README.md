@@ -2,7 +2,7 @@
 
 Flutter-App, die erfasst, wie viel Zeit man in welcher App verbringt, und das grafisch auswertet. Unterscheidet zwischen aktiver Nutzung und Hintergrund-Nutzung (Musik, Navigation usw.). Alle Daten bleiben lokal auf dem Gerät.
 
-**Status:** Konzeptphase / Projekt angelegt
+**Status:** M0 (Machbarkeitstest) abgeschlossen
 
 ## Doku
 
@@ -22,7 +22,7 @@ flutter pub get
 flutter run
 ```
 
-Im Emulator die Berechtigung "Nutzungszugriff" per adb freigeben:
+Im Emulator die Berechtigung "Nutzungszugriff" per adb freigeben (App muss vorher installiert sein; adb liegt unter `C:\Android\Sdk\platform-tools`):
 
 ```powershell
 adb shell appops set com.codewithmax.tracking_app GET_USAGE_STATS allow
