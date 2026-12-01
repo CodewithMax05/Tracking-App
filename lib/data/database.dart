@@ -30,8 +30,58 @@ class Apps extends Table {
   IntColumn get category => integer().withDefault(const Constant(-1))();
   BoolColumn get isSystem => boolean().withDefault(const Constant(false))();
 
+  /// Standard-Startbildschirm (seit Schema 2)
+  BoolColumn get isLauncher => boolean().withDefault(const Constant(false))();
+
   @override
   Set<Column> get primaryKey => {packageName};
+}
+
+/// Berechnete Sitzungen, pro Tag zugeschnitten (seit Schema 2).
+/// Wird aus [RawEvents] neu berechnet und kann jederzeit gelöscht werden.
+@DataClassName('StoredSession')
+@TableIndex(name: 'sessions_day', columns: {#dayKey})
+class Sessions extends Table {
+  IntColumn get id => integer().autoIncrement()();
+
+  /// Tag als Zahl, z. B. 20261201
+  IntColumn get dayKey => integer()();
+  TextColumn get packageName => text()();
+  IntColumn get start => integer()();
+  IntColumn get end => integer()();
+
+  /// 0 = aktiv, 1 = Hintergrund-Dienst (Index von SessionType)
+  IntColumn get type => integer()();
+}
+
+/// Tageswerte pro App (seit Schema 2).
+@DataClassName('DailyAppStat')
+class DailyAppStats extends Table {
+  IntColumn get dayKey => integer()();
+  TextColumn get packageName => text()();
+  IntColumn get activeMs => integer()();
+  IntColumn get serviceMs => integer()();
+  IntColumn get launches => integer()();
+
+  @override
+  Set<Column> get primaryKey => {dayKey, packageName};
+}
+
+/// Tageswerte gesamt (seit Schema 2).
+@DataClassName('DailyStat')
+class DailyStats extends Table {
+  IntColumn get dayKey => integer()();
+  IntColumn get screenOnMs => integer()();
+
+  /// Aktive Zeit aller Apps ohne Startbildschirm, Überlappungen einfach gezählt
+  IntColumn get appTimeMs => integer()();
+  IntColumn get unlocks => integer()();
+
+  /// Wann berechnet (ms seit 1970)
+  IntColumn get computedAt => integer()();
+
+  @override
+  Set<Column> get primaryKey => {dayKey};
 }
 
 /// Einfache Schlüssel/Wert-Ablage, z. B. Zeitpunkt der letzten Sammlung.
@@ -52,12 +102,14 @@ class HarvestInfo {
   const HarvestInfo(this.time, this.source, this.inserted);
 }
 
-@DriftDatabase(tables: [RawEvents, Apps, Meta])
+@DriftDatabase(tables: [RawEvents, Apps, Meta, Sessions, DailyAppStats, DailyStats])
 class AppDatabase extends _$AppDatabase {
   AppDatabase([QueryExecutor? executor]) : super(executor ?? _openConnection());
 
+  /// Bei jeder Änderung an den Tabellen erhöhen und unten in [migration]
+  /// den Schritt ergänzen. 1 = M1, 2 = M2 (Sitzungen, Tageswerte, Launcher).
   @override
-  int get schemaVersion => 1;
+  int get schemaVersion => 2;
 
   static QueryExecutor _openConnection() => driftDatabase(
         name: 'tracking',
@@ -67,6 +119,18 @@ class AppDatabase extends _$AppDatabase {
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
+        onCreate: (m) => m.createAll(),
+        onUpgrade: (m, from, to) async {
+          if (from < 2) {
+            await m.addColumn(apps, apps.isLauncher);
+            await m.createTable(sessions);
+            await m.createTable(dailyAppStats);
+            await m.createTable(dailyStats);
+            // App-Infos sind nur ein Zwischenspeicher: löschen, damit sie
+            // beim nächsten Sammeln mit Launcher-Flag neu geholt werden
+            await delete(apps).go();
+          }
+        },
         beforeOpen: (details) async {
           // WAL erlaubt gleichzeitiges Lesen und Schreiben
           await customStatement('PRAGMA journal_mode = WAL');
@@ -113,6 +177,23 @@ class AppDatabase extends _$AppDatabase {
         .toList();
   }
 
+  /// Die ersten [limit] Events ab [from] (einschließlich).
+  Future<List<UsageEvent>> eventsFrom(DateTime from, {int limit = 50}) async {
+    final rows = await (select(rawEvents)
+          ..where((t) => t.timestamp.isBiggerOrEqualValue(from.millisecondsSinceEpoch))
+          ..orderBy([(t) => OrderingTerm.asc(t.timestamp), (t) => OrderingTerm.asc(t.id)])
+          ..limit(limit))
+        .get();
+    return rows
+        .map((r) => UsageEvent(
+              package: r.packageName,
+              className: r.className.isEmpty ? null : r.className,
+              type: r.type,
+              time: DateTime.fromMillisecondsSinceEpoch(r.timestamp),
+            ))
+        .toList();
+  }
+
   Future<int> eventCount() async {
     final count = rawEvents.id.count();
     final row = await (selectOnly(rawEvents)..addColumns([count])).getSingle();
@@ -133,8 +214,18 @@ class AppDatabase extends _$AppDatabase {
     final rows = await select(apps).get();
     return {
       for (final r in rows)
-        r.packageName: AppInfo(label: r.label, category: r.category, isSystem: r.isSystem),
+        r.packageName: AppInfo(
+          label: r.label,
+          category: r.category,
+          isSystem: r.isSystem,
+          isLauncher: r.isLauncher,
+        ),
     };
+  }
+
+  Future<Set<String>> launcherPackages() async {
+    final rows = await (select(apps)..where((t) => t.isLauncher.equals(true))).get();
+    return rows.map((r) => r.packageName).toSet();
   }
 
   Future<void> upsertApps(Map<String, AppInfo> infos) async {
@@ -146,9 +237,47 @@ class AppDatabase extends _$AppDatabase {
               label: e.value.label,
               category: Value(e.value.category),
               isSystem: Value(e.value.isSystem),
+              isLauncher: Value(e.value.isLauncher),
             )),
       );
     });
+  }
+
+  // ---------- Tageswerte ----------
+
+  /// Ersetzt alle berechneten Werte eines Tages.
+  Future<void> replaceDay({
+    required int dayKey,
+    required DailyStatsCompanion total,
+    required List<DailyAppStatsCompanion> perApp,
+    required List<SessionsCompanion> daySessions,
+  }) async {
+    await transaction(() async {
+      await (delete(sessions)..where((t) => t.dayKey.equals(dayKey))).go();
+      await (delete(dailyAppStats)..where((t) => t.dayKey.equals(dayKey))).go();
+      await batch((b) {
+        b.insertAll(sessions, daySessions);
+        b.insertAll(dailyAppStats, perApp);
+      });
+      await into(dailyStats).insertOnConflictUpdate(total);
+    });
+  }
+
+  Future<DailyStat?> dailyStat(int dayKey) =>
+      (select(dailyStats)..where((t) => t.dayKey.equals(dayKey))).getSingleOrNull();
+
+  Future<List<DailyAppStat>> dailyAppStatsOf(int dayKey) =>
+      (select(dailyAppStats)..where((t) => t.dayKey.equals(dayKey))).get();
+
+  Future<List<StoredSession>> sessionsOf(int dayKey) => (select(sessions)
+        ..where((t) => t.dayKey.equals(dayKey))
+        ..orderBy([(t) => OrderingTerm.asc(t.start)]))
+      .get();
+
+  /// Tage, für die schon Tageswerte berechnet sind.
+  Future<Set<int>> computedDays() async {
+    final rows = await (selectOnly(dailyStats)..addColumns([dailyStats.dayKey])).get();
+    return rows.map((r) => r.read(dailyStats.dayKey)!).toSet();
   }
 
   /// Pakete, die in Events vorkommen, aber noch keinen Eintrag in [apps] haben.

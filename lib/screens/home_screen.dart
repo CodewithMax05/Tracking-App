@@ -5,11 +5,11 @@ import '../background/background_tasks.dart';
 import '../data/database.dart';
 import '../data/harvester.dart';
 import '../usage/session_builder.dart';
+import '../util/days.dart';
 import '../util/format.dart';
 import 'permission_screen.dart';
 
-/// Testoberfläche (M0/M1): zeigt gespeicherte Daten eines Tages und unsere
-/// Auswertung.
+/// Testoberfläche (M0–M2): zeigt die vorberechneten Werte eines Tages.
 class HomeScreen extends StatefulWidget {
   final AppDatabase db;
 
@@ -25,21 +25,26 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
 
   bool? _hasPermission;
   bool _loading = false;
+  bool _loadedOnce = false;
   String? _error;
 
-  DateTime _day = _dateOnly(DateTime.now());
+  DateTime _day = dayStart(DateTime.now());
+
+  // Vorberechnete Werte des Tages
+  DailyStat? _dayStat;
+  List<DailyAppStat> _appStats = [];
+  List<StoredSession> _sessions = [];
+
+  // Roh-Events (Tab "Events") und Systemwerte zum Vergleich
   List<UsageEvent> _events = [];
   Map<String, AggregatedUsage> _system = {};
   Map<String, AppInfo> _apps = {};
-  UsageReport? _report;
 
   // Infos zur Datenbank
   int _storedEvents = 0;
   DateTime? _oldest;
   HarvestInfo? _lastHarvest;
   DateTime? _lastBackground;
-
-  static DateTime _dateOnly(DateTime t) => DateTime(t.year, t.month, t.day);
 
   @override
   void initState() {
@@ -67,7 +72,8 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     if (ok) await _harvestAndLoad();
   }
 
-  /// Neue Events von Android holen, dann den gewählten Tag anzeigen.
+  /// Neue Events von Android holen (berechnet auch die Tageswerte neu),
+  /// dann den gewählten Tag anzeigen.
   Future<void> _harvestAndLoad() async {
     if (_loading) return;
     setState(() {
@@ -94,10 +100,14 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   Future<void> _loadDay() async {
     final db = widget.db;
     final start = _day;
-    final dayEnd = start.add(const Duration(days: 1));
+    final dayEnd = nextDay(start);
     final now = DateTime.now();
     final end = now.isBefore(dayEnd) ? now : dayEnd;
+    final key = dayKey(start);
 
+    final dayStat = await db.dailyStat(key);
+    final appStats = await db.dailyAppStatsOf(key);
+    final sessions = await db.sessionsOf(key);
     final events = await db.eventsBetween(start, end);
     // Vergleichswerte des Systems (für ältere Tage oft nicht mehr vorhanden)
     final system = await _collector.queryAggregated(start, end);
@@ -110,22 +120,23 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
 
     if (!mounted) return;
     setState(() {
+      _dayStat = dayStat;
+      _appStats = appStats;
+      _sessions = sessions;
       _events = events;
-      _report = buildReport(events, start, end);
       _system = {for (final s in system) s.package: s};
       _apps = apps;
       _storedEvents = storedEvents;
       _oldest = oldest;
       _lastHarvest = lastHarvest;
       _lastBackground = lastBackground;
+      _loadedOnce = true;
     });
   }
 
   Future<void> _changeDay(int delta) async {
-    final next = _day.add(Duration(days: delta));
-    final today = _dateOnly(DateTime.now());
-    final first = _oldest == null ? today : _dateOnly(_oldest!);
-    if (next.isAfter(today) || next.isBefore(first)) return;
+    final next = addDays(_day, delta);
+    if (next.isAfter(dayStart(DateTime.now())) || (delta < 0 && !_canGoBack)) return;
     setState(() {
       _day = next;
       _loading = true;
@@ -147,10 +158,9 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
 
   String _label(String pkg) => _apps[pkg]?.label ?? pkg;
 
-  bool get _canGoBack =>
-      _oldest != null && _day.isAfter(_dateOnly(_oldest!));
+  bool get _canGoBack => _oldest != null && _day.isAfter(dayStart(_oldest!));
 
-  bool get _canGoForward => _day.isBefore(_dateOnly(DateTime.now()));
+  bool get _canGoForward => _day.isBefore(dayStart(DateTime.now()));
 
   @override
   Widget build(BuildContext context) {
@@ -219,7 +229,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   }
 
   Widget _body() {
-    if (_loading && _report == null) {
+    if (_loading && !_loadedOnce) {
       return const Center(child: CircularProgressIndicator());
     }
     if (_error != null) {
@@ -230,11 +240,9 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
         ),
       );
     }
-    final report = _report;
-    if (report == null) return const SizedBox.shrink();
     return TabBarView(children: [
-      RefreshIndicator(onRefresh: _harvestAndLoad, child: _overview(report)),
-      _sessions(report),
+      RefreshIndicator(onRefresh: _harvestAndLoad, child: _overview()),
+      _sessionList(),
       _eventList(),
     ]);
   }
@@ -266,10 +274,11 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     );
   }
 
-  Widget _overview(UsageReport report) {
-    final apps = report.apps.values.toList()
-      ..sort((a, b) => (b.active + b.foregroundService)
-          .compareTo(a.active + a.foregroundService));
+  Widget _overview() {
+    final stat = _dayStat;
+    final apps = [..._appStats]
+      ..sort((a, b) => (b.activeMs + b.serviceMs).compareTo(a.activeMs + a.serviceMs));
+    Duration ms(int v) => Duration(milliseconds: v);
 
     return ListView(
       padding: const EdgeInsets.only(bottom: 24),
@@ -281,9 +290,10 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
             spacing: 8,
             runSpacing: 8,
             children: [
-              _StatCard('Bildschirm an', formatDuration(report.screenOn)),
-              _StatCard('Aktive App-Zeit', formatDuration(report.totalActive)),
-              _StatCard('Entsperrungen', '${report.unlocks}'),
+              _StatCard('Bildschirm an', formatDuration(ms(stat?.screenOnMs ?? 0))),
+              _StatCard('App-Zeit', formatDuration(ms(stat?.appTimeMs ?? 0)),
+                  hint: 'ohne Startbildschirm'),
+              _StatCard('Entsperrungen', '${stat?.unlocks ?? 0}'),
               _StatCard('Events (Tag)', '${_events.length}'),
             ],
           ),
@@ -298,43 +308,50 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     );
   }
 
-  Widget _appTile(AppUsageSummary a) {
-    final sys = _system[a.package];
-    final info = _apps[a.package];
+  Widget _appTile(DailyAppStat a) {
+    final sys = _system[a.packageName];
+    final info = _apps[a.packageName];
+    final active = Duration(milliseconds: a.activeMs);
+    final service = Duration(milliseconds: a.serviceMs);
     final sysService = sys?.foregroundService ?? Duration.zero;
     final lines = <String>[
-      'Aktiv: ${formatDuration(a.active)} · ${a.launches}× geöffnet',
+      'Aktiv: ${formatDuration(active)} · ${a.launches}× geöffnet',
       if (sys != null) 'System sagt: ${formatDuration(sys.foreground)} Vordergrund',
-      if (a.foregroundService > Duration.zero || sysService > Duration.zero)
-        'Hintergrund-Dienst: ${formatDuration(a.foregroundService)}'
+      if (service > Duration.zero || sysService > Duration.zero)
+        'Hintergrund-Dienst: ${formatDuration(service)}'
             '${sys != null ? ' (System: ${formatDuration(sysService)})' : ''}',
     ];
+    final tag = info?.isLauncher == true
+        ? 'Startbildschirm'
+        : (info?.isSystem == true ? 'System' : null);
     return ListTile(
-      title: Text(_label(a.package)),
+      title: Text(_label(a.packageName)),
       subtitle: Text(lines.join('\n')),
       isThreeLine: lines.length > 1,
-      trailing: info?.isSystem == true
-          ? const Chip(label: Text('System'), visualDensity: VisualDensity.compact)
-          : null,
+      trailing: tag == null
+          ? null
+          : Chip(label: Text(tag), visualDensity: VisualDensity.compact),
     );
   }
 
-  Widget _sessions(UsageReport report) {
-    final sessions = report.sessions.reversed.toList();
+  Widget _sessionList() {
+    final sessions = _sessions.reversed.toList();
     if (sessions.isEmpty) return const Center(child: Text('Keine Sitzungen.'));
     return ListView.separated(
       itemCount: sessions.length,
       separatorBuilder: (_, _) => const Divider(height: 1),
       itemBuilder: (context, i) {
         final s = sessions[i];
-        final isActive = s.type == SessionType.active;
+        final start = DateTime.fromMillisecondsSinceEpoch(s.start);
+        final end = DateTime.fromMillisecondsSinceEpoch(s.end);
+        final isActive = s.type == SessionType.active.index;
         return ListTile(
           dense: true,
           leading: Icon(isActive ? Icons.touch_app : Icons.headphones),
-          title: Text(_label(s.package)),
-          subtitle: Text('${formatTime(s.start)} – ${formatTime(s.end)} · '
+          title: Text(_label(s.packageName)),
+          subtitle: Text('${formatTime(start)} – ${formatTime(end)} · '
               '${isActive ? 'aktiv' : 'Hintergrund-Dienst'}'),
-          trailing: Text(formatDuration(s.duration)),
+          trailing: Text(formatDuration(end.difference(start))),
         );
       },
     );
@@ -363,8 +380,9 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
 class _StatCard extends StatelessWidget {
   final String label;
   final String value;
+  final String? hint;
 
-  const _StatCard(this.label, this.value);
+  const _StatCard(this.label, this.value, {this.hint});
 
   @override
   Widget build(BuildContext context) {
@@ -380,6 +398,10 @@ class _StatCard extends StatelessWidget {
               Text(label, style: theme.textTheme.labelMedium),
               const SizedBox(height: 4),
               Text(value, style: theme.textTheme.titleLarge),
+              if (hint != null)
+                Text(hint!,
+                    style: theme.textTheme.labelSmall
+                        ?.copyWith(color: theme.colorScheme.outline)),
             ],
           ),
         ),

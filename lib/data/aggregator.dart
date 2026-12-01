@@ -1,0 +1,116 @@
+import 'package:drift/drift.dart' show Value;
+import 'package:usage_collector/usage_collector.dart';
+
+import '../usage/session_builder.dart';
+import '../util/days.dart';
+import 'database.dart';
+
+/// Berechnet aus den Roh-Events Sitzungen und Tageswerte und speichert sie.
+///
+/// So muss die Oberfläche (später auch Wochen-/Monatsansichten) nicht jedes
+/// Mal alle Roh-Events neu auswerten.
+class DailyAggregator {
+  final AppDatabase db;
+
+  /// Events so weit vor Mitternacht mitladen, damit die Engine weiß, welche
+  /// Apps/Dienste um Mitternacht schon liefen.
+  static const lookback = Duration(hours: 12);
+
+  /// Bei jeder Änderung an der Rechenlogik (Session-Engine, Aggregation)
+  /// erhöhen. Dann werden beim nächsten Lauf alle Tage neu berechnet.
+  static const engineVersion = 3;
+
+  DailyAggregator(this.db);
+
+  /// Berechnet einen Tag neu. Für heute wird bis [now] gerechnet.
+  Future<void> recomputeDay(DateTime day, {required DateTime now}) async {
+    final start = dayStart(day);
+    final dayEnd = nextDay(start);
+    final end = now.isBefore(dayEnd) ? now : dayEnd;
+    if (!end.isAfter(start)) return;
+
+    final streamStart = start.subtract(lookback);
+    final events = await db.eventsBetween(streamStart, end);
+    final launchers = await db.launcherPackages();
+
+    // Blick nach vorn: die nächsten Events nach dem Tag mitgeben. Ist das ein
+    // Neustart oder kommt lange nichts, war das Gerät aus (z. B. Akku leer).
+    // Dann laufen offene Sitzungen nicht bis Mitternacht weiter, sondern
+    // enden beim letzten Lebenszeichen. Alles nach [end] wird abgeschnitten.
+    var streamEnd = end;
+    final ahead = await _nextBurstAfter(end);
+    if (ahead.isNotEmpty) {
+      events.addAll(ahead);
+      streamEnd = ahead.last.time;
+    }
+
+    final report = buildReport(events, start, end,
+        streamStart: streamStart,
+        streamEnd: streamEnd,
+        excludeFromAppTime: launchers);
+
+    final key = dayKey(start);
+    await db.replaceDay(
+      dayKey: key,
+      total: DailyStatsCompanion.insert(
+        dayKey: Value(key),
+        screenOnMs: report.screenOn.inMilliseconds,
+        appTimeMs: report.appTime.inMilliseconds,
+        unlocks: report.unlocks,
+        computedAt: now.millisecondsSinceEpoch,
+      ),
+      perApp: [
+        for (final a in report.apps.values)
+          DailyAppStatsCompanion.insert(
+            dayKey: key,
+            packageName: a.package,
+            activeMs: a.active.inMilliseconds,
+            serviceMs: a.foregroundService.inMilliseconds,
+            launches: a.launches,
+          ),
+      ],
+      daySessions: [
+        for (final s in report.sessions)
+          SessionsCompanion.insert(
+            dayKey: key,
+            packageName: s.package,
+            start: s.start.millisecondsSinceEpoch,
+            end: s.end.millisecondsSinceEpoch,
+            type: s.type.index,
+          ),
+      ],
+    );
+  }
+
+  /// Das nächste Event nach [t] und alle bis zu 60 s danach (damit ein
+  /// Boot-Block mit "Gerät an" vollständig ist).
+  Future<List<UsageEvent>> _nextBurstAfter(DateTime t) async {
+    final next = await db.eventsFrom(t);
+    if (next.isEmpty) return [];
+    final limit = next.first.time.add(const Duration(seconds: 60));
+    return next.where((e) => !e.time.isAfter(limit)).toList();
+  }
+
+  /// Berechnet alle Tage ab [changedFrom] bis heute neu, dazu alle Tage seit
+  /// dem ältesten Event, für die noch keine Werte existieren.
+  /// Gibt die Zahl der berechneten Tage zurück.
+  Future<int> update({required DateTime now, DateTime? changedFrom}) async {
+    final oldest = await db.oldestEvent();
+    if (oldest == null) return 0;
+
+    final versionChanged = await db.getMeta('engineVersion') != '$engineVersion';
+    final done = versionChanged ? <int>{} : await db.computedDays();
+    final days = <DateTime>{
+      for (final d in daysBetween(oldest, now))
+        if (!done.contains(dayKey(d))) d,
+      if (changedFrom != null)
+        ...daysBetween(changedFrom.isBefore(oldest) ? oldest : changedFrom, now),
+    };
+
+    for (final d in days) {
+      await recomputeDay(d, now: now);
+    }
+    if (versionChanged) await db.setMeta('engineVersion', '$engineVersion');
+    return days.length;
+  }
+}

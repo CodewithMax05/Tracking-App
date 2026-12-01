@@ -19,10 +19,32 @@ class Session {
 
   Duration get duration => end.difference(start);
 
-  Session copyWith({DateTime? end}) => Session(package, start, end ?? this.end, type);
+  Session copyWith({DateTime? start, DateTime? end}) =>
+      Session(package, start ?? this.start, end ?? this.end, type);
+
+  @override
+  bool operator ==(Object other) =>
+      other is Session &&
+      other.package == package &&
+      other.start == start &&
+      other.end == end &&
+      other.type == type;
+
+  @override
+  int get hashCode => Object.hash(package, start, end, type);
 
   @override
   String toString() => '$type $package ${start.toIso8601String()} - ${end.toIso8601String()}';
+}
+
+/// Ein Zeitraum ohne App-Bezug (z. B. Bildschirm an).
+class TimeSpan {
+  final DateTime start;
+  final DateTime end;
+
+  const TimeSpan(this.start, this.end);
+
+  Duration get duration => end.difference(start);
 }
 
 /// Zusammenfassung pro App.
@@ -42,32 +64,71 @@ class UsageReport {
   final Duration screenOn;
   final int unlocks;
 
+  /// Aktive Zeit aller Apps zusammen, ohne Überlappungen (Split-Screen,
+  /// Bild-im-Bild) doppelt zu zählen und ohne ausgeschlossene Pakete
+  /// (z. B. Startbildschirm).
+  final Duration appTime;
+
   const UsageReport({
     required this.sessions,
     required this.apps,
     required this.screenOn,
     required this.unlocks,
+    required this.appTime,
   });
-
-  Duration get totalActive =>
-      apps.values.fold(Duration.zero, (sum, a) => sum + a.active);
 }
+
+/// Rohes Ergebnis der Engine über den ganzen Event-Strom.
+class EngineResult {
+  final List<Session> sessions;
+  final List<TimeSpan> screenOn;
+  final List<DateTime> unlocks;
+
+  const EngineResult(this.sessions, this.screenOn, this.unlocks);
+}
+
+/// Sitzungen derselben App mit kleinerer Lücke werden verbunden
+/// (z. B. Wechsel zwischen zwei Activities derselben App).
+const defaultMergeGap = Duration(seconds: 2);
+
+/// Kürzere aktive Sitzungen sind meist nur Übergänge (App-Wechsel) und
+/// werden verworfen.
+const defaultMinActive = Duration(seconds: 1);
+
+/// Kommt so lange gar kein Event, lief das Gerät nicht (ausgeschaltet ohne
+/// "Gerät aus"-Event, Emulator-Snapshot, ...). Offene aktive Sitzungen und
+/// "Bildschirm an" enden dann beim letzten Event vor der Lücke.
+/// Annahme, auf echten Handys noch zu prüfen.
+const defaultMaxSilence = Duration(hours: 6);
+
+/// Wie [defaultMaxSilence], aber für Hintergrund-Dienste. Großzügiger, weil
+/// z. B. Einschlafmusik nachts lange ohne andere Events laufen kann.
+const defaultMaxServiceSilence = Duration(hours: 24);
 
 /// Baut aus den Roh-Events Sitzungen.
 ///
-/// [rangeStart]/[rangeEnd]: abgefragter Zeitraum. Offene Sitzungen werden an
-/// den Rändern abgeschnitten.
-/// [mergeGap]: Sitzungen derselben App mit kleinerer Lücke werden verbunden
-/// (z. B. Wechsel zwischen zwei Activities derselben App).
-UsageReport buildReport(
+/// [streamStart]/[streamEnd]: Zeitraum, den die Events abdecken. Offene
+/// Sitzungen werden an diesen Rändern abgeschnitten.
+EngineResult runEngine(
   List<UsageEvent> events,
-  DateTime rangeStart,
-  DateTime rangeEnd, {
-  Duration mergeGap = const Duration(seconds: 2),
+  DateTime streamStart,
+  DateTime streamEnd, {
+  Duration mergeGap = defaultMergeGap,
+  Duration minActive = defaultMinActive,
+  Duration maxSilence = defaultMaxSilence,
+  Duration maxServiceSilence = defaultMaxServiceSilence,
 }) {
-  final sorted = [...events]..sort((a, b) => a.time.compareTo(b.time));
+  // Stabil nach Zeit sortieren (Dart-Sortierung ist nicht stabil)
+  final indexed = [for (var i = 0; i < events.length; i++) (i, events[i])];
+  indexed.sort((a, b) {
+    final t = a.$2.time.compareTo(b.$2.time);
+    return t != 0 ? t : a.$1 - b.$1;
+  });
+  final ordered = _moveStartupsBeforeBootBurst([for (final x in indexed) x.$2]);
 
   final raw = <Session>[];
+  final screenOn = <TimeSpan>[];
+  final unlocks = <DateTime>[];
 
   // Aktive Sitzungen: pro App die Menge der gerade sichtbaren Activities
   final openActivities = <String, Set<String>>{};
@@ -79,9 +140,8 @@ UsageReport buildReport(
   final seenServices = <String>{};
 
   DateTime? screenOnSince;
-  var screenOn = Duration.zero;
   var screenSeen = false;
-  var unlocks = 0;
+  DateTime? lastEventTime;
 
   void closeActive(String pkg, DateTime t) {
     final since = activeSince.remove(pkg);
@@ -91,9 +151,41 @@ UsageReport buildReport(
     }
   }
 
-  for (final e in sorted) {
+  void closeAllActive(DateTime t) {
+    for (final p in activeSince.keys.toList()) {
+      closeActive(p, t);
+    }
+  }
+
+  void closeAllServices(DateTime t) {
+    serviceSince.forEach((key, since) {
+      if (t.isAfter(since)) {
+        raw.add(Session(_pkgOf(key), since, t, SessionType.foregroundService));
+      }
+    });
+    serviceSince.clear();
+  }
+
+  void closeScreen(DateTime t) {
+    final since = screenOnSince;
+    if (since != null && t.isAfter(since)) screenOn.add(TimeSpan(since, t));
+    screenOnSince = null;
+  }
+
+  for (final e in ordered) {
     final pkg = e.package;
     final cls = e.className ?? '';
+
+    // Lange Funkstille: Gerät lief in der Zwischenzeit nicht
+    final last = lastEventTime;
+    if (last != null) {
+      final silence = e.time.difference(last);
+      if (silence > maxSilence) {
+        closeAllActive(last);
+        closeScreen(last);
+      }
+      if (silence > maxServiceSilence) closeAllServices(last);
+    }
 
     switch (e.type) {
       case UsageEventType.activityResumed:
@@ -110,9 +202,9 @@ UsageReport buildReport(
         } else if (e.type == UsageEventType.activityPaused &&
             !seenPackages.contains(pkg)) {
           // Erstes Event dieser App ist ein PAUSED: Sie war schon vor
-          // Beginn des Zeitraums geöffnet.
-          if (e.time.isAfter(rangeStart)) {
-            raw.add(Session(pkg, rangeStart, e.time, SessionType.active));
+          // Beginn des Event-Stroms geöffnet.
+          if (e.time.isAfter(streamStart)) {
+            raw.add(Session(pkg, streamStart, e.time, SessionType.active));
           }
         }
         seenPackages.add(pkg);
@@ -124,7 +216,7 @@ UsageReport buildReport(
       case UsageEventType.foregroundServiceStop:
         final key = '$pkg/$cls';
         final since = serviceSince.remove(key) ??
-            (seenServices.contains(key) ? null : rangeStart);
+            (seenServices.contains(key) ? null : streamStart);
         if (since != null && e.time.isAfter(since)) {
           raw.add(Session(pkg, since, e.time, SessionType.foregroundService));
         }
@@ -135,59 +227,170 @@ UsageReport buildReport(
         screenSeen = true;
 
       case UsageEventType.screenNonInteractive:
-        final since = screenOnSince ?? (screenSeen ? null : rangeStart);
-        if (since != null) screenOn += e.time.difference(since);
-        screenOnSince = null;
+        if (screenOnSince == null && !screenSeen) screenOnSince = streamStart;
+        closeScreen(e.time);
         screenSeen = true;
         // Sicherheitsnetz: Fehlt ein PAUSED, beendet "Bildschirm aus" alles
-        for (final p in activeSince.keys.toList()) {
-          closeActive(p, e.time);
-        }
+        closeAllActive(e.time);
 
       case UsageEventType.deviceShutdown:
-        for (final p in activeSince.keys.toList()) {
-          closeActive(p, e.time);
-        }
-        serviceSince.clear();
-        if (screenOnSince != null) screenOn += e.time.difference(screenOnSince);
-        screenOnSince = null;
+        closeAllActive(e.time);
+        closeAllServices(e.time);
+        closeScreen(e.time);
+
+      case UsageEventType.deviceStartup:
+        // Kam vorher kein "Gerät aus" (Absturz, Akku leer), wissen wir nur,
+        // dass das Gerät spätestens beim letzten Event noch lief.
+        final t = lastEventTime ?? e.time;
+        closeAllActive(t);
+        closeAllServices(t);
+        closeScreen(t);
+        openActivities.clear();
 
       case UsageEventType.keyguardHidden:
-        unlocks++;
+        unlocks.add(e.time);
     }
+    lastEventTime = e.time;
   }
 
-  // Noch offene Sitzungen am Ende des Zeitraums abschneiden
-  for (final p in activeSince.keys.toList()) {
-    closeActive(p, rangeEnd);
-  }
-  serviceSince.forEach((key, since) {
-    final pkg = key.substring(0, key.indexOf('/'));
-    if (rangeEnd.isAfter(since)) {
-      raw.add(Session(pkg, since, rangeEnd, SessionType.foregroundService));
+  // Noch offene Sitzungen am Ende des Stroms abschneiden
+  closeAllActive(streamEnd);
+  closeAllServices(streamEnd);
+  closeScreen(streamEnd);
+
+  final sessions = _merge(raw, mergeGap)
+      .where((s) => s.type != SessionType.active || s.duration >= minActive)
+      .toList();
+
+  return EngineResult(sessions, screenOn, unlocks);
+}
+
+String _pkgOf(String serviceKey) => serviceKey.substring(0, serviceKey.indexOf('/'));
+
+/// Beim Booten schreibt Android einige Events (Konfiguration, Bildschirm an,
+/// Launcher geöffnet) schon kurz VOR dem Event "Gerät an". Damit die Engine
+/// den Neustart erkennt, bevor sie diese Events verarbeitet, wird "Gerät an"
+/// vor diesen Boot-Block verschoben.
+///
+/// Boot-Block = Events direkt vor "Gerät an" mit Lücken von höchstens
+/// [maxGap], insgesamt höchstens [maxBurst] lang.
+List<UsageEvent> _moveStartupsBeforeBootBurst(
+  List<UsageEvent> events, {
+  Duration maxGap = const Duration(seconds: 10),
+  Duration maxBurst = const Duration(seconds: 60),
+}) {
+  final list = [...events];
+  for (var k = 0; k < list.length; k++) {
+    final startup = list[k];
+    if (startup.type != UsageEventType.deviceStartup) continue;
+    var j = k;
+    while (j > 0 &&
+        list[j - 1].type != UsageEventType.deviceStartup &&
+        list[j - 1].type != UsageEventType.deviceShutdown &&
+        list[j].time.difference(list[j - 1].time) <= maxGap &&
+        startup.time.difference(list[j - 1].time) <= maxBurst) {
+      j--;
     }
-  });
-  if (screenOnSince != null) screenOn += rangeEnd.difference(screenOnSince);
+    if (j < k) {
+      list.removeAt(k);
+      list.insert(j, startup);
+    }
+  }
+  return list;
+}
 
-  final sessions = _merge(raw, mergeGap);
-
+/// Schneidet das Engine-Ergebnis auf [start, end) zu und fasst zusammen.
+///
+/// [excludeFromAppTime]: Pakete, die nicht in [UsageReport.appTime]
+/// einfließen (z. B. der Startbildschirm). Sie erscheinen trotzdem in
+/// [UsageReport.apps].
+UsageReport summarize(
+  EngineResult r,
+  DateTime start,
+  DateTime end, {
+  Set<String> excludeFromAppTime = const {},
+}) {
+  final sessions = <Session>[];
   final apps = <String, AppUsageSummary>{};
-  for (final s in sessions) {
+
+  for (final s in r.sessions) {
+    if (!s.end.isAfter(start) || !s.start.isBefore(end)) continue;
+    final clipped = s.copyWith(
+      start: s.start.isBefore(start) ? start : s.start,
+      end: s.end.isAfter(end) ? end : s.end,
+    );
+    sessions.add(clipped);
+
     final a = apps.putIfAbsent(s.package, () => AppUsageSummary(s.package));
     if (s.type == SessionType.active) {
-      a.active += s.duration;
-      a.launches++;
+      a.active += clipped.duration;
+      // Als "geöffnet" zählt nur, was in diesem Zeitraum begonnen hat
+      if (!s.start.isBefore(start)) a.launches++;
     } else {
-      a.foregroundService += s.duration;
+      a.foregroundService += clipped.duration;
     }
   }
+
+  var screenOn = Duration.zero;
+  for (final span in r.screenOn) {
+    final s = span.start.isBefore(start) ? start : span.start;
+    final e = span.end.isAfter(end) ? end : span.end;
+    if (e.isAfter(s)) screenOn += e.difference(s);
+  }
+
+  final unlocks =
+      r.unlocks.where((t) => !t.isBefore(start) && t.isBefore(end)).length;
+
+  final appTime = unionDuration(sessions
+      .where((s) =>
+          s.type == SessionType.active && !excludeFromAppTime.contains(s.package))
+      .map((s) => TimeSpan(s.start, s.end)));
 
   return UsageReport(
     sessions: sessions,
     apps: apps,
     screenOn: screenOn,
     unlocks: unlocks,
+    appTime: appTime,
   );
+}
+
+/// Kurzform: Engine laufen lassen und auf [rangeStart, rangeEnd) zuschneiden.
+///
+/// [streamStart]: ab wann [events] vorliegen. Liegt er vor [rangeStart]
+/// (Vorlauf), weiß die Engine, welche Apps um Mitternacht schon offen waren.
+/// [streamEnd]: bis wann [events] reichen (Standard: [rangeEnd]).
+UsageReport buildReport(
+  List<UsageEvent> events,
+  DateTime rangeStart,
+  DateTime rangeEnd, {
+  DateTime? streamStart,
+  DateTime? streamEnd,
+  Set<String> excludeFromAppTime = const {},
+  Duration mergeGap = defaultMergeGap,
+  Duration minActive = defaultMinActive,
+}) {
+  final r = runEngine(events, streamStart ?? rangeStart, streamEnd ?? rangeEnd,
+      mergeGap: mergeGap, minActive: minActive);
+  return summarize(r, rangeStart, rangeEnd, excludeFromAppTime: excludeFromAppTime);
+}
+
+/// Gesamtdauer mehrerer Zeiträume, Überlappungen nur einmal gezählt.
+Duration unionDuration(Iterable<TimeSpan> spans) {
+  final list = spans.toList()..sort((a, b) => a.start.compareTo(b.start));
+  var total = Duration.zero;
+  DateTime? curStart, curEnd;
+  for (final s in list) {
+    if (curEnd != null && !s.start.isAfter(curEnd)) {
+      if (s.end.isAfter(curEnd)) curEnd = s.end;
+    } else {
+      if (curStart != null) total += curEnd!.difference(curStart);
+      curStart = s.start;
+      curEnd = s.end;
+    }
+  }
+  if (curStart != null) total += curEnd!.difference(curStart);
+  return total;
 }
 
 /// Verbindet Sitzungen derselben App und Art, die sich überlappen oder nur

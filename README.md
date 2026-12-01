@@ -2,7 +2,7 @@
 
 Flutter-App, die erfasst, wie viel Zeit man in welcher App verbringt, und das grafisch auswertet. Unterscheidet zwischen aktiver Nutzung und Hintergrund-Nutzung (Musik, Navigation usw.). Alle Daten bleiben lokal auf dem Gerät.
 
-**Status:** M1 (Datenerfassung und Speicherung) abgeschlossen
+**Status:** M2 (Session-Engine und Tageswerte) abgeschlossen
 
 ## Doku
 

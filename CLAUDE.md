@@ -36,7 +36,7 @@ Kurzfassung für Claude. Ausführliches Konzept: `docs/KONZEPT.md` (PDF: `docs/K
 
 M0 Machbarkeitstest → M1 Erfassung → M2 Session-Engine → M3 Dashboard → M4 Auswertungen → M5 Hintergrund erweitert → M6 Release → (M7 iOS, M8 Sync-Backend optional)
 
-Aktueller Stand (01.12.2026): **M0 und M1 erledigt.** Nächster Schritt: M2 (Session-Engine ausbauen: Mitternacht/Zeitumstellung, Tageswerte in DB vorberechnen).
+Aktueller Stand (01.12.2026): **M0, M1 und M2 erledigt.** Nächster Schritt: M3 (Dashboard mit Diagrammen: Tag/Woche/Monat, Top-Apps, Kategorien, Tages-Zeitstrahl).
 
 ### Ergebnisse M0
 
@@ -54,16 +54,29 @@ Aktueller Stand (01.12.2026): **M0 und M1 erledigt.** Nächster Schritt: M2 (Ses
 - `adb shell cmd jobscheduler run -f -n androidx.work.systemjobscheduler <pkg> <id>` startet den periodischen Job **nicht** wirklich: WorkManager verschiebt ihn, solange das Intervall nicht abgelaufen ist.
 - Ob der Stundenjob bei geschlossener App läuft, zeigt die Zeile "Letzte Hintergrund-Sammlung" (Meta-Key `lastHarvest:Hintergrund`). Noch nicht über >1 h bzw. auf echtem Handy geprüft.
 
+### Ergebnisse M2
+
+- Tage immer mit `lib/util/days.dart` bilden (`nextDay`, `addDays`), nie `+ Duration(days: 1)` – sonst falsch an Tagen mit Zeitumstellung (23 h / 25 h).
+- Engine (`runEngine`) rechnet über einen Event-Strom, `summarize` schneidet auf den Tag zu. Aggregator lädt 12 h Vorlauf und die nächsten Events nach Tagesende (Blick nach vorn).
+- "Gerät an" ist unzuverlässig: Android schreibt Boot-Events ~100 ms **vor** DEVICE_STARTUP (wird vor den Boot-Block verschoben), und nach Emulator-Snapshot fehlt DEVICE_STARTUP ganz.
+- Funkstille-Regel: > 6 h ohne Event → aktive Sitzungen und "Bildschirm an" enden beim letzten Event; Hintergrund-Dienste erst nach 24 h. **Annahme, auf echtem Handy prüfen.**
+- Aktive Sitzungen < 1 s werden verworfen, App-Zeit zählt Überlappungen (Split-Screen) einfach und ohne Startbildschirm (`isLauncher`, Standard-Launcher per `resolveActivity`).
+- Wird Android hart beendet (Emulator schließen), verliert das System seine eigenen Tageswerte; "System sagt" ist dann zu niedrig, unsere DB nicht.
+- Rechenlogik geändert? `DailyAggregator.engineVersion` erhöhen → alle Tage werden neu berechnet.
+
 ## Code-Struktur
 
 - `packages/usage_collector/` – lokales Flutter-Plugin (Kotlin `UsageCollector.kt` + `UsageCollectorPlugin.kt`, Dart-Klasse `UsageCollector`, Modelle in `lib/src/models.dart`). Kanal: `com.codewithmax.usage_collector`.
-- `lib/data/database.dart` – drift-DB `tracking` (Tabellen `raw_events`, `apps`, `meta`); `database.g.dart` ist generiert (`dart run build_runner build`) und wird mit committet.
+- `lib/data/database.dart` – drift-DB `tracking`, Schema 2: `raw_events`, `apps` (+ `is_launcher`), `meta`, `sessions`, `daily_app_stats`, `daily_stats`. Migration in `migration.onUpgrade`. `database.g.dart` ist generiert (`dart run build_runner build`) und wird mit committet.
+- `lib/data/aggregator.dart` – berechnet Sitzungen + Tageswerte (nach jeder Sammlung).
+- `lib/util/days.dart` – Tages-Hilfsfunktionen (Zeitumstellung!).
 - `lib/data/harvester.dart` – holt neue Events (ab letzter Sammlung − 5 min Überlappung) und speichert sie.
 - `lib/background/background_tasks.dart` – WorkManager-Setup und `callbackDispatcher`.
 - `lib/usage/session_builder.dart` – Session-Engine (reines Dart).
-- `lib/screens/home_screen.dart` – Testoberfläche (Übersicht / Sitzungen / Events), liest aus der DB.
+- `lib/screens/home_screen.dart` – Testoberfläche (Übersicht / Sitzungen / Events), liest vorberechnete Werte aus der DB.
 - `lib/screens/permission_screen.dart` – Onboarding für den Nutzungszugriff.
-- Tests: `test/session_builder_test.dart`, `test/harvester_test.dart` (In-Memory-SQLite, Fake-Collector).
+- Tests: `session_builder_test`, `harvester_test`, `aggregator_test` (In-Memory-SQLite), `days_test`.
+- Debug: DB vom Emulator holen mit `adb exec-out run-as com.codewithmax.tracking_app cat app_flutter/tracking.sqlite` (und `-wal`).
 
 ## Technische Hinweise
 

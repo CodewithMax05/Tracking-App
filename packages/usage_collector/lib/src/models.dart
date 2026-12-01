@@ -94,11 +94,20 @@ class AppInfo {
   final int category;
   final bool isSystem;
 
-  const AppInfo({required this.label, this.category = -1, this.isSystem = false});
+  /// Standard-Startbildschirm (zählt nicht zur App-Zeit).
+  final bool isLauncher;
+
+  const AppInfo({
+    required this.label,
+    this.category = -1,
+    this.isSystem = false,
+    this.isLauncher = false,
+  });
 
   factory AppInfo.fromMap(Map<dynamic, dynamic> m) => AppInfo(
         label: m['label'] as String,
         category: (m['category'] as num?)?.toInt() ?? -1,
         isSystem: m['isSystem'] as bool? ?? false,
+        isLauncher: m['isLauncher'] as bool? ?? false,
       );
 }

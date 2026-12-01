@@ -101,8 +101,24 @@ class UsageCollector(private val context: Context) {
         }
     }
 
-    /** Anzeigename und Kategorie für eine Liste von Paketnamen. */
+    /**
+     * Paketname des Standard-Startbildschirms (Launcher), oder null, wenn
+     * keiner als Standard gesetzt ist.
+     *
+     * Bewusst nicht alle HOME-Activities: Auf Pixel-Geräten hat z. B. auch
+     * "Einstellungen" eine (FallbackHome) und würde sonst als Launcher gelten.
+     */
+    private fun defaultLauncher(): String? {
+        val intent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME)
+        val pkg = pm.resolveActivity(intent, PackageManager.MATCH_DEFAULT_ONLY)
+            ?.activityInfo?.packageName
+        // "android" = Auswahldialog, also kein Standard gesetzt
+        return if (pkg == null || pkg == "android") null else pkg
+    }
+
+    /** Anzeigename, Kategorie, System- und Launcher-Flag für Paketnamen. */
     fun appInfo(packages: List<String>): Map<String, Map<String, Any?>> {
+        val launcher = defaultLauncher()
         return packages.associateWith { pkg ->
             try {
                 val info = pm.getApplicationInfo(pkg, 0)
@@ -112,10 +128,11 @@ class UsageCollector(private val context: Context) {
                     "label" to label,
                     "category" to (if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) info.category else -1),
                     "isSystem" to isSystem,
+                    "isLauncher" to (pkg == launcher),
                 )
             } catch (e: PackageManager.NameNotFoundException) {
                 // App wurde deinstalliert oder ist nicht sichtbar
-                mapOf("label" to pkg, "category" to -1, "isSystem" to false)
+                mapOf("label" to pkg, "category" to -1, "isSystem" to false, "isLauncher" to false)
             }
         }
     }

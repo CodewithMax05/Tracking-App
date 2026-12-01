@@ -1,5 +1,6 @@
 import 'package:usage_collector/usage_collector.dart';
 
+import 'aggregator.dart';
 import 'database.dart';
 
 class HarvestResult {
@@ -8,7 +9,10 @@ class HarvestResult {
   final int fetched;
   final int inserted;
 
-  const HarvestResult(this.from, this.to, this.fetched, this.inserted);
+  /// Anzahl neu berechneter Tage (Sitzungen + Tageswerte)
+  final int daysComputed;
+
+  const HarvestResult(this.from, this.to, this.fetched, this.inserted, this.daysComputed);
 }
 
 /// Holt neue Events von Android und speichert sie in der Datenbank.
@@ -48,7 +52,10 @@ class Harvester {
       await db.upsertApps(await collector.appInfo(missing));
     }
 
+    // Sitzungen und Tageswerte für betroffene Tage neu berechnen
+    final days = await DailyAggregator(db).update(now: now, changedFrom: from);
+
     await db.setLastHarvest(now, source, inserted);
-    return HarvestResult(from, now, events.length, inserted);
+    return HarvestResult(from, now, events.length, inserted, days);
   }
 }
