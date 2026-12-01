@@ -82,7 +82,22 @@ void main() {
     await tester.drag(find.byType(CustomScrollView).first, const Offset(0, 2000));
     await tester.pump(const Duration(seconds: 1));
 
-    for (final k in ['Woche', 'Monat']) {
+    // Zeitleiste: früheren Tag antippen, dann "Aktuell" zurück
+    expect(find.text('Aktuell'), findsNothing);
+    final yesterday = DateTime.now().subtract(const Duration(days: 1));
+    await tester.tap(find.text('${yesterday.day}.${yesterday.month}.').first);
+    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 200)));
+    // Erst ein Bild, damit Animationen (Einblenden von "Aktuell") starten
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.text('Gestern'), findsOneWidget);
+    await tester.tap(find.text('Aktuell'));
+    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 200)));
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.text('Heute'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+
+    for (final k in ['Woche', 'Monat', 'Jahr']) {
       await tester.tap(find.text(k));
       await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 200)));
       await tester.pump(const Duration(seconds: 1));
@@ -91,7 +106,7 @@ void main() {
 
     await tester.tap(find.byIcon(Icons.apps_outlined));
     await tester.pump(const Duration(seconds: 1));
-    expect(find.text('Aktiv'), findsOneWidget);
+    expect(find.text('Nutzungszeit'), findsOneWidget);
 
     // App-Details öffnen (Hero-Animation des Icons) und zurück
     await tester.tap(find.text('Label com.example.chat').hitTestable().first);

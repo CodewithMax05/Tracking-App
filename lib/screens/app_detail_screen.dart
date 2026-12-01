@@ -227,7 +227,7 @@ class _AppDetailScreenState extends State<AppDetailScreen> {
           const SizedBox(height: 18),
           Row(
             children: [
-              tile('Geöffnet', '$launches×', Icons.touch_app_rounded),
+              tile('Öffnungen', '$launches×', Icons.touch_app_rounded),
               const SizedBox(width: 8),
               tile('Hintergrund', formatCompact(service), Icons.headphones_rounded),
             ],

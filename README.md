@@ -1,6 +1,8 @@
-# Tracking-App
+# GetAddicted
 
-Flutter-App, die erfasst, wie viel Zeit man in welcher App verbringt, und das grafisch auswertet. Unterscheidet zwischen aktiver Nutzung und Hintergrund-Nutzung (Musik, Navigation usw.). Alle Daten bleiben lokal auf dem Gerät.
+(Projektordner und Paket heißen noch `tracking_app` / `com.codewithmax.tracking_app`.)
+
+Flutter-App, die belohnt und erfasst, wie viel Zeit man in welcher App verbringt, und das grafisch auswertet. Unterscheidet zwischen aktiver Nutzung und Hintergrund-Nutzung (Musik, Navigation usw.). Alle Daten bleiben lokal auf dem Gerät.
 
 **Status:** M5 abgeschlossen, dazu Jahresrückblick, Erfolge mit Level, Benachrichtigungen pro App, Tagesfakten, Limits, verschlüsselte Datenbank, Quermodus
 
@@ -12,9 +14,9 @@ Flutter-App, die erfasst, wie viel Zeit man in welcher App verbringt, und das gr
 |---|---|---|---|
 | ![Auswertung](docs/screenshots/m4_auswertung.png) | ![Erfolge](docs/screenshots/erfolge.png) | ![Tagesfakten](docs/screenshots/tagesfakten.png) | ![Sicherheit](docs/screenshots/m4_sicherheit.png) |
 
-| Jahresrückblick | Zusammenfassung |
-|---|---|
-| ![Rückblick](docs/screenshots/rueckblick_nr1.png) | ![Ende](docs/screenshots/rueckblick_ende.png) |
+| Zeitleiste | Jahresrückblick | Zusammenfassung |
+|---|---|---|
+| ![Zeitleiste](docs/screenshots/zeitleiste.png) | ![Rückblick](docs/screenshots/rueckblick_nr1.png) | ![Ende](docs/screenshots/rueckblick_ende.png) |
 
 ![Quermodus](docs/screenshots/m4_quermodus.png)
 

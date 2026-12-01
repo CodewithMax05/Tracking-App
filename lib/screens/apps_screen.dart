@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../app_state.dart';
 import '../ui/glass.dart';
 import '../ui/period_header.dart';
+import '../ui/period_strip.dart';
 import '../ui/responsive.dart';
 import '../usage/period_stats.dart';
 import '../util/format.dart';
@@ -39,65 +40,76 @@ class _AppsScreenState extends State<AppsScreen> {
         };
         final maxKey = apps.isEmpty ? 0 : key(apps.first);
 
-        return CustomScrollView(
-          slivers: [
-            SliverSafeArea(
-              bottom: false,
-              sliver: SliverToBoxAdapter(
-                child: PeriodHeader(state: state, eyebrow: 'Apps'),
-              ),
-            ),
-            SliverToBoxAdapter(
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(16, 16, 16, 4),
-                child: Wrap(
-                  spacing: 8,
-                  children: [
-                    for (final (s, label) in const [
-                      (_Sort.active, 'Aktiv'),
-                      (_Sort.background, 'Hintergrund'),
-                      (_Sort.launches, 'Geöffnet'),
-                    ])
-                      ChoiceChip(
-                        label: Text(label),
-                        selected: _sort == s,
-                        shape: const StadiumBorder(),
-                        onSelected: (_) => setState(() => _sort = s),
-                      ),
-                  ],
+        return PeriodSwipe(
+          state: state,
+          child: RefreshIndicator(
+            onRefresh: state.refresh,
+            edgeOffset: MediaQuery.paddingOf(context).top,
+            child: CustomScrollView(
+              physics: const AlwaysScrollableScrollPhysics(),
+              slivers: [
+                SliverSafeArea(
+                  bottom: false,
+                  sliver: SliverToBoxAdapter(
+                    child: PeriodHeader(state: state, eyebrow: 'Apps'),
+                  ),
                 ),
-              ),
+                SliverToBoxAdapter(
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 16, 16, 4),
+                    child: Wrap(
+                      spacing: 8,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: [
+                        Text('Sortieren nach', style: theme.textTheme.labelLarge),
+                        for (final (s, label, icon) in const [
+                          (_Sort.active, 'Nutzungszeit', Icons.touch_app_rounded),
+                          (_Sort.background, 'Hintergrund', Icons.headphones_rounded),
+                          (_Sort.launches, 'Öffnungen', Icons.open_in_new_rounded),
+                        ])
+                          ChoiceChip(
+                            avatar: Icon(icon, size: 18),
+                            label: Text(label),
+                            selected: _sort == s,
+                            shape: const StadiumBorder(),
+                            onSelected: (_) => setState(() => _sort = s),
+                          ),
+                      ],
+                    ),
+                  ),
+                ),
+                SliverPadding(
+                  padding: EdgeInsets.fromLTRB(16, 8, 16, bottomSpace(context)),
+                  sliver: SliverToBoxAdapter(
+                    child: apps.isEmpty
+                        ? Padding(
+                            padding: const EdgeInsets.all(32),
+                            child: Text(
+                              'Keine Apps in diesem Zeitraum.',
+                              textAlign: TextAlign.center,
+                              style: theme.textTheme.bodyLarge!.copyWith(color: c.onSurfaceVariant),
+                            ),
+                          )
+                        : GlassPanel(
+                            padding: const EdgeInsets.fromLTRB(12, 8, 8, 8),
+                            child: Column(
+                              children: [
+                                for (final a in apps)
+                                  AppUsageRow(
+                                    state: state,
+                                    app: a,
+                                    fraction: maxKey == 0 ? 0 : key(a) / maxKey,
+                                    subtitle: _subtitle(state, a),
+                                    value: _sort == _Sort.background ? a.service : null,
+                                  ),
+                              ],
+                            ),
+                          ),
+                  ),
+                ),
+              ],
             ),
-            SliverPadding(
-              padding: EdgeInsets.fromLTRB(16, 8, 16, bottomSpace(context)),
-              sliver: SliverToBoxAdapter(
-                child: apps.isEmpty
-                    ? Padding(
-                        padding: const EdgeInsets.all(32),
-                        child: Text(
-                          'Keine Apps in diesem Zeitraum.',
-                          textAlign: TextAlign.center,
-                          style: theme.textTheme.bodyLarge!.copyWith(color: c.onSurfaceVariant),
-                        ),
-                      )
-                    : GlassPanel(
-                        padding: const EdgeInsets.fromLTRB(12, 8, 8, 8),
-                        child: Column(
-                          children: [
-                            for (final a in apps)
-                              AppUsageRow(
-                                state: state,
-                                app: a,
-                                fraction: maxKey == 0 ? 0 : key(a) / maxKey,
-                                subtitle: _subtitle(state, a),
-                                value: _sort == _Sort.background ? a.service : null,
-                              ),
-                          ],
-                        ),
-                      ),
-              ),
-            ),
-          ],
+          ),
         );
       },
     );

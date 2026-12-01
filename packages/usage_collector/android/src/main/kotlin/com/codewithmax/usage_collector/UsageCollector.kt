@@ -11,6 +11,8 @@ import android.content.Intent
 import android.content.pm.ApplicationInfo
 import android.content.pm.PackageManager
 import android.net.ConnectivityManager
+import android.net.Uri
+import android.provider.MediaStore
 import androidx.core.app.NotificationManagerCompat
 import android.graphics.Bitmap
 import android.graphics.Canvas
@@ -124,19 +126,62 @@ class UsageCollector(private val context: Context) {
         return if (pkg == null || pkg == "android") null else pkg
     }
 
+    /**
+     * Was eine App laut System kann ("Rolle"): Browser, Musik-Player, SMS,
+     * E-Mail, Telefon, Kamera, Karten, ... Gibt je Paket einen Hinweis wie
+     * "browser" oder "audio" zurück. Dient als Rückfall, wenn die App keine
+     * Kategorie angibt und nicht in der bekannten Liste steht.
+     * Reihenfolge = Priorität (erster Treffer zählt).
+     */
+    private fun roleHints(): Map<String, String> {
+        val hints = HashMap<String, String>()
+        fun add(pkgs: List<String>, hint: String) = pkgs.forEach { hints.putIfAbsent(it, hint) }
+        fun acts(i: Intent) = try {
+            pm.queryIntentActivities(i, PackageManager.MATCH_ALL).map { it.activityInfo.packageName }
+        } catch (e: Exception) { emptyList() }
+        fun main(category: String) = acts(Intent.makeMainSelectorActivity(Intent.ACTION_MAIN, category))
+        fun svcs(action: String) = try {
+            pm.queryIntentServices(Intent(action), PackageManager.MATCH_ALL).map { it.serviceInfo.packageName }
+        } catch (e: Exception) { emptyList() }
+
+        add(main(Intent.CATEGORY_APP_BROWSER), "browser")
+        add(main(Intent.CATEGORY_APP_MUSIC), "audio")
+        // Musik- und Podcast-Apps bieten ihre Inhalte als MediaBrowserService an
+        add(svcs("android.media.browse.MediaBrowserService"), "audio")
+        add(main(Intent.CATEGORY_APP_MESSAGING), "communication")
+        add(acts(Intent(Intent.ACTION_SENDTO, Uri.parse("smsto:123"))), "communication")
+        add(main(Intent.CATEGORY_APP_EMAIL), "communication")
+        add(acts(Intent(Intent.ACTION_SENDTO, Uri.parse("mailto:a@b.de"))), "communication")
+        add(acts(Intent(Intent.ACTION_DIAL)), "communication")
+        add(main(Intent.CATEGORY_APP_CONTACTS), "communication")
+        add(acts(Intent(MediaStore.ACTION_IMAGE_CAPTURE)), "image")
+        add(main(Intent.CATEGORY_APP_GALLERY), "image")
+        add(main(Intent.CATEGORY_APP_MAPS), "maps")
+        add(acts(Intent(Intent.ACTION_VIEW, Uri.parse("geo:0,0?q=Berlin"))), "maps")
+        add(main(Intent.CATEGORY_APP_CALENDAR), "productivity")
+        add(main(Intent.CATEGORY_APP_CALCULATOR), "tools")
+        add(main(Intent.CATEGORY_APP_FILES), "tools")
+        add(main("android.intent.category.APP_WEATHER"), "tools")
+        return hints
+    }
+
     /** Anzeigename, Kategorie, System- und Launcher-Flag für Paketnamen. */
+    @Suppress("DEPRECATION") // FLAG_IS_GAME ist veraltet, wird aber weiter gesetzt
     fun appInfo(packages: List<String>): Map<String, Map<String, Any?>> {
         val launcher = defaultLauncher()
+        val roles = roleHints()
         return packages.associateWith { pkg ->
             try {
                 val info = pm.getApplicationInfo(pkg, 0)
                 val label = labelCache.getOrPut(pkg) { info.loadLabel(pm).toString() }
                 val isSystem = (info.flags and ApplicationInfo.FLAG_SYSTEM) != 0
+                val isGame = (info.flags and ApplicationInfo.FLAG_IS_GAME) != 0
                 mapOf(
                     "label" to label,
                     "category" to (if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) info.category else -1),
                     "isSystem" to isSystem,
                     "isLauncher" to (pkg == launcher),
+                    "hint" to (if (isGame) "game" else roles[pkg]),
                 )
             } catch (e: PackageManager.NameNotFoundException) {
                 // App wurde deinstalliert oder ist nicht sichtbar

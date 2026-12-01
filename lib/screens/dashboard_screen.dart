@@ -6,6 +6,7 @@ import '../ui/app_icon.dart';
 import '../ui/charts.dart';
 import '../ui/glass.dart';
 import '../ui/period_header.dart';
+import '../ui/period_strip.dart';
 import '../ui/responsive.dart';
 import '../ui/shapes.dart';
 import '../ui/theme.dart';
@@ -41,26 +42,29 @@ class _DashboardScreenState extends State<DashboardScreen> {
       builder: (context, _) {
         final data = state.data;
         if (_selectedFor != state.period) _selected = null;
-        return RefreshIndicator(
-          onRefresh: state.refresh,
-          edgeOffset: MediaQuery.paddingOf(context).top,
-          child: CustomScrollView(
-            physics: const AlwaysScrollableScrollPhysics(),
-            slivers: [
-              SliverSafeArea(
-                bottom: false,
-                sliver: SliverToBoxAdapter(
-                  child: PeriodHeader(state: state, eyebrow: 'Bildschirmzeit'),
+        return PeriodSwipe(
+          state: state,
+          child: RefreshIndicator(
+            onRefresh: state.refresh,
+            edgeOffset: MediaQuery.paddingOf(context).top,
+            child: CustomScrollView(
+              physics: const AlwaysScrollableScrollPhysics(),
+              slivers: [
+                SliverSafeArea(
+                  bottom: false,
+                  sliver: SliverToBoxAdapter(
+                    child: PeriodHeader(state: state, eyebrow: 'Bildschirmzeit'),
+                  ),
                 ),
-              ),
-              if (data == null)
-                const SliverFillRemaining(child: Center(child: CircularProgressIndicator()))
-              else
-                SliverPadding(
-                  padding: EdgeInsets.fromLTRB(16, 16, 16, bottomSpace(context)),
-                  sliver: SliverToBoxAdapter(child: _cards(context, data)),
-                ),
-            ],
+                if (data == null)
+                  const SliverFillRemaining(child: Center(child: CircularProgressIndicator()))
+                else
+                  SliverPadding(
+                    padding: EdgeInsets.fromLTRB(16, 16, 16, bottomSpace(context)),
+                    sliver: SliverToBoxAdapter(child: _cards(context, data)),
+                  ),
+              ],
+            ),
           ),
         );
       },
@@ -197,7 +201,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                 'Bildschirm an',
               ),
               _miniStat(context, Icons.lock_open_rounded, '${data.unlocks}', 'Entsperrt'),
-              _miniStat(context, Icons.touch_app_rounded, '$launches', 'Geöffnet'),
+              _miniStat(context, Icons.touch_app_rounded, '$launches', 'App-Öffnungen'),
             ],
           ),
           ..._totalLimit(context, data),

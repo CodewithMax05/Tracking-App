@@ -26,7 +26,7 @@
          allowBackup=false und dataExtractionRules: Die Datenbank landet weder
          im Google-Backup noch wird sie beim Gerätewechsel kopiert. -->
     <application
-        android:label="Tracking-App"
+        android:label="GetAddicted"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher"
         android:allowBackup="false"

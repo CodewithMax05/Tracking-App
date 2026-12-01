@@ -108,11 +108,16 @@ class AppInfo {
   /// Standard-Startbildschirm (zählt nicht zur App-Zeit).
   final bool isLauncher;
 
+  /// Rolle laut System ("browser", "audio", "communication", "image",
+  /// "maps", "productivity", "tools", "game"), null = keine erkannt.
+  final String? hint;
+
   const AppInfo({
     required this.label,
     this.category = -1,
     this.isSystem = false,
     this.isLauncher = false,
+    this.hint,
   });
 
   factory AppInfo.fromMap(Map<dynamic, dynamic> m) => AppInfo(
@@ -120,6 +125,7 @@ class AppInfo {
         category: (m['category'] as num?)?.toInt() ?? -1,
         isSystem: m['isSystem'] as bool? ?? false,
         isLauncher: m['isLauncher'] as bool? ?? false,
+        hint: m['hint'] as String?,
       );
 }
 

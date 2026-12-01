@@ -25,7 +25,7 @@ class PermissionScreen extends StatelessWidget {
           ),
           const SizedBox(height: 20),
           const _Step(1, 'Tippe unten auf „Einstellungen öffnen“.'),
-          const _Step(2, 'Wähle in der Liste „Tracking-App“.'),
+          const _Step(2, 'Wähle in der Liste „GetAddicted“.'),
           const _Step(3, 'Schalte „Nutzungszugriff erlauben“ ein.'),
           const _Step(4, 'Kehre mit „Zurück“ in die App zurück.'),
           const SizedBox(height: 20),

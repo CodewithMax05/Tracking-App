@@ -9,6 +9,7 @@ import 'data/stats_repository.dart';
 import 'security/app_lock.dart';
 import 'ui/app_icon.dart';
 import 'util/categories.dart';
+import 'util/days.dart';
 import 'usage/period.dart';
 import 'usage/period_stats.dart';
 
@@ -72,6 +73,9 @@ class AppState extends ChangeNotifier {
   Period period = Period.containing(PeriodKind.day, DateTime.now());
   PeriodData? data;
   Map<String, AppInfo> apps = {};
+
+  /// App-Zeit pro Tag (dayKey), für die Zeitleiste.
+  Map<int, Duration> dayTotals = {};
   DateTime? oldest;
 
   /// Zeigt der Zeitraum "heute"? Dann springt er nach Mitternacht mit.
@@ -164,6 +168,7 @@ class AppState extends ChangeNotifier {
     final id = ++_loadId;
     final p = period;
     final newApps = await db.appInfos();
+    final allDays = await db.select(db.dailyStats).get();
     final newChoices = await db.categoryChoicesMap();
     final newOldest = await db.oldestEvent();
     final newData = await stats.load(p);
@@ -179,6 +184,7 @@ class AppState extends ChangeNotifier {
     notificationsEnabled = notif;
     mediaAccess = media;
     apps = newApps;
+    dayTotals = {for (final d in allDays) d.dayKey: Duration(milliseconds: d.appTimeMs)};
     categoryChoices = newChoices;
     oldest = newOldest;
     data = newData;
@@ -200,6 +206,21 @@ class AppState extends ChangeNotifier {
   }
 
   Future<void> shift(int delta) => _show(period.shift(delta));
+
+  /// Direkt zu einem Zeitraum springen (Zeitleiste).
+  Future<void> jumpTo(Period p) => _show(p);
+
+  /// Zurück zum aktuellen Tag / zur aktuellen Woche / ...
+  Future<void> goToNow() => _show(Period.containing(kind, DateTime.now()));
+
+  /// Summe der App-Zeit in einem Zeitraum.
+  Duration periodTotal(Period p) {
+    var sum = Duration.zero;
+    for (final d in p.days) {
+      sum += dayTotals[dayKey(d)] ?? Duration.zero;
+    }
+    return sum;
+  }
 
   /// Wechselt in die Monatsansicht für den Monat von [day].
   Future<void> openMonth(DateTime day) async {
@@ -225,7 +246,7 @@ class AppState extends ChangeNotifier {
     if (_authenticating) return;
     _authenticating = true;
     try {
-      final ok = await lock.authenticate('Tracking-App entsperren');
+      final ok = await lock.authenticate('GetAddicted entsperren');
       if (ok) {
         locked = false;
         notifyListeners();

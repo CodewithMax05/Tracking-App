@@ -32,6 +32,9 @@ class Apps extends Table {
   /// Standard-Startbildschirm (seit Schema 2)
   BoolColumn get isLauncher => boolean().withDefault(const Constant(false))();
 
+  /// Rolle laut System für die Kategorie-Erkennung (seit Schema 7)
+  TextColumn get hint => text().nullable()();
+
   @override
   Set<Column> get primaryKey => {packageName};
 }
@@ -180,9 +183,10 @@ class AppDatabase extends _$AppDatabase {
   /// Bei jeder Änderung an den Tabellen erhöhen und unten in [migration]
   /// den Schritt ergänzen. 1 = M1, 2 = M2 (Sitzungen, Tageswerte, Launcher),
   /// 3 = M4 (Tageslimits), 4 = M5 (Medien, Datenvolumen),
-  /// 5 = Benachrichtigungen und Erfolge, 6 = eigene Kategorien.
+  /// 5 = Benachrichtigungen und Erfolge, 6 = eigene Kategorien,
+  /// 7 = Rollen-Hinweis für Kategorien.
   @override
-  int get schemaVersion => 6;
+  int get schemaVersion => 7;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -210,6 +214,11 @@ class AppDatabase extends _$AppDatabase {
       }
       if (from < 6) {
         await m.createTable(categoryChoices);
+      }
+      if (from < 7) {
+        await m.addColumn(apps, apps.hint);
+        // App-Infos neu holen, damit der Hinweis gefüllt wird
+        await delete(apps).go();
       }
     },
     beforeOpen: (details) async {
@@ -314,6 +323,7 @@ class AppDatabase extends _$AppDatabase {
           category: r.category,
           isSystem: r.isSystem,
           isLauncher: r.isLauncher,
+          hint: r.hint,
         ),
     };
   }
@@ -334,6 +344,7 @@ class AppDatabase extends _$AppDatabase {
             category: Value(e.value.category),
             isSystem: Value(e.value.isSystem),
             isLauncher: Value(e.value.isLauncher),
+            hint: Value(e.value.hint),
           ),
         ),
       );

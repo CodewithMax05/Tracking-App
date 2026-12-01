@@ -377,8 +377,17 @@ class $AppsTable extends Apps with TableInfo<$AppsTable, App> {
     defaultConstraints: GeneratedColumn.constraintIsAlways('CHECK ("is_launcher" IN (0, 1))'),
     defaultValue: const Constant(false),
   );
+  static const VerificationMeta _hintMeta = const VerificationMeta('hint');
   @override
-  List<GeneratedColumn> get $columns => [packageName, label, category, isSystem, isLauncher];
+  late final GeneratedColumn<String> hint = GeneratedColumn<String>(
+    'hint',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [packageName, label, category, isSystem, isLauncher, hint];
   @override
   String get aliasedName => _alias ?? actualTableName;
   @override
@@ -419,6 +428,9 @@ class $AppsTable extends Apps with TableInfo<$AppsTable, App> {
         isLauncher.isAcceptableOrUnknown(data['is_launcher']!, _isLauncherMeta),
       );
     }
+    if (data.containsKey('hint')) {
+      context.handle(_hintMeta, hint.isAcceptableOrUnknown(data['hint']!, _hintMeta));
+    }
     return context;
   }
 
@@ -448,6 +460,7 @@ class $AppsTable extends Apps with TableInfo<$AppsTable, App> {
         DriftSqlType.bool,
         data['${effectivePrefix}is_launcher'],
       )!,
+      hint: attachedDatabase.typeMapping.read(DriftSqlType.string, data['${effectivePrefix}hint']),
     );
   }
 
@@ -465,12 +478,16 @@ class App extends DataClass implements Insertable<App> {
 
   /// Standard-Startbildschirm (seit Schema 2)
   final bool isLauncher;
+
+  /// Rolle laut System für die Kategorie-Erkennung (seit Schema 7)
+  final String? hint;
   const App({
     required this.packageName,
     required this.label,
     required this.category,
     required this.isSystem,
     required this.isLauncher,
+    this.hint,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -480,6 +497,9 @@ class App extends DataClass implements Insertable<App> {
     map['category'] = Variable<int>(category);
     map['is_system'] = Variable<bool>(isSystem);
     map['is_launcher'] = Variable<bool>(isLauncher);
+    if (!nullToAbsent || hint != null) {
+      map['hint'] = Variable<String>(hint);
+    }
     return map;
   }
 
@@ -490,6 +510,7 @@ class App extends DataClass implements Insertable<App> {
       category: Value(category),
       isSystem: Value(isSystem),
       isLauncher: Value(isLauncher),
+      hint: hint == null && nullToAbsent ? const Value.absent() : Value(hint),
     );
   }
 
@@ -501,6 +522,7 @@ class App extends DataClass implements Insertable<App> {
       category: serializer.fromJson<int>(json['category']),
       isSystem: serializer.fromJson<bool>(json['isSystem']),
       isLauncher: serializer.fromJson<bool>(json['isLauncher']),
+      hint: serializer.fromJson<String?>(json['hint']),
     );
   }
   @override
@@ -512,6 +534,7 @@ class App extends DataClass implements Insertable<App> {
       'category': serializer.toJson<int>(category),
       'isSystem': serializer.toJson<bool>(isSystem),
       'isLauncher': serializer.toJson<bool>(isLauncher),
+      'hint': serializer.toJson<String?>(hint),
     };
   }
 
@@ -521,12 +544,14 @@ class App extends DataClass implements Insertable<App> {
     int? category,
     bool? isSystem,
     bool? isLauncher,
+    Value<String?> hint = const Value.absent(),
   }) => App(
     packageName: packageName ?? this.packageName,
     label: label ?? this.label,
     category: category ?? this.category,
     isSystem: isSystem ?? this.isSystem,
     isLauncher: isLauncher ?? this.isLauncher,
+    hint: hint.present ? hint.value : this.hint,
   );
   App copyWithCompanion(AppsCompanion data) {
     return App(
@@ -535,6 +560,7 @@ class App extends DataClass implements Insertable<App> {
       category: data.category.present ? data.category.value : this.category,
       isSystem: data.isSystem.present ? data.isSystem.value : this.isSystem,
       isLauncher: data.isLauncher.present ? data.isLauncher.value : this.isLauncher,
+      hint: data.hint.present ? data.hint.value : this.hint,
     );
   }
 
@@ -545,13 +571,14 @@ class App extends DataClass implements Insertable<App> {
           ..write('label: $label, ')
           ..write('category: $category, ')
           ..write('isSystem: $isSystem, ')
-          ..write('isLauncher: $isLauncher')
+          ..write('isLauncher: $isLauncher, ')
+          ..write('hint: $hint')
           ..write(')'))
         .toString();
   }
 
   @override
-  int get hashCode => Object.hash(packageName, label, category, isSystem, isLauncher);
+  int get hashCode => Object.hash(packageName, label, category, isSystem, isLauncher, hint);
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
@@ -560,7 +587,8 @@ class App extends DataClass implements Insertable<App> {
           other.label == this.label &&
           other.category == this.category &&
           other.isSystem == this.isSystem &&
-          other.isLauncher == this.isLauncher);
+          other.isLauncher == this.isLauncher &&
+          other.hint == this.hint);
 }
 
 class AppsCompanion extends UpdateCompanion<App> {
@@ -569,6 +597,7 @@ class AppsCompanion extends UpdateCompanion<App> {
   final Value<int> category;
   final Value<bool> isSystem;
   final Value<bool> isLauncher;
+  final Value<String?> hint;
   final Value<int> rowid;
   const AppsCompanion({
     this.packageName = const Value.absent(),
@@ -576,6 +605,7 @@ class AppsCompanion extends UpdateCompanion<App> {
     this.category = const Value.absent(),
     this.isSystem = const Value.absent(),
     this.isLauncher = const Value.absent(),
+    this.hint = const Value.absent(),
     this.rowid = const Value.absent(),
   });
   AppsCompanion.insert({
@@ -584,6 +614,7 @@ class AppsCompanion extends UpdateCompanion<App> {
     this.category = const Value.absent(),
     this.isSystem = const Value.absent(),
     this.isLauncher = const Value.absent(),
+    this.hint = const Value.absent(),
     this.rowid = const Value.absent(),
   }) : packageName = Value(packageName),
        label = Value(label);
@@ -593,6 +624,7 @@ class AppsCompanion extends UpdateCompanion<App> {
     Expression<int>? category,
     Expression<bool>? isSystem,
     Expression<bool>? isLauncher,
+    Expression<String>? hint,
     Expression<int>? rowid,
   }) {
     return RawValuesInsertable({
@@ -601,6 +633,7 @@ class AppsCompanion extends UpdateCompanion<App> {
       if (category != null) 'category': category,
       if (isSystem != null) 'is_system': isSystem,
       if (isLauncher != null) 'is_launcher': isLauncher,
+      if (hint != null) 'hint': hint,
       if (rowid != null) 'rowid': rowid,
     });
   }
@@ -611,6 +644,7 @@ class AppsCompanion extends UpdateCompanion<App> {
     Value<int>? category,
     Value<bool>? isSystem,
     Value<bool>? isLauncher,
+    Value<String?>? hint,
     Value<int>? rowid,
   }) {
     return AppsCompanion(
@@ -619,6 +653,7 @@ class AppsCompanion extends UpdateCompanion<App> {
       category: category ?? this.category,
       isSystem: isSystem ?? this.isSystem,
       isLauncher: isLauncher ?? this.isLauncher,
+      hint: hint ?? this.hint,
       rowid: rowid ?? this.rowid,
     );
   }
@@ -641,6 +676,9 @@ class AppsCompanion extends UpdateCompanion<App> {
     if (isLauncher.present) {
       map['is_launcher'] = Variable<bool>(isLauncher.value);
     }
+    if (hint.present) {
+      map['hint'] = Variable<String>(hint.value);
+    }
     if (rowid.present) {
       map['rowid'] = Variable<int>(rowid.value);
     }
@@ -655,6 +693,7 @@ class AppsCompanion extends UpdateCompanion<App> {
           ..write('category: $category, ')
           ..write('isSystem: $isSystem, ')
           ..write('isLauncher: $isLauncher, ')
+          ..write('hint: $hint, ')
           ..write('rowid: $rowid')
           ..write(')'))
         .toString();
@@ -3169,6 +3208,7 @@ typedef $$AppsTableCreateCompanionBuilder = AppsCompanion Function({
   Value<int> category,
   Value<bool> isSystem,
   Value<bool> isLauncher,
+  Value<String?> hint,
   Value<int> rowid,
 });
 typedef $$AppsTableUpdateCompanionBuilder = AppsCompanion Function({
@@ -3177,6 +3217,7 @@ typedef $$AppsTableUpdateCompanionBuilder = AppsCompanion Function({
   Value<int> category,
   Value<bool> isSystem,
   Value<bool> isLauncher,
+  Value<String?> hint,
   Value<int> rowid,
 });
 
@@ -3202,6 +3243,9 @@ class $$AppsTableFilterComposer extends Composer<_$AppDatabase, $AppsTable> {
 
   ColumnFilters<bool> get isLauncher =>
       $composableBuilder(column: $table.isLauncher, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get hint =>
+      $composableBuilder(column: $table.hint, builder: (column) => ColumnFilters(column));
 }
 
 class $$AppsTableOrderingComposer extends Composer<_$AppDatabase, $AppsTable> {
@@ -3226,6 +3270,9 @@ class $$AppsTableOrderingComposer extends Composer<_$AppDatabase, $AppsTable> {
 
   ColumnOrderings<bool> get isLauncher =>
       $composableBuilder(column: $table.isLauncher, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get hint =>
+      $composableBuilder(column: $table.hint, builder: (column) => ColumnOrderings(column));
 }
 
 class $$AppsTableAnnotationComposer extends Composer<_$AppDatabase, $AppsTable> {
@@ -3250,6 +3297,9 @@ class $$AppsTableAnnotationComposer extends Composer<_$AppDatabase, $AppsTable> 
 
   GeneratedColumn<bool> get isLauncher =>
       $composableBuilder(column: $table.isLauncher, builder: (column) => column);
+
+  GeneratedColumn<String> get hint =>
+      $composableBuilder(column: $table.hint, builder: (column) => column);
 }
 
 class $$AppsTableTableManager
@@ -3282,6 +3332,7 @@ class $$AppsTableTableManager
                 Value<int> category = const Value.absent(),
                 Value<bool> isSystem = const Value.absent(),
                 Value<bool> isLauncher = const Value.absent(),
+                Value<String?> hint = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => AppsCompanion(
                 packageName: packageName,
@@ -3289,6 +3340,7 @@ class $$AppsTableTableManager
                 category: category,
                 isSystem: isSystem,
                 isLauncher: isLauncher,
+                hint: hint,
                 rowid: rowid,
               ),
           createCompanionCallback:
@@ -3298,6 +3350,7 @@ class $$AppsTableTableManager
                 Value<int> category = const Value.absent(),
                 Value<bool> isSystem = const Value.absent(),
                 Value<bool> isLauncher = const Value.absent(),
+                Value<String?> hint = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => AppsCompanion.insert(
                 packageName: packageName,
@@ -3305,6 +3358,7 @@ class $$AppsTableTableManager
                 category: category,
                 isSystem: isSystem,
                 isLauncher: isLauncher,
+                hint: hint,
                 rowid: rowid,
               ),
           withReferenceMapper: (p0) => p0

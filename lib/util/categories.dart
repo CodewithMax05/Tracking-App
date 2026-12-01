@@ -262,10 +262,63 @@ const _keywordRules = <(String, int)>[
   ('inputmethod', AppCategory.system),
 ];
 
-/// Kategorie einer App, in dieser Reihenfolge:
+/// Rolle laut System (siehe UsageCollector.roleHints in Kotlin).
+const _hintCategories = {
+  'game': AppCategory.game,
+  'browser': AppCategory.browser,
+  'audio': AppCategory.audio,
+  'communication': AppCategory.communication,
+  'image': AppCategory.image,
+  'maps': AppCategory.maps,
+  'productivity': AppCategory.productivity,
+  'tools': AppCategory.tools,
+};
+
+/// Wörter im angezeigten App-Namen (klein geschrieben, mit Leerzeichen davor).
+const _labelRules = <(String, int)>[
+  ('browser', AppCategory.browser),
+  ('music', AppCategory.audio),
+  ('musik', AppCategory.audio),
+  ('radio', AppCategory.audio),
+  ('podcast', AppCategory.audio),
+  ('hörbuch', AppCategory.audio),
+  ('video', AppCategory.video),
+  (' tv', AppCategory.video),
+  ('mediathek', AppCategory.video),
+  ('messenger', AppCategory.communication),
+  ('chat', AppCategory.communication),
+  ('mail', AppCategory.communication),
+  ('telefon', AppCategory.communication),
+  ('kamera', AppCategory.image),
+  ('camera', AppCategory.image),
+  ('foto', AppCategory.image),
+  ('photo', AppCategory.image),
+  ('galerie', AppCategory.image),
+  ('karte', AppCategory.maps),
+  ('maps', AppCategory.maps),
+  ('navi', AppCategory.maps),
+  ('bahn', AppCategory.maps),
+  ('bank', AppCategory.finance),
+  ('wallet', AppCategory.finance),
+  ('shop', AppCategory.shopping),
+  ('news', AppCategory.news),
+  ('nachrichten', AppCategory.news),
+  ('zeitung', AppCategory.news),
+  ('wetter', AppCategory.tools),
+  ('weather', AppCategory.tools),
+  ('fitness', AppCategory.health),
+  ('sport', AppCategory.health),
+  ('game', AppCategory.game),
+  ('spiel', AppCategory.game),
+];
+
+/// Kategorie einer App, in dieser Reihenfolge (erster Treffer zählt):
 /// 1. vom Nutzer gewählt, 2. Startbildschirm, 3. bekannte App,
-/// 4. Angabe von Android, 5. Regeln auf den Paketnamen, 6. System-App,
+/// 4. Angabe des Entwicklers bei Android (appCategory),
+/// 5. Rolle laut System (Browser, Musik-Player, SMS, Kamera, Spiel, ...),
+/// 6. Wörter im Paketnamen, 7. Wörter im App-Namen, 8. System-App,
 /// sonst "Sonstige".
+///
 int resolveCategory(String package, AppInfo? info, {int? userChoice}) {
   if (userChoice != null) return userChoice;
   if (info?.isLauncher ?? false) return AppCategory.launcher;
@@ -278,9 +331,15 @@ int resolveCategory(String package, AppInfo? info, {int? userChoice}) {
   if (known != null) return known;
   final android = info?.category ?? AppCategory.unknown;
   if (android != AppCategory.unknown) return android;
+  final hint = _hintCategories[info?.hint];
+  if (hint != null) return hint;
   final lower = package.toLowerCase();
   for (final (word, cat) in _keywordRules) {
     if (lower.contains(word)) return cat;
+  }
+  final label = ' ${info?.label.toLowerCase() ?? ''}';
+  for (final (word, cat) in _labelRules) {
+    if (label.contains(word)) return cat;
   }
   if (info?.isSystem ?? false) return AppCategory.system;
   return AppCategory.unknown;

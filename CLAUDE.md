@@ -1,4 +1,4 @@
-# CLAUDE.md – Tracking-App
+# CLAUDE.md – GetAddicted (Projekt „Tracking-App“)
 
 Kurzfassung für Claude. Ausführliches Konzept: `docs/KONZEPT.md` (PDF: `docs/Konzept_Tracking-App.pdf`).
 
@@ -17,6 +17,7 @@ Kurzfassung für Claude. Ausführliches Konzept: `docs/KONZEPT.md` (PDF: `docs/K
 - PWA / Python+Flask als App-Basis verworfen (Browser-Sandbox sieht keine anderen Apps).
 - Libraries: drift + drift_flutter (SQLite **verschlüsselt** über sqlite3mc), workmanager, fl_chart, local_auth (App-Sperre). Kein Riverpod: ein `ChangeNotifier` (`AppState`) reicht bisher.
 - Design: an **Material 3 Expressive** angelehnt, mit **Glas-Effekt** (Wunsch des Nutzers).
+- App-Name: **GetAddicted** (vom Nutzer gewählt; Label im Manifest, `MaterialApp.title`). Projektordner/Paket bleiben `tracking_app`.
 - Package-ID: `com.codewithmax.tracking_app`, **minSdk 29** (FGS-Events gibt es erst ab Android 10).
 - **Sicherheit ist Pflicht** (Wunsch des Nutzers): keine Klartext-Daten, keine Internet-Berechtigung, kein Backup. Neue Features dürfen das nicht aufweichen.
 - Layout muss hochkant **und** quer funktionieren (Quermodus/Tablets: Navigation links, Karten zweispaltig).
@@ -120,6 +121,14 @@ Aktueller Stand (01.12.2026): **M0 bis M5 erledigt**, dazu Erfolge/Level, Benach
 - Jahresrückblick (`year_review_screen.dart`, Daten in `year_review_repository.dart`, Logik in `usage/year_review.dart`): Story-Folien mit automatischem Weiterlaufen (7 s), Tippen rechts/links, Halten = Pause. Folien: Intro, Gesamtzeit (Hochzählen), Nr. 1, Top 5, Lieblingskategorie, Rekordtag, Rhythmus (Monat, Wochentag, Stunde), Nutzungstyp (Nachteule/Frühaufsteher/Tagaktiv/Feierabend-Profi, nach Zeit pro Stunde im Fenster), Benachrichtigungen, Zahlen, Erfolge, Zusammenfassung. Einstieg: Karte oben in "Auswertung" und in der Jahresansicht. Kein Teilen (würde Daten aus der App tragen), Screenshot der letzten Folie reicht.
 - Widget-Test: Nach einem Tap auf PageView erst `pump()`, dann `pump(Dauer)`, sonst startet die Animation nicht.
 - Kategorien: Android liefert nur, was Entwickler eintragen (im Emulator fast nichts). `resolveCategory()` in `util/categories.dart`: eigene Wahl (Tabelle `category_choices`, Schema 6) → Startbildschirm → Liste bekannter Apps (`knownApps`, Präfixe mit Punkt am Ende) → Android-Angabe → Regeln auf den Paketnamen → System-App → Sonstige. In den App-Details per Chip änderbar.
+
+### Ergebnisse Navigation, Name, Icon, Kategorie-Rückfall
+
+- Zeitraum-Navigation: Pfeile entfernt. Stattdessen `PeriodStrip` (lib/ui/period_strip.dart): gespiegelte, wischbare Leiste (neuester Zeitraum rechts) mit Mini-Balken, Antippen springt (`AppState.jumpTo`). `PeriodSwipe`: Wischen über den Inhalt = vor/zurück. "Aktuell"-Knopf (`goToNow`) nur außerhalb des aktuellen Zeitraums, Aktualisieren-Knopf im Kopf. Daten für die Balken: `AppState.dayTotals` (alle Tageswerte im Speicher).
+- Ziehen nach unten (Pull-to-Refresh) auf Übersicht, Apps, Auswertung, Erfolge; "Jetzt sammeln" unter Mehr.
+- "Geöffnet" hieß missverständlich wie eine Kategorie: heißt jetzt "App-Öffnungen"/"Öffnungen"; App-Liste: "Sortieren nach Nutzungszeit / Hintergrund / Öffnungen".
+- Kategorie-Rückfall für unbekannte Apps: Kotlin `roleHints()` fragt das System nach Rollen (CATEGORY_APP_BROWSER/MUSIC/MESSAGING/EMAIL/MAPS/GALLERY/CALENDAR/CALCULATOR/FILES/WEATHER, MediaBrowserService, SMS/Mail/Telefon/Kamera/geo-Intents, FLAG_IS_GAME) → `AppInfo.hint`, Spalte `apps.hint` (Schema 7, App-Cache wird dabei geleert). Danach Wörter im Paket- und App-Namen. Kein Play-Store-Abgleich (bräuchte Internet).
+- App-Icon: Adaptive Icon aus Vektoren (`res/drawable/ic_launcher_foreground|background|monochrome.xml`, `mipmap-anydpi-v26/ic_launcher.xml`): weißer Expressive-Keks, Handy mit Herz, Verlauf #2F5D8A → #6A4FB0, Monochrom für Themen-Icons. Die alten Flutter-PNGs in `mipmap-*dpi` sind ungenutzt (minSdk 29 nimmt das Adaptive Icon). XML-Dateien immer als UTF-8 schreiben (Umlaute in Kommentaren!), sonst bricht `aapt` ab.
 
 ## Code-Struktur
 
