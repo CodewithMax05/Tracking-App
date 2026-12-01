@@ -37,8 +37,10 @@ class PermissionScreen extends StatelessWidget {
                   Icon(Icons.lock, color: theme.colorScheme.primary),
                   const SizedBox(width: 12),
                   const Expanded(
-                    child: Text('Alle Daten bleiben auf deinem Gerät. '
-                        'Es wird nichts hochgeladen.'),
+                    child: Text(
+                      'Alle Daten bleiben auf deinem Gerät. '
+                      'Es wird nichts hochgeladen.',
+                    ),
                   ),
                 ],
               ),

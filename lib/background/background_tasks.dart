@@ -18,9 +18,11 @@ void callbackDispatcher() {
     final db = await openSecureDatabase(collector: collector);
     try {
       final result = await Harvester(db, collector).run(source: 'Hintergrund');
-      debugPrint(result == null
-          ? 'Hintergrund-Sammlung: kein Nutzungszugriff'
-          : 'Hintergrund-Sammlung: ${result.inserted} neue Events');
+      debugPrint(
+        result == null
+            ? 'Hintergrund-Sammlung: kein Nutzungszugriff'
+            : 'Hintergrund-Sammlung: ${result.inserted} neue Events',
+      );
       if (result != null) await checkLimits(db, collector, DateTime.now());
       return true;
     } catch (e) {
@@ -46,6 +48,6 @@ Future<void> setupBackgroundHarvest() async {
 
 /// Zum Testen: startet die Hintergrund-Sammlung sofort einmal.
 Future<void> runBackgroundHarvestOnce() => Workmanager().registerOneOffTask(
-      'test-harvest-${DateTime.now().millisecondsSinceEpoch}',
-      harvestTask,
-    );
+  'test-harvest-${DateTime.now().millisecondsSinceEpoch}',
+  harvestTask,
+);

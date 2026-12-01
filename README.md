@@ -2,7 +2,7 @@
 
 Flutter-App, die erfasst, wie viel Zeit man in welcher App verbringt, und das grafisch auswertet. Unterscheidet zwischen aktiver Nutzung und Hintergrund-Nutzung (Musik, Navigation usw.). Alle Daten bleiben lokal auf dem Gerät.
 
-**Status:** M4 (Auswertungen und Tageslimits) abgeschlossen, Datenbank verschlüsselt, Quermodus
+**Status:** M5 abgeschlossen (Medienerkennung, Datenvolumen), dazu Tages- und Gesamtlimits, verschlüsselte Datenbank, Quermodus
 
 | Tag | Woche | App-Details | Dunkel |
 |---|---|---|---|
@@ -18,7 +18,8 @@ Flutter-App, die erfasst, wie viel Zeit man in welcher App verbringt, und das gr
 
 - Datenbank verschlüsselt (SQLite3MultipleCiphers, ChaCha20-Poly1305), Schlüssel geschützt im Android-Keystore
 - Keine Internet-Berechtigung, kein Cloud-Backup, keine Übertragung auf neue Geräte
-- Optionale App-Sperre mit Fingerabdruck, Gesicht oder PIN (blendet die App auch in der App-Übersicht aus)
+- Optionale App-Sperre mit Fingerabdruck, Gesicht oder PIN, Sperrzeit wählbar (blendet die App auch in der App-Übersicht aus)
+- Medienerkennung speichert nur App und Zeitpunkt, liest keine Benachrichtigungen
 
 ## Doku
 

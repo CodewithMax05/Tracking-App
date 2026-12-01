@@ -154,6 +154,14 @@ class _MoreScreenState extends State<MoreScreen> {
                   ),
                   _tile(
                     context,
+                    Icons.music_note_rounded,
+                    'Medienerkennung: ${state.mediaAccess ? 'an' : 'aus'}',
+                    'Erkennt Musik, Videos und Podcasts im Hintergrund. Braucht den '
+                        'Benachrichtigungszugriff, liest aber keine Benachrichtigungen.',
+                    state.collector.openMediaAccessSettings,
+                  ),
+                  _tile(
+                    context,
                     Icons.data_object_rounded,
                     'Rohdaten ansehen',
                     'Sitzungen, Events und Vergleich mit Android',
@@ -223,6 +231,28 @@ class _MoreScreenState extends State<MoreScreen> {
               }
             },
           ),
+          if (state.lockEnabled)
+            ListTile(
+              contentPadding: EdgeInsets.zero,
+              leading: Icon(Icons.timer_outlined, color: c.primary),
+              title: const Text('Sperren nach'),
+              subtitle: const Text('So lange darf die App im Hintergrund sein, ohne neu zu fragen'),
+              trailing: DropdownButton<Duration>(
+                value: state.lockDelay,
+                underline: const SizedBox.shrink(),
+                borderRadius: BorderRadius.circular(16),
+                items: [
+                  for (final d in AppState.lockDelays)
+                    DropdownMenuItem(
+                      value: d,
+                      child: Text(d == Duration.zero ? 'Sofort' : formatCompact(d)),
+                    ),
+                ],
+                onChanged: (d) {
+                  if (d != null) state.setLockDelay(d);
+                },
+              ),
+            ),
           const Divider(),
           Text('So sind deine Daten geschützt', style: theme.textTheme.titleMedium),
           const SizedBox(height: 4),
@@ -236,6 +266,12 @@ class _MoreScreenState extends State<MoreScreen> {
             Icons.wifi_off_rounded,
             'Kein Internet',
             'Die App hat keine Internet-Berechtigung und kann nichts senden.',
+          ),
+          fact(
+            Icons.music_off_rounded,
+            'Medienerkennung ohne Mitlesen',
+            'Gespeichert wird nur, welche App wann Medien abspielt, nie Titel oder '
+                'Benachrichtigungen. Auch der Zwischenspeicher ist verschlüsselt.',
           ),
           fact(
             Icons.cloud_off_rounded,

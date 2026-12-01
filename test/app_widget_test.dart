@@ -36,6 +36,9 @@ void main() {
       ev('com.example.chat', UsageEventType.activityResumed, 7),
       ev('com.example.chat', UsageEventType.activityPaused, 8),
     ]);
+    android.network.add(
+      const NetworkUsage(package: 'com.example.music', network: 'wifi', fgRx: 2000000, bgRx: 5000000),
+    );
   });
 
   tearDown(() => db.close());
@@ -64,6 +67,12 @@ void main() {
     await tester.drag(find.byType(CustomScrollView).first, const Offset(0, -800));
     await tester.pump(const Duration(seconds: 1));
     expect(find.text('Meistgenutzt'), findsOneWidget);
+    await tester.drag(find.byType(CustomScrollView).first, const Offset(0, -1500));
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.text('Datenvolumen'), findsOneWidget);
+    expect(find.text('Medienerkennung einschalten'), findsOneWidget);
+    await tester.drag(find.byType(CustomScrollView).first, const Offset(0, 1500));
+    await tester.pump(const Duration(seconds: 1));
     expect(find.text('Label com.example.chat'), findsWidgets);
     await tester.drag(find.byType(CustomScrollView).first, const Offset(0, 2000));
     await tester.pump(const Duration(seconds: 1));

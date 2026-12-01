@@ -4,6 +4,7 @@ import '../app_state.dart';
 import '../ui/app_icon.dart';
 import '../ui/charts.dart';
 import '../ui/glass.dart';
+import '../ui/limit_picker.dart';
 import '../ui/responsive.dart';
 import '../ui/shapes.dart';
 import '../usage/period.dart';
@@ -297,7 +298,7 @@ class _AppDetailScreenState extends State<AppDetailScreen> {
               ],
             ),
           );
-    return ([statsCard, _limitCard(context)], [chartCard, ?sessionsCard]);
+    return ([statsCard, _limitCard(context), ?_networkCard(context)], [chartCard, ?sessionsCard]);
   }
 
   /// Tageslimit dieser App (M4).
@@ -353,53 +354,56 @@ class _AppDetailScreenState extends State<AppDetailScreen> {
   }
 
   Future<void> _pickLimit(BuildContext context, int? current) async {
-    const options = [15, 30, 45, 60, 90, 120, 180, 240];
-    final picked = await showModalBottomSheet<int>(
-      context: context,
-      showDragHandle: true,
-      builder: (context) {
-        final theme = Theme.of(context);
-        return SafeArea(
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(24, 0, 24, 24),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  'Tageslimit für ${state.label(widget.package)}',
-                  style: theme.textTheme.titleLarge,
-                ),
-                const SizedBox(height: 16),
-                Wrap(
-                  spacing: 8,
-                  runSpacing: 8,
-                  children: [
-                    for (final m in options)
-                      ChoiceChip(
-                        label: Text(formatCompact(Duration(minutes: m))),
-                        selected: current == m,
-                        shape: const StadiumBorder(),
-                        onSelected: (_) => Navigator.pop(context, m),
-                      ),
-                  ],
-                ),
-                if (current != null) ...[
-                  const SizedBox(height: 16),
-                  TextButton.icon(
-                    onPressed: () => Navigator.pop(context, 0),
-                    icon: const Icon(Icons.delete_outline_rounded),
-                    label: const Text('Limit entfernen'),
-                  ),
-                ],
-              ],
-            ),
-          ),
-        );
-      },
+    final picked = await pickLimit(
+      context,
+      title: 'Tageslimit für ${state.label(widget.package)}',
+      current: current,
     );
     if (picked == null) return;
     await state.setLimit(widget.package, picked == 0 ? null : picked);
+  }
+
+  /// Datenvolumen dieser App im Zeitraum (null = keins).
+  Widget? _networkCard(BuildContext context) {
+    final n = state.data?.period == _period
+        ? state.data!.network.where((x) => x.package == widget.package).firstOrNull
+        : null;
+    if (n == null || n.total == 0) return null;
+    final theme = Theme.of(context);
+    final c = theme.colorScheme;
+    Widget cell(String label, int v) => Expanded(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            formatBytes(v),
+            style: theme.textTheme.titleMedium!.copyWith(fontWeight: FontWeight.w800),
+          ),
+          Text(label, style: theme.textTheme.labelSmall!.copyWith(color: c.onSurfaceVariant)),
+        ],
+      ),
+    );
+    return GlassPanel(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Icon(Icons.swap_vert_rounded, color: c.primary),
+              const SizedBox(width: 10),
+              Expanded(child: Text('Datenvolumen', style: theme.textTheme.titleLarge)),
+              Text(formatBytes(n.total), style: theme.textTheme.titleLarge),
+            ],
+          ),
+          const SizedBox(height: 12),
+          Row(children: [cell('WLAN', n.wifi), cell('Mobil', n.mobile)]),
+          const SizedBox(height: 8),
+          Row(
+            children: [cell('im Vordergrund', n.foreground), cell('im Hintergrund', n.background)],
+          ),
+        ],
+      ),
+    );
   }
 
   String _hm(DateTime t) => formatTime(t).substring(0, 5);

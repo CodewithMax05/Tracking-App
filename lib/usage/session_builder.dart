@@ -7,6 +7,10 @@ enum SessionType {
 
   /// App läuft im Hintergrund mit Foreground-Service (Musik, Navi, ...).
   foregroundService,
+
+  /// App spielt Medien ab (Musik, Video, Podcast), erkannt über die
+  /// Mediensitzung (M5). Kann gleichzeitig zu aktiv/Dienst laufen.
+  media,
 }
 
 class Session {
@@ -52,6 +56,7 @@ class AppUsageSummary {
   final String package;
   Duration active = Duration.zero;
   Duration foregroundService = Duration.zero;
+  Duration media = Duration.zero;
   int launches = 0;
 
   AppUsageSummary(this.package);
@@ -135,6 +140,8 @@ EngineResult runEngine(
   final activeSince = <String, DateTime>{};
   // Foreground-Services: pro App+Service-Klasse
   final serviceSince = <String, DateTime>{};
+  // Medienwiedergabe: pro App
+  final mediaSince = <String, DateTime>{};
   // Welche Apps/Services hatten schon ein Event (für "war schon offen")
   final seenPackages = <String>{};
   final seenServices = <String>{};
@@ -164,6 +171,10 @@ EngineResult runEngine(
       }
     });
     serviceSince.clear();
+    mediaSince.forEach((pkg, since) {
+      if (t.isAfter(since)) raw.add(Session(pkg, since, t, SessionType.media));
+    });
+    mediaSince.clear();
   }
 
   void closeScreen(DateTime t) {
@@ -199,8 +210,7 @@ EngineResult runEngine(
         final open = openActivities[pkg];
         if (open != null && open.remove(cls)) {
           if (open.isEmpty) closeActive(pkg, e.time);
-        } else if (e.type == UsageEventType.activityPaused &&
-            !seenPackages.contains(pkg)) {
+        } else if (e.type == UsageEventType.activityPaused && !seenPackages.contains(pkg)) {
           // Erstes Event dieser App ist ein PAUSED: Sie war schon vor
           // Beginn des Event-Stroms geöffnet.
           if (e.time.isAfter(streamStart)) {
@@ -215,12 +225,20 @@ EngineResult runEngine(
 
       case UsageEventType.foregroundServiceStop:
         final key = '$pkg/$cls';
-        final since = serviceSince.remove(key) ??
-            (seenServices.contains(key) ? null : streamStart);
+        final since = serviceSince.remove(key) ?? (seenServices.contains(key) ? null : streamStart);
         if (since != null && e.time.isAfter(since)) {
           raw.add(Session(pkg, since, e.time, SessionType.foregroundService));
         }
         seenServices.add(key);
+
+      case UsageEventType.mediaPlaying:
+        mediaSince.putIfAbsent(pkg, () => e.time);
+
+      case UsageEventType.mediaStopped:
+        final since = mediaSince.remove(pkg);
+        if (since != null && e.time.isAfter(since)) {
+          raw.add(Session(pkg, since, e.time, SessionType.media));
+        }
 
       case UsageEventType.screenInteractive:
         screenOnSince ??= e.time;
@@ -258,9 +276,10 @@ EngineResult runEngine(
   closeAllServices(streamEnd);
   closeScreen(streamEnd);
 
-  final sessions = _merge(raw, mergeGap)
-      .where((s) => s.type != SessionType.active || s.duration >= minActive)
-      .toList();
+  final sessions = _merge(
+    raw,
+    mergeGap,
+  ).where((s) => s.type != SessionType.active || s.duration >= minActive).toList();
 
   return EngineResult(sessions, screenOn, unlocks);
 }
@@ -326,6 +345,8 @@ UsageReport summarize(
       a.active += clipped.duration;
       // Als "geöffnet" zählt nur, was in diesem Zeitraum begonnen hat
       if (!s.start.isBefore(start)) a.launches++;
+    } else if (s.type == SessionType.media) {
+      a.media += clipped.duration;
     } else {
       a.foregroundService += clipped.duration;
     }
@@ -338,13 +359,13 @@ UsageReport summarize(
     if (e.isAfter(s)) screenOn += e.difference(s);
   }
 
-  final unlocks =
-      r.unlocks.where((t) => !t.isBefore(start) && t.isBefore(end)).length;
+  final unlocks = r.unlocks.where((t) => !t.isBefore(start) && t.isBefore(end)).length;
 
-  final appTime = unionDuration(sessions
-      .where((s) =>
-          s.type == SessionType.active && !excludeFromAppTime.contains(s.package))
-      .map((s) => TimeSpan(s.start, s.end)));
+  final appTime = unionDuration(
+    sessions
+        .where((s) => s.type == SessionType.active && !excludeFromAppTime.contains(s.package))
+        .map((s) => TimeSpan(s.start, s.end)),
+  );
 
   return UsageReport(
     sessions: sessions,
@@ -370,8 +391,13 @@ UsageReport buildReport(
   Duration mergeGap = defaultMergeGap,
   Duration minActive = defaultMinActive,
 }) {
-  final r = runEngine(events, streamStart ?? rangeStart, streamEnd ?? rangeEnd,
-      mergeGap: mergeGap, minActive: minActive);
+  final r = runEngine(
+    events,
+    streamStart ?? rangeStart,
+    streamEnd ?? rangeEnd,
+    mergeGap: mergeGap,
+    minActive: minActive,
+  );
   return summarize(r, rangeStart, rangeEnd, excludeFromAppTime: excludeFromAppTime);
 }
 

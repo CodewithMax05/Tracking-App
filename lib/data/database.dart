@@ -62,6 +62,9 @@ class DailyAppStats extends Table {
   IntColumn get serviceMs => integer()();
   IntColumn get launches => integer()();
 
+  /// Medienwiedergabe (seit Schema 4, M5)
+  IntColumn get mediaMs => integer().withDefault(const Constant(0))();
+
   @override
   Set<Column> get primaryKey => {dayKey, packageName};
 }
@@ -101,7 +104,26 @@ class HarvestInfo {
   const HarvestInfo(this.time, this.source, this.inserted);
 }
 
-/// Tageslimit pro App in Minuten (seit Schema 3, M4).
+/// Schlüssel in [AppLimits] für das Gesamtlimit aller Apps.
+const totalLimitKey = '*';
+
+/// Datenvolumen pro Tag, App und Netz in Bytes (seit Schema 4, M5).
+@DataClassName('NetworkDay')
+class NetworkUsages extends Table {
+  IntColumn get dayKey => integer()();
+  TextColumn get packageName => text()();
+
+  /// 0 = WLAN, 1 = Mobil
+  IntColumn get network => integer()();
+  IntColumn get fgBytes => integer()();
+  IntColumn get bgBytes => integer()();
+
+  @override
+  Set<Column> get primaryKey => {dayKey, packageName, network};
+}
+
+/// Tageslimit pro App in Minuten (seit Schema 3, M4). Der Schlüssel
+/// [totalLimitKey] steht für "alle Apps zusammen".
 class AppLimits extends Table {
   TextColumn get packageName => text()();
   IntColumn get minutesPerDay => integer()();
@@ -110,7 +132,9 @@ class AppLimits extends Table {
   Set<Column> get primaryKey => {packageName};
 }
 
-@DriftDatabase(tables: [RawEvents, Apps, Meta, Sessions, DailyAppStats, DailyStats, AppLimits])
+@DriftDatabase(
+  tables: [RawEvents, Apps, Meta, Sessions, DailyAppStats, DailyStats, AppLimits, NetworkUsages],
+)
 class AppDatabase extends _$AppDatabase {
   /// Normalerweise über `openSecureDatabase()` (secure_db.dart) erzeugen,
   /// damit die Datei verschlüsselt ist. Tests übergeben eine
@@ -119,9 +143,9 @@ class AppDatabase extends _$AppDatabase {
 
   /// Bei jeder Änderung an den Tabellen erhöhen und unten in [migration]
   /// den Schritt ergänzen. 1 = M1, 2 = M2 (Sitzungen, Tageswerte, Launcher),
-  /// 3 = M4 (Tageslimits).
+  /// 3 = M4 (Tageslimits), 4 = M5 (Medien, Datenvolumen).
   @override
-  int get schemaVersion => 3;
+  int get schemaVersion => 4;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -138,6 +162,10 @@ class AppDatabase extends _$AppDatabase {
       }
       if (from < 3) {
         await m.createTable(appLimits);
+      }
+      if (from < 4) {
+        await m.addColumn(dailyAppStats, dailyAppStats.mediaMs);
+        await m.createTable(networkUsages);
       }
     },
     beforeOpen: (details) async {
@@ -310,14 +338,15 @@ class AppDatabase extends _$AppDatabase {
           .get();
 
   /// Summen pro App für fromKey <= dayKey < toKey: (aktiv ms, Dienst ms,
-  /// Öffnungen).
-  Future<Map<String, (int, int, int)>> appTotalsBetween(int fromKey, int toKey) async {
+  /// Öffnungen, Medien ms).
+  Future<Map<String, (int, int, int, int)>> appTotalsBetween(int fromKey, int toKey) async {
+    final media = dailyAppStats.mediaMs.sum();
     final active = dailyAppStats.activeMs.sum();
     final service = dailyAppStats.serviceMs.sum();
     final launches = dailyAppStats.launches.sum();
     final rows =
         await (selectOnly(dailyAppStats)
-              ..addColumns([dailyAppStats.packageName, active, service, launches])
+              ..addColumns([dailyAppStats.packageName, active, service, launches, media])
               ..where(
                 dailyAppStats.dayKey.isBiggerOrEqualValue(fromKey) &
                     dailyAppStats.dayKey.isSmallerThanValue(toKey),
@@ -330,6 +359,7 @@ class AppDatabase extends _$AppDatabase {
           r.read(active) ?? 0,
           r.read(service) ?? 0,
           r.read(launches) ?? 0,
+          r.read(media) ?? 0,
         ),
     };
   }
@@ -365,9 +395,43 @@ class AppDatabase extends _$AppDatabase {
   /// Sitzungen aller Tage mit fromKey <= dayKey < toKey.
   Future<List<StoredSession>> sessionsBetween(int fromKey, int toKey) =>
       (select(sessions)
-            ..where((t) => t.dayKey.isBiggerOrEqualValue(fromKey) & t.dayKey.isSmallerThanValue(toKey))
+            ..where(
+              (t) => t.dayKey.isBiggerOrEqualValue(fromKey) & t.dayKey.isSmallerThanValue(toKey),
+            )
             ..orderBy([(t) => OrderingTerm.asc(t.start)]))
           .get();
+
+  // ---------- Datenvolumen ----------
+
+  /// Ersetzt das Datenvolumen eines Tages.
+  Future<void> replaceNetworkDay(int dayKey, List<NetworkUsagesCompanion> rows) async {
+    await transaction(() async {
+      await (delete(networkUsages)..where((t) => t.dayKey.equals(dayKey))).go();
+      await batch((b) => b.insertAll(networkUsages, rows));
+    });
+  }
+
+  /// Summen pro App für fromKey <= dayKey < toKey:
+  /// (WLAN, Mobil, Vordergrund, Hintergrund) in Bytes.
+  Future<Map<String, (int, int, int, int)>> networkTotalsBetween(int fromKey, int toKey) async {
+    final rows =
+        await (select(networkUsages)..where(
+              (t) => t.dayKey.isBiggerOrEqualValue(fromKey) & t.dayKey.isSmallerThanValue(toKey),
+            ))
+            .get();
+    final out = <String, (int, int, int, int)>{};
+    for (final r in rows) {
+      final prev = out[r.packageName] ?? (0, 0, 0, 0);
+      final sum = r.fgBytes + r.bgBytes;
+      out[r.packageName] = (
+        prev.$1 + (r.network == 0 ? sum : 0),
+        prev.$2 + (r.network == 1 ? sum : 0),
+        prev.$3 + r.fgBytes,
+        prev.$4 + r.bgBytes,
+      );
+    }
+    return out;
+  }
 
   // ---------- Tageslimits ----------
 

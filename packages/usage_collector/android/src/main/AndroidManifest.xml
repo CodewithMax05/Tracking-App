@@ -1,3 +1,19 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
   package="com.codewithmax.usage_collector">
+
+  <application>
+    <!-- Medienerkennung (M5): Android erlaubt den Zugriff auf laufende
+         Mediensitzungen nur einem "Benachrichtigungs-Listener". Der Dienst
+         liest KEINE Benachrichtigungen, er merkt sich nur, wann eine App
+         Medien abspielt. Nur das System darf ihn starten (BIND-Berechtigung). -->
+    <service
+      android:name=".MediaListenerService"
+      android:label="Tracking-App: Medienerkennung"
+      android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE"
+      android:exported="true">
+      <intent-filter>
+        <action android:name="android.service.notification.NotificationListenerService" />
+      </intent-filter>
+    </service>
+  </application>
 </manifest>

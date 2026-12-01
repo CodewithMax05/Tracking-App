@@ -1,10 +1,12 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../app_state.dart';
+import '../data/database.dart' show totalLimitKey;
 import '../data/insights_repository.dart';
 import '../ui/app_icon.dart';
 import '../ui/charts.dart';
 import '../ui/glass.dart';
+import '../ui/limit_picker.dart';
 import '../ui/responsive.dart';
 import '../ui/shapes.dart';
 import '../usage/insights.dart';
@@ -281,10 +283,7 @@ class _UnlocksCard extends StatelessWidget {
                     .replaceAll('.', ','),
               ),
               const SizedBox(width: 8),
-              _Stat(
-                label: 'Zeit je Entsperrung',
-                value: per == null ? '–' : formatCompact(per),
-              ),
+              _Stat(label: 'Zeit je Entsperrung', value: per == null ? '–' : formatCompact(per)),
             ],
           ),
         ],
@@ -369,6 +368,72 @@ class _LimitsCard extends StatelessWidget {
 
   const _LimitsCard({required this.state, required this.data});
 
+  List<LimitStatus> get appLimits => data.limits.where((l) => l.package != totalLimitKey).toList();
+
+  /// Gesamtlimit für alle Apps zusammen.
+  Widget _totalRow(BuildContext context) {
+    final theme = Theme.of(context);
+    final c = theme.colorScheme;
+    final total = data.limits.where((l) => l.package == totalLimitKey).firstOrNull;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            CookieBadge(
+              color: c.primaryContainer,
+              size: 40,
+              waves: 8,
+              child: Icon(Icons.all_inclusive_rounded, size: 20, color: c.onPrimaryContainer),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text('Alle Apps zusammen', style: theme.textTheme.titleSmall),
+                  Text(
+                    total == null
+                        ? 'Kein Gesamtlimit'
+                        : total.exceeded
+                        ? '${formatCompact(total.used)} von ${formatCompact(total.limit)}: erreicht'
+                        : '${formatCompact(total.used)} von ${formatCompact(total.limit)}',
+                    style: theme.textTheme.bodySmall!.copyWith(color: c.onSurfaceVariant),
+                  ),
+                ],
+              ),
+            ),
+            FilledButton.tonal(
+              onPressed: () async {
+                final picked = await pickLimit(
+                  context,
+                  title: 'Gesamtlimit für alle Apps',
+                  current: state.limits[totalLimitKey],
+                  options: totalLimitOptions,
+                );
+                if (picked == null) return;
+                await state.setLimit(totalLimitKey, picked == 0 ? null : picked);
+              },
+              child: Text(total == null ? 'Festlegen' : 'Ändern'),
+            ),
+          ],
+        ),
+        if (total != null) ...[
+          const SizedBox(height: 8),
+          ClipRRect(
+            borderRadius: BorderRadius.circular(6),
+            child: LinearProgressIndicator(
+              value: total.fraction.clamp(0.0, 1.0),
+              minHeight: 8,
+              color: total.exceeded ? c.error : c.primary,
+              backgroundColor: c.surfaceContainerHighest.withValues(alpha: 0.6),
+            ),
+          ),
+        ],
+      ],
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -378,12 +443,14 @@ class _LimitsCard extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           _title(context, 'Tageslimits', subtitle: 'Heute'),
-          if (data.limits.isEmpty)
+          _totalRow(context),
+          const Divider(height: 24),
+          if (appLimits.isEmpty)
             Text(
-              'Noch keine Limits. Tippe in der App-Liste auf eine App und wähle "Tageslimit".',
+              'Noch keine Limits für einzelne Apps. Tippe in der App-Liste auf eine App und wähle "Tageslimit".',
               style: theme.textTheme.bodyMedium!.copyWith(color: c.onSurfaceVariant),
             ),
-          for (final l in data.limits)
+          for (final l in appLimits)
             _AppLine(
               state: state,
               package: l.package,

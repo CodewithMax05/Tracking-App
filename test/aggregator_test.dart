@@ -69,8 +69,7 @@ void main() {
       ev('x', UsageEventType.configurationChange, DateTime(2026, 12, 2, 22, 30)),
       // Neustart erst am 5.12. (Boot-Block mit "Gerät an" kurz danach)
       ev('android', UsageEventType.configurationChange, DateTime(2026, 12, 5, 9, 0)),
-      ev('android', UsageEventType.deviceStartup,
-          DateTime(2026, 12, 5, 9, 0, 0, 120)),
+      ev('android', UsageEventType.deviceStartup, DateTime(2026, 12, 5, 9, 0, 0, 120)),
     ]);
     await agg.update(now: DateTime(2026, 12, 5, 12));
 

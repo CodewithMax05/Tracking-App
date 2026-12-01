@@ -46,3 +46,17 @@ String formatChange(double change) {
   final pct = (change * 100).round();
   return pct > 0 ? '+$pct %' : (pct < 0 ? '−${-pct} %' : '±0 %');
 }
+
+/// 512 KB / 1,2 MB / 3,4 GB (1000er-Schritte wie in den Android-Einstellungen)
+String formatBytes(int bytes) {
+  if (bytes < 1000) return '$bytes B';
+  const units = ['KB', 'MB', 'GB', 'TB'];
+  var v = bytes / 1000;
+  var i = 0;
+  while (v >= 1000 && i < units.length - 1) {
+    v /= 1000;
+    i++;
+  }
+  final text = v >= 100 ? v.toStringAsFixed(0) : v.toStringAsFixed(1);
+  return '${text.replaceAll('.', ',')} ${units[i]}';
+}

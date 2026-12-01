@@ -31,8 +31,21 @@ class AppState extends ChangeNotifier {
 
   // ---------- App-Sperre ----------
 
+  /// Wählbare Zeiten, nach denen im Hintergrund wieder gesperrt wird.
+  static const lockDelays = [
+    Duration.zero,
+    Duration(seconds: 30),
+    Duration(minutes: 1),
+    Duration(minutes: 5),
+    Duration(minutes: 15),
+    Duration(hours: 1),
+  ];
+
   /// Nach so langer Zeit im Hintergrund wird wieder gesperrt.
-  static const relockAfter = Duration(seconds: 30);
+  Duration lockDelay = const Duration(seconds: 30);
+
+  /// Darf die Medienerkennung laufen (Benachrichtigungszugriff)?
+  bool mediaAccess = false;
 
   bool lockEnabled = false;
   bool locked = false;
@@ -62,7 +75,13 @@ class AppState extends ChangeNotifier {
   /// Zeigt der Zeitraum "heute"? Dann springt er nach Mitternacht mit.
   bool _followsNow = true;
 
-  String label(String pkg) => apps[pkg]?.label ?? pkg;
+  String label(String pkg) => switch (pkg) {
+    'android' => apps[pkg]?.label ?? 'Android-System',
+    'uid:removed' => 'Deinstallierte Apps',
+    'uid:tethering' => 'Hotspot / Tethering',
+    totalLimitKey => 'Alle Apps zusammen',
+    _ => apps[pkg]?.label ?? pkg,
+  };
   bool isLauncher(String pkg) => apps[pkg]?.isLauncher ?? false;
   int category(String pkg) => apps[pkg]?.category ?? -1;
 
@@ -78,11 +97,13 @@ class AppState extends ChangeNotifier {
     if (!_lockLoaded) {
       _lockLoaded = true;
       lockEnabled = await db.getMeta('appLock') == '1';
+      final delay = int.tryParse(await db.getMeta('appLockDelay') ?? '');
+      if (delay != null) lockDelay = Duration(seconds: delay);
       locked = lockEnabled;
       await system.setSecureScreen(lockEnabled);
     } else if (lockEnabled &&
         _backgroundSince != null &&
-        DateTime.now().difference(_backgroundSince!) >= relockAfter) {
+        DateTime.now().difference(_backgroundSince!) >= lockDelay) {
       locked = true;
     }
     _backgroundSince = null;
@@ -127,14 +148,16 @@ class AppState extends ChangeNotifier {
     final newInsights = await _insights.load(DateTime.now());
     final newLimits = await db.limits();
     final notif = await collector.notificationsEnabled();
+    final media = await collector.mediaAccessGranted();
     if (id != _loadId) return;
     insights = newInsights;
     limits = newLimits;
     notificationsEnabled = notif;
+    mediaAccess = media;
     apps = newApps;
     oldest = newOldest;
     data = newData;
-    icons.ensure(newData.apps.map((a) => a.package));
+    icons.ensure({...newData.apps.map((a) => a.package), ...newData.network.map((n) => n.package)});
     notifyListeners();
   }
 
@@ -203,7 +226,13 @@ class AppState extends ChangeNotifier {
     return null;
   }
 
-  /// Tageslimit setzen (null = entfernen).
+  Future<void> setLockDelay(Duration d) async {
+    lockDelay = d;
+    await db.setMeta('appLockDelay', '${d.inSeconds}');
+    notifyListeners();
+  }
+
+  /// Tageslimit setzen (null = entfernen). [totalLimitKey] = alle Apps.
   Future<void> setLimit(String package, int? minutes) async {
     await db.setLimit(package, minutes);
     // Nach einer Änderung darf am selben Tag erneut benachrichtigt werden

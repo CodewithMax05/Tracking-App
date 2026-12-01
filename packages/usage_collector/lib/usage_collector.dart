@@ -65,4 +65,26 @@ class UsageCollector {
   /// Zeigt eine Benachrichtigung (gleiche [id] ersetzt die vorherige).
   Future<void> showNotification(int id, String title, String text) =>
       _channel.invokeMethod('showNotification', {'id': id, 'title': title, 'text': text});
+
+  /// Datenvolumen pro App und Netz im Zeitraum [start, end).
+  Future<List<NetworkUsage>> networkUsage(DateTime start, DateTime end) async {
+    final raw = await _channel.invokeListMethod<Map<dynamic, dynamic>>(
+      'networkUsage',
+      {'start': start.millisecondsSinceEpoch, 'end': end.millisecondsSinceEpoch},
+    );
+    return (raw ?? []).map(NetworkUsage.fromMap).toList();
+  }
+
+  /// Medien-Events (spielt / spielt nicht) seit dem letzten Aufruf. Der
+  /// Puffer auf dem Gerät wird dabei geleert.
+  Future<List<UsageEvent>> drainMediaEvents() async {
+    final raw = await _channel.invokeListMethod<Map<dynamic, dynamic>>('drainMediaEvents');
+    return (raw ?? []).map(UsageEvent.fromMap).toList();
+  }
+
+  /// Ist die Medienerkennung (Benachrichtigungszugriff) erlaubt?
+  Future<bool> mediaAccessGranted() async =>
+      await _channel.invokeMethod<bool>('mediaAccessGranted') ?? false;
+
+  Future<void> openMediaAccessSettings() => _channel.invokeMethod('openMediaAccessSettings');
 }

@@ -19,6 +19,11 @@ class UsageEventType {
   static const deviceShutdown = 26;
   static const deviceStartup = 27;
 
+  /// Eigene Typen (nicht von Android): Medienerkennung über
+  /// MediaListenerService (M5).
+  static const mediaPlaying = 1001;
+  static const mediaStopped = 1002;
+
   static const _names = {
     activityResumed: 'App geöffnet (RESUMED)',
     activityPaused: 'App verlassen (PAUSED)',
@@ -35,6 +40,8 @@ class UsageEventType {
     activityStopped: 'App gestoppt (STOPPED)',
     deviceShutdown: 'Gerät aus',
     deviceStartup: 'Gerät an',
+    mediaPlaying: 'Medien: spielt',
+    mediaStopped: 'Medien: gestoppt',
   };
 
   static String name(int type) => _names[type] ?? 'Typ $type';
@@ -110,4 +117,33 @@ class AppInfo {
         isSystem: m['isSystem'] as bool? ?? false,
         isLauncher: m['isLauncher'] as bool? ?? false,
       );
+}
+
+/// Datenvolumen einer App in einem Netz (Bytes).
+class NetworkUsage {
+  final String package;
+
+  /// "wifi" oder "mobile"
+  final String network;
+  final int fgRx, fgTx, bgRx, bgTx;
+
+  const NetworkUsage({
+    required this.package,
+    required this.network,
+    this.fgRx = 0,
+    this.fgTx = 0,
+    this.bgRx = 0,
+    this.bgTx = 0,
+  });
+
+  factory NetworkUsage.fromMap(Map<dynamic, dynamic> m) => NetworkUsage(
+        package: m['package'] as String,
+        network: m['network'] as String,
+        fgRx: (m['fgRx'] as num?)?.toInt() ?? 0,
+        fgTx: (m['fgTx'] as num?)?.toInt() ?? 0,
+        bgRx: (m['bgRx'] as num?)?.toInt() ?? 0,
+        bgTx: (m['bgTx'] as num?)?.toInt() ?? 0,
+      );
+
+  int get total => fgRx + fgTx + bgRx + bgTx;
 }

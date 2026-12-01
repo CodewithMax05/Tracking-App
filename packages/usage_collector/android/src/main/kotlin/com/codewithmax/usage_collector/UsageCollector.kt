@@ -1,12 +1,17 @@
 package com.codewithmax.usage_collector
 
 import android.app.AppOpsManager
+import android.app.usage.NetworkStats
+import android.app.usage.NetworkStatsManager
 import android.app.usage.UsageEvents
 import android.app.usage.UsageStatsManager
 import android.content.Context
+import android.content.ComponentName
 import android.content.Intent
 import android.content.pm.ApplicationInfo
 import android.content.pm.PackageManager
+import android.net.ConnectivityManager
+import androidx.core.app.NotificationManagerCompat
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.os.Build
@@ -162,5 +167,66 @@ class UsageCollector(private val context: Context) {
             }
         }
         return result
+    }
+
+    /**
+     * Datenvolumen pro App im Zeitraum [start, end), getrennt nach WLAN/Mobil
+     * und Vordergrund/Hintergrund. Android speichert das in ca. 2-Stunden-
+     * Blöcken, die Werte sind also nur so genau.
+     */
+    @Suppress("DEPRECATION") // TYPE_WIFI/TYPE_MOBILE sind für NetworkStats weiter richtig
+    fun networkUsage(start: Long, end: Long): List<Map<String, Any?>> {
+        val nsm = context.getSystemService(NetworkStatsManager::class.java) ?: return emptyList()
+        // Schlüssel: uid/netz -> [fgRx, fgTx, bgRx, bgTx]
+        val sums = HashMap<Pair<Int, String>, LongArray>()
+        for ((type, name) in listOf(ConnectivityManager.TYPE_WIFI to "wifi", ConnectivityManager.TYPE_MOBILE to "mobile")) {
+            val stats = try {
+                nsm.querySummary(type, null, start, end)
+            } catch (e: Exception) {
+                null // z. B. kein Mobilfunk im Gerät
+            } ?: continue
+            val b = NetworkStats.Bucket()
+            while (stats.hasNextBucket()) {
+                stats.getNextBucket(b)
+                val a = sums.getOrPut(b.uid to name) { LongArray(4) }
+                if (b.state == NetworkStats.Bucket.STATE_FOREGROUND) {
+                    a[0] += b.rxBytes; a[1] += b.txBytes
+                } else {
+                    a[2] += b.rxBytes; a[3] += b.txBytes
+                }
+            }
+            stats.close()
+        }
+        return sums.map { (key, a) ->
+            mapOf(
+                "package" to packageForUid(key.first),
+                "network" to key.second,
+                "fgRx" to a[0], "fgTx" to a[1], "bgRx" to a[2], "bgTx" to a[3],
+            )
+        }
+    }
+
+    private fun packageForUid(uid: Int): String = when (uid) {
+        NetworkStats.Bucket.UID_REMOVED -> "uid:removed"
+        NetworkStats.Bucket.UID_TETHERING -> "uid:tethering"
+        android.os.Process.SYSTEM_UID, 0 -> "android"
+        else -> pm.getPackagesForUid(uid)?.minOrNull() ?: "uid:$uid"
+    }
+
+    /** Hat der Nutzer den Benachrichtigungszugriff (für Medienerkennung) erteilt? */
+    fun mediaAccessGranted(): Boolean =
+        NotificationManagerCompat.getEnabledListenerPackages(context).contains(context.packageName)
+
+    /** Öffnet die Einstellung "Benachrichtigungszugriff" (direkt bei unserer App, wenn möglich). */
+    fun openMediaAccessSettings() {
+        val intent = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            Intent(Settings.ACTION_NOTIFICATION_LISTENER_DETAIL_SETTINGS).putExtra(
+                Settings.EXTRA_NOTIFICATION_LISTENER_COMPONENT_NAME,
+                ComponentName(context, MediaListenerService::class.java).flattenToString(),
+            )
+        } else {
+            Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)
+        }
+        context.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
     }
 }

@@ -38,6 +38,26 @@ class FakeCollector implements UsageCollector {
   @override
   Future<String> databaseKey() async => 'ab' * 32;
 
+  final List<UsageEvent> mediaBuffer = [];
+  final List<NetworkUsage> network = [];
+  bool mediaAccess = false;
+
+  @override
+  Future<List<UsageEvent>> drainMediaEvents() async {
+    final out = [...mediaBuffer];
+    mediaBuffer.clear();
+    return out;
+  }
+
+  @override
+  Future<List<NetworkUsage>> networkUsage(DateTime start, DateTime end) async => network;
+
+  @override
+  Future<bool> mediaAccessGranted() async => mediaAccess;
+
+  @override
+  Future<void> openMediaAccessSettings() async {}
+
   @override
   Future<bool> notificationsEnabled() async => notificationsOn;
 

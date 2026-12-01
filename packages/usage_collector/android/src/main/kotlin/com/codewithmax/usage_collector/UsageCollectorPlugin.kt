@@ -21,10 +21,12 @@ class UsageCollectorPlugin : FlutterPlugin, MethodChannel.MethodCallHandler {
     private lateinit var collector: UsageCollector
     private lateinit var keyStore: DatabaseKeyStore
     private lateinit var notifier: Notifier
+    private lateinit var appContext: android.content.Context
     private lateinit var worker: ExecutorService
     private val mainHandler = Handler(Looper.getMainLooper())
 
     override fun onAttachedToEngine(binding: FlutterPlugin.FlutterPluginBinding) {
+        appContext = binding.applicationContext
         collector = UsageCollector(binding.applicationContext)
         keyStore = DatabaseKeyStore(binding.applicationContext)
         notifier = Notifier(binding.applicationContext)
@@ -66,6 +68,21 @@ class UsageCollectorPlugin : FlutterPlugin, MethodChannel.MethodCallHandler {
                 val packages = call.argument<List<String>>("packages") ?: emptyList()
                 val size = call.argument<Number>("size")?.toInt() ?: 96
                 runInBackground(result) { collector.appIcons(packages, size) }
+            }
+            "networkUsage" -> {
+                val start = call.argument<Number>("start")?.toLong()
+                val end = call.argument<Number>("end")?.toLong()
+                if (start == null || end == null) {
+                    result.error("ARGS", "start und end werden benötigt", null)
+                    return
+                }
+                runInBackground(result) { collector.networkUsage(start, end) }
+            }
+            "drainMediaEvents" -> runInBackground(result) { MediaLog.drain(appContext) }
+            "mediaAccessGranted" -> result.success(collector.mediaAccessGranted())
+            "openMediaAccessSettings" -> {
+                collector.openMediaAccessSettings()
+                result.success(null)
             }
             "databaseKey" -> runInBackground(result) { keyStore.databaseKey() }
             "notificationsEnabled" -> result.success(notifier.enabled())

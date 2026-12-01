@@ -147,7 +147,7 @@ class InsightsRepository {
     final lastStart = thisWeekP.shift(-1).start;
     final lastEnd = addDays(lastStart, compared);
     Future<Map<String, Duration>> perApp(DateTime a, DateTime b) async => {
-      for (final MapEntry(key: pkg, value: (act, _, _)) in (await db.appTotalsBetween(
+      for (final MapEntry(key: pkg, value: (act, _, _, _)) in (await db.appTotalsBetween(
         dayKey(a),
         dayKey(b),
       )).entries)
@@ -158,10 +158,7 @@ class InsightsRepository {
     Duration sum(Map<String, Duration> m) => m.values.fold(Duration.zero, (s, v) => s + v);
 
     // --- Tageslimits ---
-    final todayApps = {
-      for (final a in await db.dailyAppStatsOf(dayKey(today)))
-        a.packageName: Duration(milliseconds: a.activeMs),
-    };
+    final todayApps = await usedToday(db, today);
 
     return InsightsData(
       days: days,
@@ -178,22 +175,32 @@ class InsightsRepository {
   }
 }
 
+/// Heutige Nutzung pro App, dazu unter [totalLimitKey] die App-Zeit aller
+/// Apps zusammen (ohne Startbildschirm, Split-Screen einfach gezählt).
+Future<Map<String, Duration>> usedToday(AppDatabase db, DateTime now) async {
+  final key = dayKey(now);
+  return {
+    for (final a in await db.dailyAppStatsOf(key))
+      a.packageName: Duration(milliseconds: a.activeMs),
+    totalLimitKey: Duration(milliseconds: (await db.dailyStat(key))?.appTimeMs ?? 0),
+  };
+}
+
 /// Prüft die Tageslimits und benachrichtigt einmal pro App und Tag.
 /// Läuft nach jeder Sammlung (App und Hintergrund-Job).
 Future<int> checkLimits(AppDatabase db, UsageCollector collector, DateTime now) async {
   final limits = await db.limits();
   if (limits.isEmpty) return 0;
   final key = dayKey(now);
-  final used = {
-    for (final a in await db.dailyAppStatsOf(key))
-      a.packageName: Duration(milliseconds: a.activeMs),
-  };
+  final used = await usedToday(db, now);
   final infos = await db.appInfos();
   var sent = 0;
   for (final s in limitStatuses(limits, used).where((s) => s.exceeded)) {
     final metaKey = 'limitNotified:${s.package}';
     if (await db.getMeta(metaKey) == '$key') continue;
-    final label = infos[s.package]?.label ?? s.package;
+    final label = s.package == totalLimitKey
+        ? 'alle Apps zusammen'
+        : infos[s.package]?.label ?? s.package;
     await collector.showNotification(
       s.package.hashCode & 0x7fffffff,
       'Tageslimit erreicht: $label',

@@ -39,7 +39,9 @@ Kurzfassung für Claude. Ausführliches Konzept: `docs/KONZEPT.md` (PDF: `docs/K
 
 M0 Machbarkeitstest → M1 Erfassung → M2 Session-Engine → M3 Dashboard → M4 Auswertungen → M5 Hintergrund erweitert → M6 Release → (M7 iOS, M8 Sync-Backend optional)
 
-Aktueller Stand (01.12.2026): **M0 bis M4 erledigt**, dazu Sicherheit (verschlüsselte DB, App-Sperre) und Quermodus. Nächster Schritt: M5 (Medienerkennung, Datenvolumen).
+Aktueller Stand (01.12.2026): **M0 bis M5 erledigt** (inkl. Sicherheit, Quermodus, Gesamtlimit). Nächster Schritt: M6 (Release) bzw. Achievements (vom Nutzer gewünscht, siehe unten).
+
+Geplant (Wunsch des Nutzers): **Achievements** und Motivations-Features. Die genaue Ausrichtung (mehr oder weniger Bildschirmzeit belohnen) vor dem Bau mit dem Nutzer klären.
 
 ### Ergebnisse M0
 
@@ -92,10 +94,21 @@ Aktueller Stand (01.12.2026): **M0 bis M4 erledigt**, dazu Sicherheit (verschlü
 - Nav-Leiste ohne Überschwing-Kurve: mit `easeOutBack` lief sie beim Tab-Wechsel kurz über den Rand (Widget-Test fängt das).
 - Widget-Tests brauchen `FakeSystem` statt echtem MethodChannel, sonst hängt `resume()`.
 
+### Ergebnisse M5 (+ Gesamtlimit, Sperrzeit)
+
+- Gesamtlimit: Schlüssel `totalLimitKey = '*'` in `app_limits`, gezählt wird die App-Zeit (`daily_stats.app_time_ms`). Anzeige in "Auswertung" und im Hero der Tagesansicht. `usedToday()` liefert beides.
+- App-Sperre: Sperrzeit wählbar (Sofort, 30 s, 1/5/15 min, 1 h), Meta `appLockDelay` (Sekunden).
+- Datenvolumen: `UsageCollector.networkUsage` (NetworkStatsManager.querySummary, WLAN/Mobil, Bucket-State Vordergrund/Hintergrund, uid → Paket; Pseudo-Pakete `android`, `uid:removed`, `uid:tethering`). Tabelle `network_usages` (Schema 4), Harvester holt pro Tag ab letztem Tag − 1 (max. 30 Tage). Android-Buckets ≈ 2 h, Werte sind ungefähr.
+- Medien: `MediaListenerService` (NotificationListenerService, nur für MediaSessionManager; liest keine Benachrichtigungen) schreibt Übergänge spielt/gestoppt verschlüsselt (AES-GCM, Keystore) in `files/media_events.log`; `drainMediaEvents()` holt sie, Typen 1001/1002 landen in `raw_events`. Engine: `SessionType.media`, `daily_app_stats.media_ms`, `engineVersion` 4. Medien zählen nicht zur App-Zeit.
+- Freigabe im Emulator: `adb shell cmd notification allow_listener com.codewithmax.tracking_app/com.codewithmax.usage_collector.MediaListenerService`. **Nicht end-to-end getestet:** Im Emulator gibt es ohne Anmeldung/AGB-Zustimmung keine App mit echter Mediensitzung (YouTube-Music-Vorschau meldet keine). Auf echtem Handy mit Spotify o. ä. prüfen.
+- Release-APK geprüft (aapt2): keine INTERNET-Berechtigung, nicht debuggable, alle exportierten Komponenten außer MainActivity durch System-Berechtigungen geschützt.
+- Debug-APK ist ~180–200 MB und passt oft nicht mehr in den Emulator-Speicher → zum Testen `flutter build apk --release --target-platform android-x64` (22 MB) und `adb install -r`.
+- Fallstrick drift: Nichts zwischen `@DriftDatabase(...)` und `class AppDatabase` schreiben, sonst gehört die Annotation zum falschen Element und `database.g.dart` wird still nicht erzeugt.
+
 ## Code-Struktur
 
-- `packages/usage_collector/` – lokales Flutter-Plugin (Kotlin `UsageCollector.kt` + `UsageCollectorPlugin.kt`, Dart-Klasse `UsageCollector`, Modelle in `lib/src/models.dart`). Kanal: `com.codewithmax.usage_collector`.
-- `lib/data/database.dart` – drift-DB `tracking`, Schema 3: `raw_events`, `apps` (+ `is_launcher`), `meta`, `sessions`, `daily_app_stats`, `daily_stats`, `app_limits`. Migration in `migration.onUpgrade`. `database.g.dart` ist generiert (`dart run build_runner build`) und wird mit committet.
+- `packages/usage_collector/` – lokales Flutter-Plugin (Kotlin `UsageCollector.kt` + `UsageCollectorPlugin.kt`, `DatabaseKeyStore.kt`, `Notifier.kt`, `MediaListenerService.kt` + `MediaLog.kt`, Dart-Klasse `UsageCollector`, Modelle in `lib/src/models.dart`). Kanal: `com.codewithmax.usage_collector`.
+- `lib/data/database.dart` – drift-DB `tracking`, Schema 4: `raw_events`, `apps` (+ `is_launcher`), `meta`, `sessions`, `daily_app_stats` (+ `media_ms`), `daily_stats`, `app_limits`, `network_usages`. Migration in `migration.onUpgrade`. `database.g.dart` ist generiert (`dart run build_runner build`) und wird mit committet.
 - `lib/data/aggregator.dart` – berechnet Sitzungen + Tageswerte (nach jeder Sammlung).
 - `lib/util/days.dart` – Tages-Hilfsfunktionen (Zeitumstellung!).
 - `lib/data/harvester.dart` – holt neue Events (ab letzter Sammlung − 5 min Überlappung) und speichert sie.

@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../app_state.dart';
+import '../data/database.dart' show totalLimitKey;
 import '../ui/app_icon.dart';
 import '../ui/charts.dart';
 import '../ui/glass.dart';
@@ -79,6 +80,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
       right: [
         if (visibleApps.any((a) => a.active > Duration.zero)) _topAppsCard(context, visibleApps),
         _activeVsBackgroundCard(context, data, visibleApps),
+        if (data.networkTotal > 0) _networkCard(context, data),
         if (visibleApps.any((a) => a.active > Duration.zero)) _categoriesCard(context, visibleApps),
       ],
     );
@@ -174,9 +176,52 @@ class _DashboardScreenState extends State<DashboardScreen> {
               _miniStat(context, Icons.touch_app_rounded, '$launches', 'Geöffnet'),
             ],
           ),
+          ..._totalLimit(context, data),
         ],
       ),
     );
+  }
+
+  /// Fortschritt zum Gesamtlimit (nur in der Tagesansicht von heute).
+  List<Widget> _totalLimit(BuildContext context, PeriodData data) {
+    final minutes = state.limits[totalLimitKey];
+    if (minutes == null ||
+        data.period.kind != PeriodKind.day ||
+        !data.period.contains(DateTime.now())) {
+      return const [];
+    }
+    final theme = Theme.of(context);
+    final c = theme.colorScheme;
+    final limit = Duration(minutes: minutes);
+    final f = data.appTime.inSeconds / limit.inSeconds;
+    final over = data.appTime >= limit;
+    return [
+      const SizedBox(height: 16),
+      Row(
+        children: [
+          Icon(Icons.timer_outlined, size: 18, color: over ? c.error : c.primary),
+          const SizedBox(width: 6),
+          Expanded(
+            child: Text(
+              over
+                  ? 'Gesamtlimit von ${formatCompact(limit)} erreicht'
+                  : 'Gesamtlimit: noch ${formatCompact(limit - data.appTime)} von ${formatCompact(limit)}',
+              style: theme.textTheme.labelLarge,
+            ),
+          ),
+        ],
+      ),
+      const SizedBox(height: 6),
+      ClipRRect(
+        borderRadius: BorderRadius.circular(6),
+        child: LinearProgressIndicator(
+          value: f.clamp(0.0, 1.0),
+          minHeight: 8,
+          color: over ? c.error : c.primary,
+          backgroundColor: c.surfaceContainerHighest.withValues(alpha: 0.6),
+        ),
+      ),
+    ];
   }
 
   /// Veränderung als Keks-Form: weniger als sonst = Tertiärfarbe, mehr =
@@ -402,6 +447,9 @@ class _DashboardScreenState extends State<DashboardScreen> {
     final service = apps.fold(Duration.zero, (s, a) => s + a.service);
     final total = active + service;
     final f = total == Duration.zero ? 0.5 : active.inSeconds / total.inSeconds;
+    final media = apps.fold(Duration.zero, (s, a) => s + a.media);
+    final topMedia = [...apps.where((a) => a.media > Duration.zero)]
+      ..sort((a, b) => b.media.compareTo(a.media));
     final topService = [...apps.where((a) => a.service > Duration.zero)]
       ..sort((a, b) => b.service.compareTo(a.service));
 
@@ -499,6 +547,129 @@ class _DashboardScreenState extends State<DashboardScreen> {
             topService.isEmpty
                 ? 'Keine App lief mit Hintergrund-Dienst (z. B. Musik, Navigation).'
                 : 'Hintergrund vor allem: ${topService.take(3).map((a) => state.label(a.package)).join(', ')}',
+            style: theme.textTheme.bodySmall!.copyWith(color: c.onSurfaceVariant),
+          ),
+          const SizedBox(height: 10),
+          if (!state.mediaAccess)
+            OutlinedButton.icon(
+              onPressed: state.collector.openMediaAccessSettings,
+              icon: const Icon(Icons.music_note_rounded, size: 18),
+              label: const Text('Medienerkennung einschalten'),
+            )
+          else
+            Row(
+              children: [
+                Icon(Icons.music_note_rounded, size: 18, color: c.tertiary),
+                const SizedBox(width: 6),
+                Expanded(
+                  child: Text(
+                    media == Duration.zero
+                        ? 'Keine Medien abgespielt.'
+                        : 'Medien abgespielt: ${formatCompact(media)}'
+                              ' (${topMedia.take(2).map((a) => state.label(a.package)).join(', ')})',
+                    style: theme.textTheme.bodySmall,
+                  ),
+                ),
+              ],
+            ),
+        ],
+      ),
+    );
+  }
+
+  Widget _networkCard(BuildContext context, PeriodData data) {
+    final theme = Theme.of(context);
+    final c = theme.colorScheme;
+    final wifi = data.network.fold(0, (s, n) => s + n.wifi);
+    final mobile = data.network.fold(0, (s, n) => s + n.mobile);
+    final fg = data.network.fold(0, (s, n) => s + n.foreground);
+    final bg = data.network.fold(0, (s, n) => s + n.background);
+    final total = data.networkTotal;
+
+    Widget split(String a, int va, Color ca, String b, int vb, Color cb) {
+      final f = (va + vb) == 0 ? 0.5 : va / (va + vb);
+      return Padding(
+        padding: const EdgeInsets.only(top: 12),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Icon(Icons.circle, size: 10, color: ca),
+                const SizedBox(width: 6),
+                Expanded(child: Text('$a ${formatBytes(va)}', style: theme.textTheme.labelMedium)),
+                Icon(Icons.circle, size: 10, color: cb),
+                const SizedBox(width: 6),
+                Text('$b ${formatBytes(vb)}', style: theme.textTheme.labelMedium),
+              ],
+            ),
+            const SizedBox(height: 6),
+            ClipRRect(
+              borderRadius: BorderRadius.circular(8),
+              child: SizedBox(
+                height: 10,
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Expanded(
+                      flex: (f * 1000).round().clamp(1, 1000),
+                      child: ColoredBox(color: ca),
+                    ),
+                    const SizedBox(width: 3),
+                    Expanded(
+                      flex: ((1 - f) * 1000).round().clamp(1, 1000),
+                      child: ColoredBox(color: cb),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ],
+        ),
+      );
+    }
+
+    return GlassPanel(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          _title(context, 'Datenvolumen'),
+          Text(
+            formatBytes(total),
+            style: theme.textTheme.displaySmall!.copyWith(color: c.onSurface),
+          ),
+          split('WLAN', wifi, c.primary, 'Mobil', mobile, c.tertiary),
+          split('Vordergrund', fg, c.secondary, 'Hintergrund', bg, c.outline),
+          const SizedBox(height: 12),
+          for (final n in data.network.take(3))
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 4),
+              child: Row(
+                children: [
+                  AppIcon(
+                    cache: state.icons,
+                    package: n.package,
+                    label: state.label(n.package),
+                    size: 32,
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Text(
+                      state.label(n.package),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: theme.textTheme.titleSmall,
+                    ),
+                  ),
+                  Text(
+                    formatBytes(n.total),
+                    style: theme.textTheme.titleSmall!.copyWith(fontWeight: FontWeight.w800),
+                  ),
+                ],
+              ),
+            ),
+          Text(
+            'Android zählt Daten in ca. 2-Stunden-Blöcken, die Werte sind daher ungefähr.',
             style: theme.textTheme.bodySmall!.copyWith(color: c.onSurfaceVariant),
           ),
         ],

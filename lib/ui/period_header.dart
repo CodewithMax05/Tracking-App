@@ -100,7 +100,12 @@ class PeriodHeader extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Row(children: [Expanded(child: titleBlock), ...arrows]),
+              Row(
+                children: [
+                  Expanded(child: titleBlock),
+                  ...arrows,
+                ],
+              ),
               const SizedBox(height: 16),
               Padding(padding: const EdgeInsets.only(right: 8), child: selector),
             ],

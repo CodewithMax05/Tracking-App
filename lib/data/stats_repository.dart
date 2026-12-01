@@ -31,12 +31,13 @@ class StatsRepository {
 
     final totals = await db.appTotalsBetween(period.startKey, period.endKey);
     final apps = [
-      for (final MapEntry(key: pkg, value: (a, s, l)) in totals.entries)
+      for (final MapEntry(key: pkg, value: (a, s, l, m)) in totals.entries)
         AppTotal(
           pkg,
           active: Duration(milliseconds: a),
           service: Duration(milliseconds: s),
           launches: l,
+          media: Duration(milliseconds: m),
         ),
     ]..sort((x, y) => y.active.compareTo(x.active));
 
@@ -57,7 +58,16 @@ class StatsRepository {
       hourly = hourlyTotals(sessions.map((s) => TimeSpan(s.start, s.end)), period.start);
     }
 
+    final network = [
+      for (final MapEntry(key: pkg, value: (w, m, fg, bg)) in (await db.networkTotalsBetween(
+        period.startKey,
+        period.endKey,
+      )).entries)
+        AppNetwork(pkg, wifi: w, mobile: m, foreground: fg, background: bg),
+    ]..sort((a, b) => b.total.compareTo(a.total));
+
     return PeriodData(
+      network: network,
       period: period,
       days: days,
       apps: apps,
@@ -92,6 +102,7 @@ class StatsRepository {
         if (rows[dayKey(d)] case final r?)
           AppTotal(
             package,
+            media: Duration(milliseconds: r.mediaMs),
             active: Duration(milliseconds: r.activeMs),
             service: Duration(milliseconds: r.serviceMs),
             launches: r.launches,

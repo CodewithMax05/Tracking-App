@@ -86,9 +86,7 @@ void main() {
   });
 
   test('Service lief schon vor Tagesbeginn', () {
-    final r = report([
-      ev('nav', UsageEventType.foregroundServiceStop, at(0, 20), 'Nav'),
-    ]);
+    final r = report([ev('nav', UsageEventType.foregroundServiceStop, at(0, 20), 'Nav')]);
     expect(r.apps['nav']!.foregroundService, const Duration(minutes: 20));
   });
 
@@ -101,22 +99,20 @@ void main() {
   });
 
   test('Events in falscher Reihenfolge werden sortiert', () {
-    final r = report([
-      ev('a', paused, at(10, 5)),
-      ev('a', resumed, at(10, 0)),
-    ]);
+    final r = report([ev('a', paused, at(10, 5)), ev('a', resumed, at(10, 0))]);
     expect(r.apps['a']!.active, const Duration(minutes: 5));
   });
 
   group('M2', () {
     test('Sitzung über Mitternacht wird auf beide Tage verteilt', () {
-      final events = [
-        ev('a', resumed, at(23, 50)),
-        ev('a', paused, at2(0, 10)),
-      ];
+      final events = [ev('a', resumed, at(23, 50)), ev('a', paused, at2(0, 10))];
       final d1 = buildReport(events, day, day2);
-      final d2 = buildReport(events, day2, DateTime(2026, 12, 3),
-          streamStart: day2.subtract(const Duration(hours: 12)));
+      final d2 = buildReport(
+        events,
+        day2,
+        DateTime(2026, 12, 3),
+        streamStart: day2.subtract(const Duration(hours: 12)),
+      );
       expect(d1.apps['a']!.active, const Duration(minutes: 10));
       expect(d1.apps['a']!.launches, 1);
       expect(d2.apps['a']!.active, const Duration(minutes: 10));
@@ -129,8 +125,12 @@ void main() {
         ev('android', UsageEventType.screenInteractive, at(23, 30)),
         ev('android', UsageEventType.screenNonInteractive, at2(0, 15)),
       ];
-      final d2 = buildReport(events, day2, DateTime(2026, 12, 3),
-          streamStart: day2.subtract(const Duration(hours: 12)));
+      final d2 = buildReport(
+        events,
+        day2,
+        DateTime(2026, 12, 3),
+        streamStart: day2.subtract(const Duration(hours: 12)),
+      );
       expect(d2.screenOn, const Duration(minutes: 15));
     });
 
@@ -162,30 +162,52 @@ void main() {
         ev('android', UsageEventType.deviceStartup, startup),
         ev('launcher', paused, at(11, 36, 42)),
       ]);
-      expect(r.apps['app']!.active, const Duration(seconds: 5),
-          reason: 'endet beim letzten Lebenszeichen 09:57:07');
-      expect(r.apps['launcher']!.active, const Duration(seconds: 37),
-          reason: 'Launcher-Sitzung aus dem Boot-Block bleibt erhalten');
+      expect(
+        r.apps['app']!.active,
+        const Duration(seconds: 5),
+        reason: 'endet beim letzten Lebenszeichen 09:57:07',
+      );
+      expect(
+        r.apps['launcher']!.active,
+        const Duration(seconds: 37),
+        reason: 'Launcher-Sitzung aus dem Boot-Block bleibt erhalten',
+      );
       // 09:48:00–09:57:07 und ab 11:36:05 bis Tagesende
-      expect(r.screenOn, const Duration(minutes: 9, seconds: 7) + DateTime(2026, 12, 2).difference(boot));
+      expect(
+        r.screenOn,
+        const Duration(minutes: 9, seconds: 7) + DateTime(2026, 12, 2).difference(boot),
+      );
     });
 
     test('Lange Funkstille ohne "Gerät an" (Emulator-Snapshot) beendet Sitzungen', () {
-      final r = buildReport([
-        ev('android', UsageEventType.screenInteractive, at(8, 0)),
-        ev('app', resumed, at(8, 0)),
-        ev('svc', UsageEventType.foregroundServiceStart, at(8, 0), 'S'),
-        // 7 Stunden kein einziges Event, dann geht es normal weiter
-        ev('android', UsageEventType.screenInteractive, at(15, 0)),
-        ev('launcher', resumed, at(15, 0)),
-        ev('launcher', paused, at(15, 1)),
-      ], day, at(16, 0));
-      expect(r.sessions.where((s) => s.package == 'app'), isEmpty,
-          reason: 'App-Sitzung endet bei 08:00, also 0 s');
-      expect(r.screenOn, const Duration(hours: 1),
-          reason: 'nur 15:00–16:00, nicht die 7 h Funkstille');
-      expect(r.apps['svc']!.foregroundService, const Duration(hours: 8),
-          reason: 'Dienste erst ab 24 h Funkstille beendet');
+      final r = buildReport(
+        [
+          ev('android', UsageEventType.screenInteractive, at(8, 0)),
+          ev('app', resumed, at(8, 0)),
+          ev('svc', UsageEventType.foregroundServiceStart, at(8, 0), 'S'),
+          // 7 Stunden kein einziges Event, dann geht es normal weiter
+          ev('android', UsageEventType.screenInteractive, at(15, 0)),
+          ev('launcher', resumed, at(15, 0)),
+          ev('launcher', paused, at(15, 1)),
+        ],
+        day,
+        at(16, 0),
+      );
+      expect(
+        r.sessions.where((s) => s.package == 'app'),
+        isEmpty,
+        reason: 'App-Sitzung endet bei 08:00, also 0 s',
+      );
+      expect(
+        r.screenOn,
+        const Duration(hours: 1),
+        reason: 'nur 15:00–16:00, nicht die 7 h Funkstille',
+      );
+      expect(
+        r.apps['svc']!.foregroundService,
+        const Duration(hours: 8),
+        reason: 'Dienste erst ab 24 h Funkstille beendet',
+      );
     });
 
     test('"Gerät an" und "Bildschirm an" zur selben Zeit: Bildschirmzeit zählt', () {
@@ -209,14 +231,19 @@ void main() {
     });
 
     test('App-Zeit zählt Split-Screen nicht doppelt und ohne Startbildschirm', () {
-      final r = buildReport([
-        ev('launcher', resumed, at(9, 50)),
-        ev('launcher', paused, at(10, 0)),
-        ev('a', resumed, at(10, 0)),
-        ev('b', resumed, at(10, 5)),
-        ev('a', paused, at(10, 10)),
-        ev('b', paused, at(10, 15)),
-      ], day, day.add(const Duration(days: 1)), excludeFromAppTime: {'launcher'});
+      final r = buildReport(
+        [
+          ev('launcher', resumed, at(9, 50)),
+          ev('launcher', paused, at(10, 0)),
+          ev('a', resumed, at(10, 0)),
+          ev('b', resumed, at(10, 5)),
+          ev('a', paused, at(10, 10)),
+          ev('b', paused, at(10, 15)),
+        ],
+        day,
+        day.add(const Duration(days: 1)),
+        excludeFromAppTime: {'launcher'},
+      );
       expect(r.apps['a']!.active, const Duration(minutes: 10));
       expect(r.apps['b']!.active, const Duration(minutes: 10));
       expect(r.apps['launcher']!.active, const Duration(minutes: 10));
@@ -235,7 +262,6 @@ void main() {
       );
     });
   });
-
 }
 
 final day2 = DateTime(2026, 12, 2);

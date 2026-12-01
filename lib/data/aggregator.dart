@@ -18,7 +18,7 @@ class DailyAggregator {
 
   /// Bei jeder Änderung an der Rechenlogik (Session-Engine, Aggregation)
   /// erhöhen. Dann werden beim nächsten Lauf alle Tage neu berechnet.
-  static const engineVersion = 3;
+  static const engineVersion = 4;
 
   DailyAggregator(this.db);
 
@@ -44,10 +44,14 @@ class DailyAggregator {
       streamEnd = ahead.last.time;
     }
 
-    final report = buildReport(events, start, end,
-        streamStart: streamStart,
-        streamEnd: streamEnd,
-        excludeFromAppTime: launchers);
+    final report = buildReport(
+      events,
+      start,
+      end,
+      streamStart: streamStart,
+      streamEnd: streamEnd,
+      excludeFromAppTime: launchers,
+    );
 
     final key = dayKey(start);
     await db.replaceDay(
@@ -67,6 +71,7 @@ class DailyAggregator {
             activeMs: a.active.inMilliseconds,
             serviceMs: a.foregroundService.inMilliseconds,
             launches: a.launches,
+            mediaMs: Value(a.media.inMilliseconds),
           ),
       ],
       daySessions: [

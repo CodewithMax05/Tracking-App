@@ -27,14 +27,37 @@ class AppTotal {
   final Duration service;
   final int launches;
 
+  /// Medienwiedergabe (M5), kann sich mit aktiv/Dienst überschneiden.
+  final Duration media;
+
   const AppTotal(
     this.package, {
     this.active = Duration.zero,
     this.service = Duration.zero,
     this.launches = 0,
+    this.media = Duration.zero,
   });
 
   Duration get total => active + service;
+}
+
+/// Datenvolumen einer App in einem Zeitraum (Bytes).
+class AppNetwork {
+  final String package;
+  final int wifi;
+  final int mobile;
+  final int foreground;
+  final int background;
+
+  const AppNetwork(
+    this.package, {
+    this.wifi = 0,
+    this.mobile = 0,
+    this.foreground = 0,
+    this.background = 0,
+  });
+
+  int get total => wifi + mobile;
 }
 
 /// Alles, was das Dashboard für einen Zeitraum anzeigt.
@@ -64,7 +87,13 @@ class PeriodData {
     this.hourly,
     this.sessions,
     this.compareAvgPerDay,
+    this.network = const [],
   });
+
+  /// Datenvolumen pro App, größtes zuerst.
+  final List<AppNetwork> network;
+
+  int get networkTotal => network.fold(0, (s, n) => s + n.total);
 
   Duration get appTime => days.fold(Duration.zero, (s, d) => s + d.appTime);
   Duration get screenOn => days.fold(Duration.zero, (s, d) => s + d.screenOn);
