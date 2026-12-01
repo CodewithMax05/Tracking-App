@@ -145,8 +145,9 @@ class YearReview {
   /// Die Gesamtzeit als anschaulicher Vergleich.
   String get comparison {
     final h = total.inMinutes / 60;
-    if (h >= 48)
+    if (h >= 48) {
       return 'Das sind ${(h / 24).toStringAsFixed(1).replaceAll('.', ',')} Tage am Stück.';
+    }
     final films = (h / 2).floor();
     if (films >= 2) return 'Damit hättest du $films Filme schauen können.';
     if (films == 1) return 'Das ist mehr als ein ganzer Spielfilm.';
