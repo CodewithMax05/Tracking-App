@@ -58,7 +58,7 @@ Aktueller Stand (01.12.2026): **M0 erledigt.** Nächster Schritt: M1 (Erfassung 
 ## Technische Hinweise
 
 - Flutter 3.50: Material-Widgets kommen aus `package:material_ui/material_ui.dart`, **nicht** mehr aus `package:flutter/material.dart` (deprecated).
-- Android SDK liegt unter `C:\Android\Sdk` (adb: `C:\Android\Sdk\platform-toolsdb.exe`, ggf. nicht im PATH). AVD: `Pixel_8_Pro`.
+- Android SDK liegt unter `C:\Android\Sdk` (adb: `C:\Android\Sdk\platform-tools\adb.exe`, ggf. nicht im PATH). AVD: `Pixel_8_Pro`.
 - Gradle-Build aus Claudes Shell braucht `JAVA_TOOL_OPTIONS=-Djdk.net.unixdomain.tmpdir=C:\Android` (sonst "Unable to establish loopback connection"); betrifft nur Claudes Umgebung.
 
 ## Hinweise für die Arbeit
