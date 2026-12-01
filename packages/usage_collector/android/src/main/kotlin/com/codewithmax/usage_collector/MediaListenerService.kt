@@ -1,20 +1,21 @@
 package com.codewithmax.usage_collector
 
+import android.app.Notification
 import android.content.ComponentName
 import android.media.session.MediaController
 import android.media.session.MediaSession
 import android.media.session.MediaSessionManager
 import android.media.session.PlaybackState
 import android.service.notification.NotificationListenerService
+import android.service.notification.StatusBarNotification
 
 /**
- * Erkennt, wann eine App Medien abspielt (Musik, Podcasts, Videos), auch im
- * Hintergrund.
+ * Erkennt, wann eine App Medien abspielt (Musik, Podcasts, Videos), und
+ * zählt Benachrichtigungen pro App (wie Digital Wellbeing).
  *
  * Läuft nur, wenn der Nutzer unter "Benachrichtigungszugriff" zustimmt.
- * Benachrichtigungen selbst werden nicht gelesen oder gespeichert
- * (onNotificationPosted ist absichtlich nicht überschrieben). Gespeichert
- * wird nur: App, "spielt" / "spielt nicht", Zeitpunkt.
+ * Gespeichert wird nur: App, Art des Ereignisses, Zeitpunkt. Titel, Text
+ * oder Absender einer Benachrichtigung werden nie gelesen.
  */
 class MediaListenerService : NotificationListenerService() {
 
@@ -23,6 +24,23 @@ class MediaListenerService : NotificationListenerService() {
 
     /** Sitzungen, die gerade spielen (Token -> Paket). */
     private val playing = HashMap<MediaSession.Token, String>()
+
+    /** Letzter Zeitstempel je Benachrichtigung, um Aktualisierungen nicht doppelt zu zählen. */
+    private val lastWhen = HashMap<String, Long>()
+
+    override fun onNotificationPosted(sbn: StatusBarNotification) {
+        val n = sbn.notification ?: return
+        // Dauerhafte (Musik, Navi, Downloads) und Gruppen-Zusammenfassungen zählen nicht
+        if (sbn.isOngoing || (n.flags and Notification.FLAG_GROUP_SUMMARY) != 0) return
+        if (sbn.packageName == packageName) return
+        // Messenger aktualisieren eine Benachrichtigung pro Chat: neue
+        // Nachricht = neuer Zeitstempel, reine Aktualisierung = gleicher
+        val stamp = if (n.`when` > 0) n.`when` else sbn.postTime
+        if (lastWhen[sbn.key] == stamp) return
+        if (lastWhen.size > 1000) lastWhen.clear()
+        lastWhen[sbn.key] = stamp
+        record(sbn.packageName, MediaLog.TYPE_NOTIFICATION)
+    }
 
     private val sessionsListener = MediaSessionManager.OnActiveSessionsChangedListener { list ->
         update(list ?: emptyList())

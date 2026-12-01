@@ -24,6 +24,9 @@ class UsageEventType {
   static const mediaPlaying = 1001;
   static const mediaStopped = 1002;
 
+  /// Eigener Typ: Benachrichtigung einer App (nur gezählt, ohne Inhalt).
+  static const notificationPosted = 1003;
+
   static const _names = {
     activityResumed: 'App geöffnet (RESUMED)',
     activityPaused: 'App verlassen (PAUSED)',
@@ -42,6 +45,7 @@ class UsageEventType {
     deviceStartup: 'Gerät an',
     mediaPlaying: 'Medien: spielt',
     mediaStopped: 'Medien: gestoppt',
+    notificationPosted: 'Benachrichtigung',
   };
 
   static String name(int type) => _names[type] ?? 'Typ $type';

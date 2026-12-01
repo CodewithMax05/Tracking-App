@@ -58,6 +58,7 @@ class AppUsageSummary {
   Duration foregroundService = Duration.zero;
   Duration media = Duration.zero;
   int launches = 0;
+  int notifications = 0;
 
   AppUsageSummary(this.package);
 }
@@ -89,7 +90,10 @@ class EngineResult {
   final List<TimeSpan> screenOn;
   final List<DateTime> unlocks;
 
-  const EngineResult(this.sessions, this.screenOn, this.unlocks);
+  /// Benachrichtigungen (App, Zeitpunkt)
+  final List<(String, DateTime)> notifications;
+
+  const EngineResult(this.sessions, this.screenOn, this.unlocks, [this.notifications = const []]);
 }
 
 /// Sitzungen derselben App mit kleinerer Lücke werden verbunden
@@ -134,6 +138,7 @@ EngineResult runEngine(
   final raw = <Session>[];
   final screenOn = <TimeSpan>[];
   final unlocks = <DateTime>[];
+  final notifications = <(String, DateTime)>[];
 
   // Aktive Sitzungen: pro App die Menge der gerade sichtbaren Activities
   final openActivities = <String, Set<String>>{};
@@ -267,6 +272,9 @@ EngineResult runEngine(
 
       case UsageEventType.keyguardHidden:
         unlocks.add(e.time);
+
+      case UsageEventType.notificationPosted:
+        notifications.add((pkg, e.time));
     }
     lastEventTime = e.time;
   }
@@ -281,7 +289,7 @@ EngineResult runEngine(
     mergeGap,
   ).where((s) => s.type != SessionType.active || s.duration >= minActive).toList();
 
-  return EngineResult(sessions, screenOn, unlocks);
+  return EngineResult(sessions, screenOn, unlocks, notifications);
 }
 
 String _pkgOf(String serviceKey) => serviceKey.substring(0, serviceKey.indexOf('/'));
@@ -350,6 +358,11 @@ UsageReport summarize(
     } else {
       a.foregroundService += clipped.duration;
     }
+  }
+
+  for (final (pkg, t) in r.notifications) {
+    if (t.isBefore(start) || !t.isBefore(end)) continue;
+    apps.putIfAbsent(pkg, () => AppUsageSummary(pkg)).notifications++;
   }
 
   var screenOn = Duration.zero;

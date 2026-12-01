@@ -160,12 +160,20 @@ class GlassNavBar extends StatelessWidget {
       return SafeArea(
         right: false,
         minimum: const EdgeInsets.only(left: 12),
-        child: Center(widthFactor: 1, child: panel),
+        // Auf sehr niedrigen Bildschirmen verkleinern statt abschneiden
+        child: Center(
+          widthFactor: 1,
+          child: FittedBox(fit: BoxFit.scaleDown, child: panel),
+        ),
       );
     }
     return SafeArea(
-      minimum: const EdgeInsets.only(bottom: 12),
-      child: Center(heightFactor: 1, child: panel),
+      minimum: const EdgeInsets.fromLTRB(8, 0, 8, 12),
+      // Fünf Ziele passen nicht auf jedes schmale Handy: dann verkleinern
+      child: Center(
+        heightFactor: 1,
+        child: FittedBox(fit: BoxFit.scaleDown, child: panel),
+      ),
     );
   }
 }
@@ -210,7 +218,7 @@ class _NavItem extends StatelessWidget {
             child: Padding(
               padding: vertical
                   ? EdgeInsets.symmetric(horizontal: 16, vertical: selected ? 10 : 14)
-                  : EdgeInsets.symmetric(horizontal: selected ? 18 : 14, vertical: 14),
+                  : EdgeInsets.symmetric(horizontal: selected ? 16 : 12, vertical: 14),
               child: Flex(
                 direction: vertical ? Axis.vertical : Axis.horizontal,
                 mainAxisSize: MainAxisSize.min,

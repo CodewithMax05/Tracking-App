@@ -1,0 +1,263 @@
+import 'package:material_ui/material_ui.dart' show IconData, Icons;
+
+import '../util/days.dart';
+import '../util/format.dart';
+
+/// Kennzahlen, aus denen die Erfolge berechnet werden. Wird von
+/// `AchievementRepository` aus der Datenbank befüllt.
+class AchievementInput {
+  final Duration totalAppTime;
+  final Duration bestDay;
+
+  /// Längste Serie von Tagen hintereinander mit mindestens 1 h App-Zeit.
+  final int bestStreak;
+  final Duration longestSession;
+  final int maxAppsPerDay;
+  final int totalApps;
+  final Duration bestNight;
+  final Duration bestEarly;
+  final int maxNotificationsPerDay;
+  final Duration totalMedia;
+  final int maxBytesPerDay;
+
+  /// Längste Serie von Tagen hintereinander mit derselben App.
+  final int bestAppStreak;
+  final int maxLaunchesPerDay;
+
+  const AchievementInput({
+    this.totalAppTime = Duration.zero,
+    this.bestDay = Duration.zero,
+    this.bestStreak = 0,
+    this.longestSession = Duration.zero,
+    this.maxAppsPerDay = 0,
+    this.totalApps = 0,
+    this.bestNight = Duration.zero,
+    this.bestEarly = Duration.zero,
+    this.maxNotificationsPerDay = 0,
+    this.totalMedia = Duration.zero,
+    this.maxBytesPerDay = 0,
+    this.bestAppStreak = 0,
+    this.maxLaunchesPerDay = 0,
+  });
+}
+
+enum AchievementUnit { duration, count, days, bytes }
+
+/// Ein Erfolg mit fünf Stufen (Bronze bis Diamant).
+class AchievementDef {
+  final String id;
+  final String title;
+
+  /// Beschreibung, `{}` wird durch das Ziel der nächsten Stufe ersetzt.
+  final String description;
+  final IconData icon;
+  final AchievementUnit unit;
+
+  /// Ziele der Stufen (Minuten, Anzahl, Tage oder Bytes, je nach [unit]).
+  final List<int> tiers;
+  final num Function(AchievementInput) value;
+
+  const AchievementDef({
+    required this.id,
+    required this.title,
+    required this.description,
+    required this.icon,
+    required this.unit,
+    required this.tiers,
+    required this.value,
+  });
+
+  String format(num v) => switch (unit) {
+    AchievementUnit.duration => formatCompact(Duration(minutes: v.floor())),
+    AchievementUnit.count => '${v.floor()}',
+    AchievementUnit.days => '${v.floor()} ${v.floor() == 1 ? 'Tag' : 'Tage'}',
+    AchievementUnit.bytes => formatBytes(v.floor()),
+  };
+
+  String describe(int tierIndex) =>
+      description.replaceAll('{}', format(tiers[tierIndex.clamp(0, tiers.length - 1)]));
+}
+
+const tierNames = ['Bronze', 'Silber', 'Gold', 'Platin', 'Diamant'];
+
+int _min(Duration d) => d.inMinutes;
+
+/// Alle Erfolge. Die App belohnt Nutzung: je mehr Zeit, desto mehr Erfolge.
+final achievementDefs = <AchievementDef>[
+  AchievementDef(
+    id: 'screen_total',
+    title: 'Bildschirm-Veteran',
+    description: 'Insgesamt {} App-Zeit',
+    icon: Icons.hourglass_full_rounded,
+    unit: AchievementUnit.duration,
+    tiers: const [60, 600, 3000, 12000, 60000],
+    value: (i) => _min(i.totalAppTime),
+  ),
+  AchievementDef(
+    id: 'best_day',
+    title: 'Power-Tag',
+    description: '{} App-Zeit an einem Tag',
+    icon: Icons.bolt_rounded,
+    unit: AchievementUnit.duration,
+    tiers: const [120, 240, 360, 480, 720],
+    value: (i) => _min(i.bestDay),
+  ),
+  AchievementDef(
+    id: 'streak',
+    title: 'Dranbleiber',
+    description: '{} in Folge mindestens 1 h',
+    icon: Icons.local_fire_department_rounded,
+    unit: AchievementUnit.days,
+    tiers: const [3, 7, 14, 30, 100],
+    value: (i) => i.bestStreak,
+  ),
+  AchievementDef(
+    id: 'marathon',
+    title: 'Marathon',
+    description: 'Eine App {} am Stück',
+    icon: Icons.directions_run_rounded,
+    unit: AchievementUnit.duration,
+    tiers: const [30, 60, 120, 180, 300],
+    value: (i) => _min(i.longestSession),
+  ),
+  AchievementDef(
+    id: 'explorer',
+    title: 'Entdecker',
+    description: '{} verschiedene Apps an einem Tag',
+    icon: Icons.explore_rounded,
+    unit: AchievementUnit.count,
+    tiers: const [5, 10, 15, 25, 40],
+    value: (i) => i.maxAppsPerDay,
+  ),
+  AchievementDef(
+    id: 'collector',
+    title: 'Sammler',
+    description: '{} verschiedene Apps genutzt',
+    icon: Icons.apps_rounded,
+    unit: AchievementUnit.count,
+    tiers: const [10, 25, 50, 100, 200],
+    value: (i) => i.totalApps,
+  ),
+  AchievementDef(
+    id: 'night_owl',
+    title: 'Nachteule',
+    description: '{} zwischen 0 und 4 Uhr',
+    icon: Icons.nightlight_round,
+    unit: AchievementUnit.duration,
+    tiers: const [15, 30, 60, 120, 180],
+    value: (i) => _min(i.bestNight),
+  ),
+  AchievementDef(
+    id: 'early_bird',
+    title: 'Frühaufsteher',
+    description: '{} zwischen 5 und 7 Uhr',
+    icon: Icons.wb_twilight_rounded,
+    unit: AchievementUnit.duration,
+    tiers: const [10, 20, 40, 60, 120],
+    value: (i) => _min(i.bestEarly),
+  ),
+  AchievementDef(
+    id: 'social',
+    title: 'Gesellig',
+    description: '{} Benachrichtigungen an einem Tag',
+    icon: Icons.forum_rounded,
+    unit: AchievementUnit.count,
+    tiers: const [50, 100, 250, 500, 1000],
+    value: (i) => i.maxNotificationsPerDay,
+  ),
+  AchievementDef(
+    id: 'media',
+    title: 'Dauerbeschallung',
+    description: 'Insgesamt {} Medien abgespielt',
+    icon: Icons.headphones_rounded,
+    unit: AchievementUnit.duration,
+    tiers: const [60, 600, 3000, 12000, 30000],
+    value: (i) => _min(i.totalMedia),
+  ),
+  AchievementDef(
+    id: 'data',
+    title: 'Datenhunger',
+    description: '{} Datenvolumen an einem Tag',
+    icon: Icons.cloud_download_rounded,
+    unit: AchievementUnit.bytes,
+    tiers: const [100000000, 500000000, 1000000000, 5000000000, 10000000000],
+    value: (i) => i.maxBytesPerDay,
+  ),
+  AchievementDef(
+    id: 'loyal',
+    title: 'Stammgast',
+    description: 'Dieselbe App {} in Folge',
+    icon: Icons.favorite_rounded,
+    unit: AchievementUnit.days,
+    tiers: const [3, 7, 14, 30, 100],
+    value: (i) => i.bestAppStreak,
+  ),
+  AchievementDef(
+    id: 'tapper',
+    title: 'Dauertipper',
+    description: '{} App-Öffnungen an einem Tag',
+    icon: Icons.touch_app_rounded,
+    unit: AchievementUnit.count,
+    tiers: const [25, 50, 100, 200, 400],
+    value: (i) => i.maxLaunchesPerDay,
+  ),
+];
+
+/// Stand eines Erfolgs.
+class AchievementProgress {
+  final AchievementDef def;
+  final num value;
+
+  /// Erreichte Stufen (0 = noch keine, 5 = alle).
+  final int tier;
+
+  const AchievementProgress(this.def, this.value, this.tier);
+
+  bool get complete => tier >= def.tiers.length;
+
+  /// Fortschritt zur nächsten Stufe (0..1), bei "komplett" 1.
+  double get fraction {
+    if (complete) return 1;
+    final lower = tier == 0 ? 0 : def.tiers[tier - 1];
+    final upper = def.tiers[tier];
+    return ((value - lower) / (upper - lower)).clamp(0.0, 1.0).toDouble();
+  }
+}
+
+List<AchievementProgress> evaluateAchievements(AchievementInput input) => [
+  for (final d in achievementDefs)
+    () {
+      final v = d.value(input);
+      return AchievementProgress(d, v, d.tiers.where((t) => v >= t).length);
+    }(),
+];
+
+/// Erfahrungspunkte: 1 pro Minute App-Zeit, 50 pro freigeschalteter Stufe.
+int experience(AchievementInput input, List<AchievementProgress> progress) =>
+    input.totalAppTime.inMinutes + 50 * progress.fold(0, (s, p) => s + p.tier);
+
+/// XP, ab denen [level] erreicht ist: Level 2 ab 100, 3 ab 300, 4 ab 600, ...
+int xpForLevel(int level) => 50 * level * (level - 1);
+
+/// (Level, XP im Level, XP bis zum nächsten Level)
+(int, int, int) levelFor(int xp) {
+  var level = 1;
+  while (xp >= xpForLevel(level + 1)) {
+    level++;
+  }
+  return (level, xp - xpForLevel(level), xpForLevel(level + 1) - xpForLevel(level));
+}
+
+/// Längste Folge aufeinanderfolgender Kalendertage.
+int longestRun(Iterable<int> dayKeys) {
+  final days = dayKeys.toSet().toList()..sort();
+  var best = 0, run = 0;
+  DateTime? prev;
+  for (final k in days) {
+    final d = fromDayKey(k);
+    run = (prev != null && addDays(prev, 1) == d) ? run + 1 : 1;
+    if (run > best) best = run;
+    prev = d;
+  }
+  return best;
+}

@@ -2,15 +2,15 @@
 
 Flutter-App, die erfasst, wie viel Zeit man in welcher App verbringt, und das grafisch auswertet. Unterscheidet zwischen aktiver Nutzung und Hintergrund-Nutzung (Musik, Navigation usw.). Alle Daten bleiben lokal auf dem Gerät.
 
-**Status:** M5 abgeschlossen (Medienerkennung, Datenvolumen), dazu Tages- und Gesamtlimits, verschlüsselte Datenbank, Quermodus
+**Status:** M5 abgeschlossen, dazu Erfolge mit Level, Benachrichtigungen pro App, Tagesfakten, Limits, verschlüsselte Datenbank, Quermodus
 
 | Tag | Woche | App-Details | Dunkel |
 |---|---|---|---|
 | ![Tag](docs/screenshots/m3_tag.png) | ![Woche](docs/screenshots/m3_woche.png) | ![App-Details](docs/screenshots/m3_app_details.png) | ![Dunkel](docs/screenshots/m3_dunkel.png) |
 
-| Auswertung | Sicherheit |
-|---|---|
-| ![Auswertung](docs/screenshots/m4_auswertung.png) | ![Sicherheit](docs/screenshots/m4_sicherheit.png) |
+| Auswertung | Erfolge | Tagesfakten | Sicherheit |
+|---|---|---|---|
+| ![Auswertung](docs/screenshots/m4_auswertung.png) | ![Erfolge](docs/screenshots/erfolge.png) | ![Tagesfakten](docs/screenshots/tagesfakten.png) | ![Sicherheit](docs/screenshots/m4_sicherheit.png) |
 
 ![Quermodus](docs/screenshots/m4_quermodus.png)
 
@@ -19,7 +19,7 @@ Flutter-App, die erfasst, wie viel Zeit man in welcher App verbringt, und das gr
 - Datenbank verschlüsselt (SQLite3MultipleCiphers, ChaCha20-Poly1305), Schlüssel geschützt im Android-Keystore
 - Keine Internet-Berechtigung, kein Cloud-Backup, keine Übertragung auf neue Geräte
 - Optionale App-Sperre mit Fingerabdruck, Gesicht oder PIN, Sperrzeit wählbar (blendet die App auch in der App-Übersicht aus)
-- Medienerkennung speichert nur App und Zeitpunkt, liest keine Benachrichtigungen
+- Medien und Benachrichtigungen: gespeichert wird nur App und Zeitpunkt, nie Inhalte
 
 ## Doku
 

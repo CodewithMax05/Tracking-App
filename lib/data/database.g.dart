@@ -1263,6 +1263,16 @@ class $DailyAppStatsTable extends DailyAppStats with TableInfo<$DailyAppStatsTab
     requiredDuringInsert: false,
     defaultValue: const Constant(0),
   );
+  static const VerificationMeta _notificationsMeta = const VerificationMeta('notifications');
+  @override
+  late final GeneratedColumn<int> notifications = GeneratedColumn<int>(
+    'notifications',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(0),
+  );
   @override
   List<GeneratedColumn> get $columns => [
     dayKey,
@@ -1271,6 +1281,7 @@ class $DailyAppStatsTable extends DailyAppStats with TableInfo<$DailyAppStatsTab
     serviceMs,
     launches,
     mediaMs,
+    notifications,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -1324,6 +1335,12 @@ class $DailyAppStatsTable extends DailyAppStats with TableInfo<$DailyAppStatsTab
     if (data.containsKey('media_ms')) {
       context.handle(_mediaMsMeta, mediaMs.isAcceptableOrUnknown(data['media_ms']!, _mediaMsMeta));
     }
+    if (data.containsKey('notifications')) {
+      context.handle(
+        _notificationsMeta,
+        notifications.isAcceptableOrUnknown(data['notifications']!, _notificationsMeta),
+      );
+    }
     return context;
   }
 
@@ -1357,6 +1374,10 @@ class $DailyAppStatsTable extends DailyAppStats with TableInfo<$DailyAppStatsTab
         DriftSqlType.int,
         data['${effectivePrefix}media_ms'],
       )!,
+      notifications: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}notifications'],
+      )!,
     );
   }
 
@@ -1375,6 +1396,9 @@ class DailyAppStat extends DataClass implements Insertable<DailyAppStat> {
 
   /// Medienwiedergabe (seit Schema 4, M5)
   final int mediaMs;
+
+  /// Anzahl Benachrichtigungen (seit Schema 5)
+  final int notifications;
   const DailyAppStat({
     required this.dayKey,
     required this.packageName,
@@ -1382,6 +1406,7 @@ class DailyAppStat extends DataClass implements Insertable<DailyAppStat> {
     required this.serviceMs,
     required this.launches,
     required this.mediaMs,
+    required this.notifications,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -1392,6 +1417,7 @@ class DailyAppStat extends DataClass implements Insertable<DailyAppStat> {
     map['service_ms'] = Variable<int>(serviceMs);
     map['launches'] = Variable<int>(launches);
     map['media_ms'] = Variable<int>(mediaMs);
+    map['notifications'] = Variable<int>(notifications);
     return map;
   }
 
@@ -1403,6 +1429,7 @@ class DailyAppStat extends DataClass implements Insertable<DailyAppStat> {
       serviceMs: Value(serviceMs),
       launches: Value(launches),
       mediaMs: Value(mediaMs),
+      notifications: Value(notifications),
     );
   }
 
@@ -1415,6 +1442,7 @@ class DailyAppStat extends DataClass implements Insertable<DailyAppStat> {
       serviceMs: serializer.fromJson<int>(json['serviceMs']),
       launches: serializer.fromJson<int>(json['launches']),
       mediaMs: serializer.fromJson<int>(json['mediaMs']),
+      notifications: serializer.fromJson<int>(json['notifications']),
     );
   }
   @override
@@ -1427,6 +1455,7 @@ class DailyAppStat extends DataClass implements Insertable<DailyAppStat> {
       'serviceMs': serializer.toJson<int>(serviceMs),
       'launches': serializer.toJson<int>(launches),
       'mediaMs': serializer.toJson<int>(mediaMs),
+      'notifications': serializer.toJson<int>(notifications),
     };
   }
 
@@ -1437,6 +1466,7 @@ class DailyAppStat extends DataClass implements Insertable<DailyAppStat> {
     int? serviceMs,
     int? launches,
     int? mediaMs,
+    int? notifications,
   }) => DailyAppStat(
     dayKey: dayKey ?? this.dayKey,
     packageName: packageName ?? this.packageName,
@@ -1444,6 +1474,7 @@ class DailyAppStat extends DataClass implements Insertable<DailyAppStat> {
     serviceMs: serviceMs ?? this.serviceMs,
     launches: launches ?? this.launches,
     mediaMs: mediaMs ?? this.mediaMs,
+    notifications: notifications ?? this.notifications,
   );
   DailyAppStat copyWithCompanion(DailyAppStatsCompanion data) {
     return DailyAppStat(
@@ -1453,6 +1484,7 @@ class DailyAppStat extends DataClass implements Insertable<DailyAppStat> {
       serviceMs: data.serviceMs.present ? data.serviceMs.value : this.serviceMs,
       launches: data.launches.present ? data.launches.value : this.launches,
       mediaMs: data.mediaMs.present ? data.mediaMs.value : this.mediaMs,
+      notifications: data.notifications.present ? data.notifications.value : this.notifications,
     );
   }
 
@@ -1464,13 +1496,15 @@ class DailyAppStat extends DataClass implements Insertable<DailyAppStat> {
           ..write('activeMs: $activeMs, ')
           ..write('serviceMs: $serviceMs, ')
           ..write('launches: $launches, ')
-          ..write('mediaMs: $mediaMs')
+          ..write('mediaMs: $mediaMs, ')
+          ..write('notifications: $notifications')
           ..write(')'))
         .toString();
   }
 
   @override
-  int get hashCode => Object.hash(dayKey, packageName, activeMs, serviceMs, launches, mediaMs);
+  int get hashCode =>
+      Object.hash(dayKey, packageName, activeMs, serviceMs, launches, mediaMs, notifications);
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
@@ -1480,7 +1514,8 @@ class DailyAppStat extends DataClass implements Insertable<DailyAppStat> {
           other.activeMs == this.activeMs &&
           other.serviceMs == this.serviceMs &&
           other.launches == this.launches &&
-          other.mediaMs == this.mediaMs);
+          other.mediaMs == this.mediaMs &&
+          other.notifications == this.notifications);
 }
 
 class DailyAppStatsCompanion extends UpdateCompanion<DailyAppStat> {
@@ -1490,6 +1525,7 @@ class DailyAppStatsCompanion extends UpdateCompanion<DailyAppStat> {
   final Value<int> serviceMs;
   final Value<int> launches;
   final Value<int> mediaMs;
+  final Value<int> notifications;
   final Value<int> rowid;
   const DailyAppStatsCompanion({
     this.dayKey = const Value.absent(),
@@ -1498,6 +1534,7 @@ class DailyAppStatsCompanion extends UpdateCompanion<DailyAppStat> {
     this.serviceMs = const Value.absent(),
     this.launches = const Value.absent(),
     this.mediaMs = const Value.absent(),
+    this.notifications = const Value.absent(),
     this.rowid = const Value.absent(),
   });
   DailyAppStatsCompanion.insert({
@@ -1507,6 +1544,7 @@ class DailyAppStatsCompanion extends UpdateCompanion<DailyAppStat> {
     required int serviceMs,
     required int launches,
     this.mediaMs = const Value.absent(),
+    this.notifications = const Value.absent(),
     this.rowid = const Value.absent(),
   }) : dayKey = Value(dayKey),
        packageName = Value(packageName),
@@ -1520,6 +1558,7 @@ class DailyAppStatsCompanion extends UpdateCompanion<DailyAppStat> {
     Expression<int>? serviceMs,
     Expression<int>? launches,
     Expression<int>? mediaMs,
+    Expression<int>? notifications,
     Expression<int>? rowid,
   }) {
     return RawValuesInsertable({
@@ -1529,6 +1568,7 @@ class DailyAppStatsCompanion extends UpdateCompanion<DailyAppStat> {
       if (serviceMs != null) 'service_ms': serviceMs,
       if (launches != null) 'launches': launches,
       if (mediaMs != null) 'media_ms': mediaMs,
+      if (notifications != null) 'notifications': notifications,
       if (rowid != null) 'rowid': rowid,
     });
   }
@@ -1540,6 +1580,7 @@ class DailyAppStatsCompanion extends UpdateCompanion<DailyAppStat> {
     Value<int>? serviceMs,
     Value<int>? launches,
     Value<int>? mediaMs,
+    Value<int>? notifications,
     Value<int>? rowid,
   }) {
     return DailyAppStatsCompanion(
@@ -1549,6 +1590,7 @@ class DailyAppStatsCompanion extends UpdateCompanion<DailyAppStat> {
       serviceMs: serviceMs ?? this.serviceMs,
       launches: launches ?? this.launches,
       mediaMs: mediaMs ?? this.mediaMs,
+      notifications: notifications ?? this.notifications,
       rowid: rowid ?? this.rowid,
     );
   }
@@ -1574,6 +1616,9 @@ class DailyAppStatsCompanion extends UpdateCompanion<DailyAppStat> {
     if (mediaMs.present) {
       map['media_ms'] = Variable<int>(mediaMs.value);
     }
+    if (notifications.present) {
+      map['notifications'] = Variable<int>(notifications.value);
+    }
     if (rowid.present) {
       map['rowid'] = Variable<int>(rowid.value);
     }
@@ -1589,6 +1634,7 @@ class DailyAppStatsCompanion extends UpdateCompanion<DailyAppStat> {
           ..write('serviceMs: $serviceMs, ')
           ..write('launches: $launches, ')
           ..write('mediaMs: $mediaMs, ')
+          ..write('notifications: $notifications, ')
           ..write('rowid: $rowid')
           ..write(')'))
         .toString();
@@ -2466,6 +2512,244 @@ class NetworkUsagesCompanion extends UpdateCompanion<NetworkDay> {
   }
 }
 
+class $AchievementsTable extends Achievements
+    with TableInfo<$AchievementsTable, UnlockedAchievement> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $AchievementsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+    'id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _tierMeta = const VerificationMeta('tier');
+  @override
+  late final GeneratedColumn<int> tier = GeneratedColumn<int>(
+    'tier',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _unlockedAtMeta = const VerificationMeta('unlockedAt');
+  @override
+  late final GeneratedColumn<int> unlockedAt = GeneratedColumn<int>(
+    'unlocked_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [id, tier, unlockedAt];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'achievements';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<UnlockedAchievement> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    } else if (isInserting) {
+      context.missing(_idMeta);
+    }
+    if (data.containsKey('tier')) {
+      context.handle(_tierMeta, tier.isAcceptableOrUnknown(data['tier']!, _tierMeta));
+    } else if (isInserting) {
+      context.missing(_tierMeta);
+    }
+    if (data.containsKey('unlocked_at')) {
+      context.handle(
+        _unlockedAtMeta,
+        unlockedAt.isAcceptableOrUnknown(data['unlocked_at']!, _unlockedAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_unlockedAtMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id, tier};
+  @override
+  UnlockedAchievement map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return UnlockedAchievement(
+      id: attachedDatabase.typeMapping.read(DriftSqlType.string, data['${effectivePrefix}id'])!,
+      tier: attachedDatabase.typeMapping.read(DriftSqlType.int, data['${effectivePrefix}tier'])!,
+      unlockedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}unlocked_at'],
+      )!,
+    );
+  }
+
+  @override
+  $AchievementsTable createAlias(String alias) {
+    return $AchievementsTable(attachedDatabase, alias);
+  }
+}
+
+class UnlockedAchievement extends DataClass implements Insertable<UnlockedAchievement> {
+  final String id;
+  final int tier;
+
+  /// ms seit 1970
+  final int unlockedAt;
+  const UnlockedAchievement({required this.id, required this.tier, required this.unlockedAt});
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<String>(id);
+    map['tier'] = Variable<int>(tier);
+    map['unlocked_at'] = Variable<int>(unlockedAt);
+    return map;
+  }
+
+  AchievementsCompanion toCompanion(bool nullToAbsent) {
+    return AchievementsCompanion(id: Value(id), tier: Value(tier), unlockedAt: Value(unlockedAt));
+  }
+
+  factory UnlockedAchievement.fromJson(Map<String, dynamic> json, {ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return UnlockedAchievement(
+      id: serializer.fromJson<String>(json['id']),
+      tier: serializer.fromJson<int>(json['tier']),
+      unlockedAt: serializer.fromJson<int>(json['unlockedAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<String>(id),
+      'tier': serializer.toJson<int>(tier),
+      'unlockedAt': serializer.toJson<int>(unlockedAt),
+    };
+  }
+
+  UnlockedAchievement copyWith({String? id, int? tier, int? unlockedAt}) => UnlockedAchievement(
+    id: id ?? this.id,
+    tier: tier ?? this.tier,
+    unlockedAt: unlockedAt ?? this.unlockedAt,
+  );
+  UnlockedAchievement copyWithCompanion(AchievementsCompanion data) {
+    return UnlockedAchievement(
+      id: data.id.present ? data.id.value : this.id,
+      tier: data.tier.present ? data.tier.value : this.tier,
+      unlockedAt: data.unlockedAt.present ? data.unlockedAt.value : this.unlockedAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('UnlockedAchievement(')
+          ..write('id: $id, ')
+          ..write('tier: $tier, ')
+          ..write('unlockedAt: $unlockedAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(id, tier, unlockedAt);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is UnlockedAchievement &&
+          other.id == this.id &&
+          other.tier == this.tier &&
+          other.unlockedAt == this.unlockedAt);
+}
+
+class AchievementsCompanion extends UpdateCompanion<UnlockedAchievement> {
+  final Value<String> id;
+  final Value<int> tier;
+  final Value<int> unlockedAt;
+  final Value<int> rowid;
+  const AchievementsCompanion({
+    this.id = const Value.absent(),
+    this.tier = const Value.absent(),
+    this.unlockedAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  AchievementsCompanion.insert({
+    required String id,
+    required int tier,
+    required int unlockedAt,
+    this.rowid = const Value.absent(),
+  }) : id = Value(id),
+       tier = Value(tier),
+       unlockedAt = Value(unlockedAt);
+  static Insertable<UnlockedAchievement> custom({
+    Expression<String>? id,
+    Expression<int>? tier,
+    Expression<int>? unlockedAt,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (tier != null) 'tier': tier,
+      if (unlockedAt != null) 'unlocked_at': unlockedAt,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  AchievementsCompanion copyWith({
+    Value<String>? id,
+    Value<int>? tier,
+    Value<int>? unlockedAt,
+    Value<int>? rowid,
+  }) {
+    return AchievementsCompanion(
+      id: id ?? this.id,
+      tier: tier ?? this.tier,
+      unlockedAt: unlockedAt ?? this.unlockedAt,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
+    if (tier.present) {
+      map['tier'] = Variable<int>(tier.value);
+    }
+    if (unlockedAt.present) {
+      map['unlocked_at'] = Variable<int>(unlockedAt.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('AchievementsCompanion(')
+          ..write('id: $id, ')
+          ..write('tier: $tier, ')
+          ..write('unlockedAt: $unlockedAt, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
 abstract class _$AppDatabase extends GeneratedDatabase {
   _$AppDatabase(QueryExecutor e) : super(e);
   $AppDatabaseManager get managers => $AppDatabaseManager(this);
@@ -2477,6 +2761,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   late final $DailyStatsTable dailyStats = $DailyStatsTable(this);
   late final $AppLimitsTable appLimits = $AppLimitsTable(this);
   late final $NetworkUsagesTable networkUsages = $NetworkUsagesTable(this);
+  late final $AchievementsTable achievements = $AchievementsTable(this);
   late final Index rawEventsTimestamp = Index(
     'raw_events_timestamp',
     'CREATE INDEX raw_events_timestamp ON raw_events (timestamp)',
@@ -2498,6 +2783,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     dailyStats,
     appLimits,
     networkUsages,
+    achievements,
     rawEventsTimestamp,
     sessionsDay,
   ];
@@ -3142,6 +3428,7 @@ typedef $$DailyAppStatsTableCreateCompanionBuilder = DailyAppStatsCompanion Func
   required int serviceMs,
   required int launches,
   Value<int> mediaMs,
+  Value<int> notifications,
   Value<int> rowid,
 });
 typedef $$DailyAppStatsTableUpdateCompanionBuilder = DailyAppStatsCompanion Function({
@@ -3151,6 +3438,7 @@ typedef $$DailyAppStatsTableUpdateCompanionBuilder = DailyAppStatsCompanion Func
   Value<int> serviceMs,
   Value<int> launches,
   Value<int> mediaMs,
+  Value<int> notifications,
   Value<int> rowid,
 });
 
@@ -3179,6 +3467,9 @@ class $$DailyAppStatsTableFilterComposer extends Composer<_$AppDatabase, $DailyA
 
   ColumnFilters<int> get mediaMs =>
       $composableBuilder(column: $table.mediaMs, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<int> get notifications =>
+      $composableBuilder(column: $table.notifications, builder: (column) => ColumnFilters(column));
 }
 
 class $$DailyAppStatsTableOrderingComposer extends Composer<_$AppDatabase, $DailyAppStatsTable> {
@@ -3206,6 +3497,11 @@ class $$DailyAppStatsTableOrderingComposer extends Composer<_$AppDatabase, $Dail
 
   ColumnOrderings<int> get mediaMs =>
       $composableBuilder(column: $table.mediaMs, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<int> get notifications => $composableBuilder(
+    column: $table.notifications,
+    builder: (column) => ColumnOrderings(column),
+  );
 }
 
 class $$DailyAppStatsTableAnnotationComposer extends Composer<_$AppDatabase, $DailyAppStatsTable> {
@@ -3233,6 +3529,9 @@ class $$DailyAppStatsTableAnnotationComposer extends Composer<_$AppDatabase, $Da
 
   GeneratedColumn<int> get mediaMs =>
       $composableBuilder(column: $table.mediaMs, builder: (column) => column);
+
+  GeneratedColumn<int> get notifications =>
+      $composableBuilder(column: $table.notifications, builder: (column) => column);
 }
 
 class $$DailyAppStatsTableTableManager
@@ -3268,6 +3567,7 @@ class $$DailyAppStatsTableTableManager
                 Value<int> serviceMs = const Value.absent(),
                 Value<int> launches = const Value.absent(),
                 Value<int> mediaMs = const Value.absent(),
+                Value<int> notifications = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => DailyAppStatsCompanion(
                 dayKey: dayKey,
@@ -3276,6 +3576,7 @@ class $$DailyAppStatsTableTableManager
                 serviceMs: serviceMs,
                 launches: launches,
                 mediaMs: mediaMs,
+                notifications: notifications,
                 rowid: rowid,
               ),
           createCompanionCallback:
@@ -3286,6 +3587,7 @@ class $$DailyAppStatsTableTableManager
                 required int serviceMs,
                 required int launches,
                 Value<int> mediaMs = const Value.absent(),
+                Value<int> notifications = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => DailyAppStatsCompanion.insert(
                 dayKey: dayKey,
@@ -3294,6 +3596,7 @@ class $$DailyAppStatsTableTableManager
                 serviceMs: serviceMs,
                 launches: launches,
                 mediaMs: mediaMs,
+                notifications: notifications,
                 rowid: rowid,
               ),
           withReferenceMapper: (p0) => p0
@@ -3791,6 +4094,149 @@ typedef $$NetworkUsagesTableProcessedTableManager =
       NetworkDay,
       PrefetchHooks Function()
     >;
+typedef $$AchievementsTableCreateCompanionBuilder = AchievementsCompanion Function({
+  required String id,
+  required int tier,
+  required int unlockedAt,
+  Value<int> rowid,
+});
+typedef $$AchievementsTableUpdateCompanionBuilder = AchievementsCompanion Function({
+  Value<String> id,
+  Value<int> tier,
+  Value<int> unlockedAt,
+  Value<int> rowid,
+});
+
+class $$AchievementsTableFilterComposer extends Composer<_$AppDatabase, $AchievementsTable> {
+  $$AchievementsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<int> get tier =>
+      $composableBuilder(column: $table.tier, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<int> get unlockedAt =>
+      $composableBuilder(column: $table.unlockedAt, builder: (column) => ColumnFilters(column));
+}
+
+class $$AchievementsTableOrderingComposer extends Composer<_$AppDatabase, $AchievementsTable> {
+  $$AchievementsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<int> get tier =>
+      $composableBuilder(column: $table.tier, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<int> get unlockedAt =>
+      $composableBuilder(column: $table.unlockedAt, builder: (column) => ColumnOrderings(column));
+}
+
+class $$AchievementsTableAnnotationComposer extends Composer<_$AppDatabase, $AchievementsTable> {
+  $$AchievementsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<int> get tier =>
+      $composableBuilder(column: $table.tier, builder: (column) => column);
+
+  GeneratedColumn<int> get unlockedAt =>
+      $composableBuilder(column: $table.unlockedAt, builder: (column) => column);
+}
+
+class $$AchievementsTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $AchievementsTable,
+          UnlockedAchievement,
+          $$AchievementsTableFilterComposer,
+          $$AchievementsTableOrderingComposer,
+          $$AchievementsTableAnnotationComposer,
+          $$AchievementsTableCreateCompanionBuilder,
+          $$AchievementsTableUpdateCompanionBuilder,
+          (
+            UnlockedAchievement,
+            BaseReferences<_$AppDatabase, $AchievementsTable, UnlockedAchievement>,
+          ),
+          UnlockedAchievement,
+          PrefetchHooks Function()
+        > {
+  $$AchievementsTableTableManager(_$AppDatabase db, $AchievementsTable table)
+    : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () => $$AchievementsTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () => $$AchievementsTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$AchievementsTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback: ({
+            Value<String> id = const Value.absent(),
+            Value<int> tier = const Value.absent(),
+            Value<int> unlockedAt = const Value.absent(),
+            Value<int> rowid = const Value.absent(),
+          }) => AchievementsCompanion(id: id, tier: tier, unlockedAt: unlockedAt, rowid: rowid),
+          createCompanionCallback:
+              ({
+                required String id,
+                required int tier,
+                required int unlockedAt,
+                Value<int> rowid = const Value.absent(),
+              }) => AchievementsCompanion.insert(
+                id: id,
+                tier: tier,
+                unlockedAt: unlockedAt,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$AchievementsTable, UnlockedAchievement>(table),
+                  BaseReferences<_$AppDatabase, $AchievementsTable, UnlockedAchievement>(
+                    db,
+                    table,
+                    e,
+                  ),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$AchievementsTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $AchievementsTable,
+      UnlockedAchievement,
+      $$AchievementsTableFilterComposer,
+      $$AchievementsTableOrderingComposer,
+      $$AchievementsTableAnnotationComposer,
+      $$AchievementsTableCreateCompanionBuilder,
+      $$AchievementsTableUpdateCompanionBuilder,
+      (UnlockedAchievement, BaseReferences<_$AppDatabase, $AchievementsTable, UnlockedAchievement>),
+      UnlockedAchievement,
+      PrefetchHooks Function()
+    >;
 
 class $AppDatabaseManager {
   final _$AppDatabase _db;
@@ -3806,4 +4252,6 @@ class $AppDatabaseManager {
   $$AppLimitsTableTableManager get appLimits => $$AppLimitsTableTableManager(_db, _db.appLimits);
   $$NetworkUsagesTableTableManager get networkUsages =>
       $$NetworkUsagesTableTableManager(_db, _db.networkUsages);
+  $$AchievementsTableTableManager get achievements =>
+      $$AchievementsTableTableManager(_db, _db.achievements);
 }

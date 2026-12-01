@@ -155,9 +155,9 @@ class _MoreScreenState extends State<MoreScreen> {
                   _tile(
                     context,
                     Icons.music_note_rounded,
-                    'Medienerkennung: ${state.mediaAccess ? 'an' : 'aus'}',
-                    'Erkennt Musik, Videos und Podcasts im Hintergrund. Braucht den '
-                        'Benachrichtigungszugriff, liest aber keine Benachrichtigungen.',
+                    'Medien & Benachrichtigungen: ${state.mediaAccess ? 'an' : 'aus'}',
+                    'Erkennt Musik/Videos im Hintergrund und zählt Benachrichtigungen pro App. '
+                        'Liest dabei keine Inhalte.',
                     state.collector.openMediaAccessSettings,
                   ),
                   _tile(
@@ -243,10 +243,7 @@ class _MoreScreenState extends State<MoreScreen> {
                 borderRadius: BorderRadius.circular(16),
                 items: [
                   for (final d in AppState.lockDelays)
-                    DropdownMenuItem(
-                      value: d,
-                      child: Text(d == Duration.zero ? 'Sofort' : formatCompact(d)),
-                    ),
+                    DropdownMenuItem(value: d, child: Text(formatCompact(d))),
                 ],
                 onChanged: (d) {
                   if (d != null) state.setLockDelay(d);
@@ -269,9 +266,9 @@ class _MoreScreenState extends State<MoreScreen> {
           ),
           fact(
             Icons.music_off_rounded,
-            'Medienerkennung ohne Mitlesen',
-            'Gespeichert wird nur, welche App wann Medien abspielt, nie Titel oder '
-                'Benachrichtigungen. Auch der Zwischenspeicher ist verschlüsselt.',
+            'Zählen ohne Mitlesen',
+            'Bei Medien und Benachrichtigungen wird nur gespeichert, welche App wann. '
+                'Nie Titel, Texte oder Absender. Auch der Zwischenspeicher ist verschlüsselt.',
           ),
           fact(
             Icons.cloud_off_rounded,

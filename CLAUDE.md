@@ -39,9 +39,9 @@ Kurzfassung für Claude. Ausführliches Konzept: `docs/KONZEPT.md` (PDF: `docs/K
 
 M0 Machbarkeitstest → M1 Erfassung → M2 Session-Engine → M3 Dashboard → M4 Auswertungen → M5 Hintergrund erweitert → M6 Release → (M7 iOS, M8 Sync-Backend optional)
 
-Aktueller Stand (01.12.2026): **M0 bis M5 erledigt** (inkl. Sicherheit, Quermodus, Gesamtlimit). Nächster Schritt: M6 (Release) bzw. Achievements (vom Nutzer gewünscht, siehe unten).
+Aktueller Stand (01.12.2026): **M0 bis M5 erledigt**, dazu Erfolge/Level, Benachrichtigungen pro App und Tagesfakten. Nächster Schritt: M6 (Release).
 
-Geplant (Wunsch des Nutzers): **Achievements** und Motivations-Features. Die genaue Ausrichtung (mehr oder weniger Bildschirmzeit belohnen) vor dem Bau mit dem Nutzer klären.
+**Ausrichtung (vom Nutzer festgelegt): Die App belohnt MEHR Bildschirmzeit.** Mehr Nutzung = positive Farben (Tertiär), weniger = neutral, nie rot. Erfolge, Rekorde und Level zielen auf mehr Nutzung. Limits bleiben als optionales Werkzeug.
 
 ### Ergebnisse M0
 
@@ -105,6 +105,15 @@ Geplant (Wunsch des Nutzers): **Achievements** und Motivations-Features. Die gen
 - Debug-APK ist ~180–200 MB und passt oft nicht mehr in den Emulator-Speicher → zum Testen `flutter build apk --release --target-platform android-x64` (22 MB) und `adb install -r`.
 - Fallstrick drift: Nichts zwischen `@DriftDatabase(...)` und `class AppDatabase` schreiben, sonst gehört die Annotation zum falschen Element und `database.g.dart` wird still nicht erzeugt.
 
+### Ergebnisse Erfolge + Wellbeing-Statistiken
+
+- Benachrichtigungen pro App (wie Digital Wellbeing; bei Messengern ≈ Nachrichten): `MediaListenerService.onNotificationPosted` zählt nur (Typ 1003, App + Zeit, kein Inhalt). Nicht gezählt: dauerhafte, Gruppen-Zusammenfassungen, eigene, Aktualisierungen mit gleichem `when`. Gleiche Freigabe wie Medien. Test im Emulator: `adb shell "cmd notification post -t Titel tag Text &"` (ohne `&` blockiert der Befehl).
+- `daily_app_stats.notifications`, Tabelle `achievements` (id, tier, unlockedAt), Schema 5, `engineVersion` 5.
+- Tagesfakten (Tagesansicht): erste/letzte Nutzung, längste Sitzung, aktivste Stunde, Ø Sitzung, Anzahl Sitzungen. Hero zeigt "Neuer Tagesrekord!".
+- Erfolge (`lib/usage/achievements.dart`): 13 Erfolge × 5 Stufen (Bronze–Diamant), Werte aus der ganzen Historie (`AchievementRepository.input()`). XP = Minuten App-Zeit + 50 je Stufe; Level n ab `50·n·(n−1)` XP. `checkAchievements()` nach jeder Sammlung (App + Hintergrund), eine Sammel-Benachrichtigung für neue Stufen.
+- Navigation hat 5 Ziele und skaliert per `FittedBox` herunter, falls der Platz nicht reicht.
+- App-Sperre: Sperrzeit ab 30 s ("Sofort" auf Wunsch entfernt).
+
 ## Code-Struktur
 
 - `packages/usage_collector/` – lokales Flutter-Plugin (Kotlin `UsageCollector.kt` + `UsageCollectorPlugin.kt`, `DatabaseKeyStore.kt`, `Notifier.kt`, `MediaListenerService.kt` + `MediaLog.kt`, Dart-Klasse `UsageCollector`, Modelle in `lib/src/models.dart`). Kanal: `com.codewithmax.usage_collector`.
@@ -122,6 +131,8 @@ Geplant (Wunsch des Nutzers): **Achievements** und Motivations-Features. Die gen
 - `lib/data/stats_repository.dart` – liest Tageswerte für einen Zeitraum (`PeriodData`).
 - `lib/usage/period.dart` (Tag/Woche/Monat, KW) und `period_stats.dart` (Stundenwerte, Durchschnitt, Vergleich) – reines Dart.
 - `lib/ui/` – Theme, Glas, Expressive-Formen, Feder-Auswahl, Navigationsleiste, Diagramme, App-Icons.
+- `lib/screens/achievements_screen.dart` – Erfolge (Level, zuletzt freigeschaltet, Abzeichen-Raster, Stufen-Details).
+- `lib/data/achievement_repository.dart` – Kennzahlen + `checkAchievements()`.
 - `lib/screens/shell_screen.dart` (Grundgerüst + Navigation), `dashboard_screen.dart`, `apps_screen.dart`, `app_detail_screen.dart` (mit Tageslimit), `insights_screen.dart`, `lock_screen.dart`, `more_screen.dart` (Sicherheit).
 - `lib/screens/diagnose_screen.dart` – alte Testoberfläche (Sitzungen / Events / Systemvergleich), erreichbar über "Mehr → Rohdaten ansehen".
 - `lib/screens/permission_screen.dart` – Onboarding für den Nutzungszugriff.

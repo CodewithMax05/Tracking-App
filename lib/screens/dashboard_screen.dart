@@ -76,10 +76,13 @@ class _DashboardScreenState extends State<DashboardScreen> {
         _chartCard(context, data),
         if (data.period.kind == PeriodKind.day && (data.sessions?.isNotEmpty ?? false))
           _timelineCard(context, data),
+        if (data.period.kind == PeriodKind.day && (data.sessions?.isNotEmpty ?? false))
+          _dayFactsCard(context, data),
       ],
       right: [
         if (visibleApps.any((a) => a.active > Duration.zero)) _topAppsCard(context, visibleApps),
         _activeVsBackgroundCard(context, data, visibleApps),
+        if (data.notifications > 0) _notificationsCard(context, data),
         if (data.networkTotal > 0) _networkCard(context, data),
         if (visibleApps.any((a) => a.active > Duration.zero)) _categoriesCard(context, visibleApps),
       ],
@@ -150,6 +153,24 @@ class _DashboardScreenState extends State<DashboardScreen> {
                     ),
                     const SizedBox(height: 8),
                     BigDuration(data.appTime, color: c.onSurface),
+                    if (_isRecord(data)) ...[
+                      const SizedBox(height: 10),
+                      Chip(
+                        avatar: Icon(
+                          Icons.emoji_events_rounded,
+                          size: 18,
+                          color: c.onTertiaryContainer,
+                        ),
+                        label: const Text('Neuer Tagesrekord!'),
+                        backgroundColor: c.tertiaryContainer,
+                        labelStyle: TextStyle(
+                          color: c.onTertiaryContainer,
+                          fontWeight: FontWeight.w800,
+                        ),
+                        side: BorderSide.none,
+                        shape: const StadiumBorder(),
+                      ),
+                    ],
                     if (!isDay) ...[
                       const SizedBox(height: 8),
                       Text(
@@ -230,8 +251,9 @@ class _DashboardScreenState extends State<DashboardScreen> {
     final theme = Theme.of(context);
     final c = theme.colorScheme;
     final less = change <= 0;
-    final bg = less ? c.tertiaryContainer : c.errorContainer;
-    final fg = less ? c.onTertiaryContainer : c.onErrorContainer;
+    // Mehr Nutzung wird belohnt: mehr = kräftige Farbe, weniger = neutral
+    final bg = less ? c.surfaceContainerHighest : c.tertiaryContainer;
+    final fg = less ? c.onSurfaceVariant : c.onTertiaryContainer;
     return Tooltip(
       message: isDay
           ? 'Verglichen mit dem Ø der 7 Tage davor'
@@ -382,6 +404,185 @@ class _DashboardScreenState extends State<DashboardScreen> {
               ),
               ?action,
             ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// Heute ist der Tag mit der meisten App-Zeit seit Beginn der Aufzeichnung.
+  bool _isRecord(PeriodData data) {
+    final best = state.achievements?.input.bestDay;
+    return data.period.kind == PeriodKind.day &&
+        best != null &&
+        data.appTime >= const Duration(minutes: 30) &&
+        data.appTime >= best &&
+        (state.oldest?.isBefore(data.period.start) ?? false);
+  }
+
+  /// Wellbeing-artige Fakten zum Tag.
+  Widget _dayFactsCard(BuildContext context, PeriodData data) {
+    final theme = Theme.of(context);
+    final c = theme.colorScheme;
+    final sessions = data.sessions!;
+    final first = sessions.map((s) => s.start).reduce((a, b) => a.isBefore(b) ? a : b);
+    final last = sessions.map((s) => s.end).reduce((a, b) => a.isAfter(b) ? a : b);
+    final longest = sessions.reduce((a, b) => a.duration >= b.duration ? a : b);
+    final hourly = data.hourly ?? const <Duration>[];
+    var peak = 0;
+    for (var h = 1; h < hourly.length; h++) {
+      if (hourly[h] > hourly[peak]) peak = h;
+    }
+    final avg = sessions.fold(Duration.zero, (s, x) => s + x.duration) ~/ sessions.length;
+    String hm(DateTime t) => formatTime(t).substring(0, 5);
+
+    Widget fact(IconData icon, String value, String label) => Container(
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: c.secondaryContainer.withValues(alpha: 0.7),
+        borderRadius: BorderRadius.circular(20),
+      ),
+      child: Row(
+        children: [
+          Icon(icon, size: 20, color: c.onSecondaryContainer),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  value,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: theme.textTheme.titleSmall!.copyWith(
+                    color: c.onSecondaryContainer,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+                Text(
+                  label,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: theme.textTheme.labelSmall!.copyWith(color: c.onSecondaryContainer),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+
+    final facts = [
+      fact(Icons.wb_sunny_outlined, hm(first), 'Erste Nutzung'),
+      fact(Icons.bedtime_outlined, hm(last), 'Zuletzt genutzt'),
+      fact(
+        Icons.timer_outlined,
+        formatCompact(longest.duration),
+        'Längste Sitzung (${state.label(longest.package)})',
+      ),
+      fact(Icons.bar_chart_rounded, '$peak–${peak + 1} Uhr', 'Aktivste Stunde'),
+      fact(Icons.timelapse_rounded, formatCompact(avg), 'Ø Sitzung'),
+      fact(Icons.layers_outlined, '${sessions.length}', 'Sitzungen'),
+    ];
+    return GlassPanel(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          _title(context, 'Tagesfakten'),
+          LayoutBuilder(
+            builder: (context, box) {
+              final w = (box.maxWidth - 8) / 2;
+              return Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [for (final f in facts) SizedBox(width: w, child: f)],
+              );
+            },
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// Benachrichtigungen pro App (bei Messengern ungefähr die Nachrichten).
+  Widget _notificationsCard(BuildContext context, PeriodData data) {
+    final theme = Theme.of(context);
+    final c = theme.colorScheme;
+    final apps = data.apps.where((a) => a.notifications > 0).toList()
+      ..sort((a, b) => b.notifications.compareTo(a.notifications));
+    final max = apps.first.notifications;
+    final isDay = data.period.kind == PeriodKind.day;
+    return GlassPanel(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          _title(context, 'Benachrichtigungen'),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.end,
+            children: [
+              Text(
+                '${data.notifications}',
+                style: theme.textTheme.displaySmall!.copyWith(color: c.onSurface),
+              ),
+              const SizedBox(width: 8),
+              Padding(
+                padding: const EdgeInsets.only(bottom: 6),
+                child: Text(
+                  isDay
+                      ? 'heute'
+                      : 'Ø ${(data.notifications / (data.usedDays == 0 ? 1 : data.usedDays)).round()} pro Tag',
+                  style: theme.textTheme.titleMedium!.copyWith(color: c.primary),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          for (final a in apps.take(5))
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 5),
+              child: Row(
+                children: [
+                  AppIcon(
+                    cache: state.icons,
+                    package: a.package,
+                    label: state.label(a.package),
+                    size: 32,
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          state.label(a.package),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: theme.textTheme.titleSmall,
+                        ),
+                        const SizedBox(height: 4),
+                        ClipRRect(
+                          borderRadius: BorderRadius.circular(4),
+                          child: LinearProgressIndicator(
+                            value: a.notifications / max,
+                            minHeight: 6,
+                            color: c.tertiary,
+                            backgroundColor: c.surfaceContainerHighest.withValues(alpha: 0.6),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Text(
+                    '${a.notifications}',
+                    style: theme.textTheme.titleSmall!.copyWith(fontWeight: FontWeight.w800),
+                  ),
+                ],
+              ),
+            ),
+          Text(
+            'Bei Messengern wie WhatsApp oder Discord entspricht das ungefähr den Nachrichten.',
+            style: theme.textTheme.bodySmall!.copyWith(color: c.onSurfaceVariant),
           ),
         ],
       ),
@@ -554,7 +755,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
             OutlinedButton.icon(
               onPressed: state.collector.openMediaAccessSettings,
               icon: const Icon(Icons.music_note_rounded, size: 18),
-              label: const Text('Medienerkennung einschalten'),
+              label: const Text('Medien & Benachrichtigungen erkennen'),
             )
           else
             Row(

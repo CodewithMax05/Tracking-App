@@ -22,12 +22,16 @@ void main() {
 
   group('Medien in der Session-Engine', () {
     test('Wiedergabe wird eigene Zeit, unabhängig von aktiv', () {
-      final r = buildReport([
-        ev('music', UsageEventType.activityResumed, t(8)),
-        ev('music', UsageEventType.mediaPlaying, t(8, 1), ''),
-        ev('music', UsageEventType.activityPaused, t(8, 2)),
-        ev('music', UsageEventType.mediaStopped, t(8, 41), ''),
-      ], DateTime(2026, 12, 1), DateTime(2026, 12, 2));
+      final r = buildReport(
+        [
+          ev('music', UsageEventType.activityResumed, t(8)),
+          ev('music', UsageEventType.mediaPlaying, t(8, 1), ''),
+          ev('music', UsageEventType.activityPaused, t(8, 2)),
+          ev('music', UsageEventType.mediaStopped, t(8, 41), ''),
+        ],
+        DateTime(2026, 12, 1),
+        DateTime(2026, 12, 2),
+      );
       expect(r.apps['music']!.active, const Duration(minutes: 2));
       expect(r.apps['music']!.media, const Duration(minutes: 40));
       expect(r.apps['music']!.foregroundService, Duration.zero);
@@ -35,10 +39,14 @@ void main() {
     });
 
     test('Gerät aus beendet die Wiedergabe', () {
-      final r = buildReport([
-        ev('music', UsageEventType.mediaPlaying, t(22), ''),
-        ev('android', UsageEventType.deviceShutdown, t(23)),
-      ], DateTime(2026, 12, 1), DateTime(2026, 12, 2));
+      final r = buildReport(
+        [
+          ev('music', UsageEventType.mediaPlaying, t(22), ''),
+          ev('android', UsageEventType.deviceShutdown, t(23)),
+        ],
+        DateTime(2026, 12, 1),
+        DateTime(2026, 12, 2),
+      );
       expect(r.apps['music']!.media, const Duration(hours: 1));
     });
   });

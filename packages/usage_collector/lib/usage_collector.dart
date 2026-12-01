@@ -75,8 +75,8 @@ class UsageCollector {
     return (raw ?? []).map(NetworkUsage.fromMap).toList();
   }
 
-  /// Medien-Events (spielt / spielt nicht) seit dem letzten Aufruf. Der
-  /// Puffer auf dem Gerät wird dabei geleert.
+  /// Medien-Events (spielt / spielt nicht) und Benachrichtigungen seit dem
+  /// letzten Aufruf. Der Puffer auf dem Gerät wird dabei geleert.
   Future<List<UsageEvent>> drainMediaEvents() async {
     final raw = await _channel.invokeListMethod<Map<dynamic, dynamic>>('drainMediaEvents');
     return (raw ?? []).map(UsageEvent.fromMap).toList();

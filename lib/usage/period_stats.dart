@@ -30,12 +30,16 @@ class AppTotal {
   /// Medienwiedergabe (M5), kann sich mit aktiv/Dienst überschneiden.
   final Duration media;
 
+  /// Benachrichtigungen (bei Messengern ungefähr die Nachrichten)
+  final int notifications;
+
   const AppTotal(
     this.package, {
     this.active = Duration.zero,
     this.service = Duration.zero,
     this.launches = 0,
     this.media = Duration.zero,
+    this.notifications = 0,
   });
 
   Duration get total => active + service;
@@ -94,6 +98,8 @@ class PeriodData {
   final List<AppNetwork> network;
 
   int get networkTotal => network.fold(0, (s, n) => s + n.total);
+
+  int get notifications => apps.fold(0, (s, a) => s + a.notifications);
 
   Duration get appTime => days.fold(Duration.zero, (s, d) => s + d.appTime);
   Duration get screenOn => days.fold(Duration.zero, (s, d) => s + d.screenOn);

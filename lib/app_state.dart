@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:usage_collector/usage_collector.dart';
 
 import 'data/database.dart';
+import 'data/achievement_repository.dart';
 import 'data/harvester.dart';
 import 'data/insights_repository.dart';
 import 'data/stats_repository.dart';
@@ -33,7 +34,6 @@ class AppState extends ChangeNotifier {
 
   /// Wählbare Zeiten, nach denen im Hintergrund wieder gesperrt wird.
   static const lockDelays = [
-    Duration.zero,
     Duration(seconds: 30),
     Duration(minutes: 1),
     Duration(minutes: 5),
@@ -56,6 +56,7 @@ class AppState extends ChangeNotifier {
   // ---------- Auswertung (M4) ----------
 
   InsightsData? insights;
+  AchievementsData? achievements;
   Map<String, int> limits = {};
   bool notificationsEnabled = true;
 
@@ -98,7 +99,10 @@ class AppState extends ChangeNotifier {
       _lockLoaded = true;
       lockEnabled = await db.getMeta('appLock') == '1';
       final delay = int.tryParse(await db.getMeta('appLockDelay') ?? '');
-      if (delay != null) lockDelay = Duration(seconds: delay);
+      // Nur bekannte Werte übernehmen (früher gab es auch "Sofort")
+      if (delay != null && lockDelays.contains(Duration(seconds: delay))) {
+        lockDelay = Duration(seconds: delay);
+      }
       locked = lockEnabled;
       await system.setSecureScreen(lockEnabled);
     } else if (lockEnabled &&
@@ -123,7 +127,10 @@ class AppState extends ChangeNotifier {
     notifyListeners();
     try {
       final result = await _harvester.run(source: 'App');
-      if (result != null) await checkLimits(db, collector, DateTime.now());
+      if (result != null) {
+        await checkLimits(db, collector, DateTime.now());
+        await checkAchievements(db, collector, DateTime.now());
+      }
       revision++;
       await _load();
       return result;
@@ -147,10 +154,12 @@ class AppState extends ChangeNotifier {
     final newData = await stats.load(p);
     final newInsights = await _insights.load(DateTime.now());
     final newLimits = await db.limits();
+    final newAchievements = await AchievementRepository(db).load();
     final notif = await collector.notificationsEnabled();
     final media = await collector.mediaAccessGranted();
     if (id != _loadId) return;
     insights = newInsights;
+    achievements = newAchievements;
     limits = newLimits;
     notificationsEnabled = notif;
     mediaAccess = media;

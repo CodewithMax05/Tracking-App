@@ -147,7 +147,7 @@ class InsightsRepository {
     final lastStart = thisWeekP.shift(-1).start;
     final lastEnd = addDays(lastStart, compared);
     Future<Map<String, Duration>> perApp(DateTime a, DateTime b) async => {
-      for (final MapEntry(key: pkg, value: (act, _, _, _)) in (await db.appTotalsBetween(
+      for (final MapEntry(key: pkg, value: (act, _, _, _, _)) in (await db.appTotalsBetween(
         dayKey(a),
         dayKey(b),
       )).entries)

@@ -1,0 +1,110 @@
+import 'package:drift/drift.dart' show driftRuntimeOptions;
+import 'package:drift/native.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:tracking_app/data/achievement_repository.dart';
+import 'package:tracking_app/data/database.dart';
+import 'package:tracking_app/data/harvester.dart';
+import 'package:tracking_app/usage/achievements.dart';
+import 'package:tracking_app/usage/session_builder.dart';
+import 'package:usage_collector/usage_collector.dart';
+
+import 'fakes.dart';
+
+DateTime t(int d, int h, [int m = 0]) => DateTime(2026, 12, d, h, m);
+
+UsageEvent ev(String pkg, int type, DateTime time) =>
+    UsageEvent(package: pkg, className: 'Main', type: type, time: time);
+
+void main() {
+  driftRuntimeOptions.dontWarnAboutMultipleDatabases = true;
+
+  test('Stufen werden nach Zielen vergeben', () {
+    final p = evaluateAchievements(const AchievementInput(
+      totalAppTime: Duration(hours: 12),
+      bestDay: Duration(hours: 5),
+      longestSession: Duration(minutes: 45),
+    ));
+    AchievementProgress of(String id) => p.firstWhere((x) => x.def.id == id);
+    expect(of('screen_total').tier, 2, reason: '1 h und 10 h geschafft');
+    expect(of('best_day').tier, 2, reason: '2 h und 4 h');
+    expect(of('marathon').tier, 1);
+    expect(of('marathon').fraction, closeTo(0.5, 0.01), reason: '45 von 30..60 min');
+    expect(of('social').tier, 0);
+  });
+
+  test('Level und XP', () {
+    expect(levelFor(0), (1, 0, 100));
+    expect(levelFor(99).$1, 1);
+    expect(levelFor(100).$1, 2);
+    expect(levelFor(300).$1, 3);
+    expect(levelFor(650), (4, 50, 400));
+  });
+
+  test('längste Serie aufeinanderfolgender Tage, auch über Monatsgrenzen', () {
+    expect(longestRun([20261129, 20261130, 20261201, 20261203]), 3);
+    expect(longestRun([]), 0);
+    expect(longestRun([20261231, 20270101]), 2);
+  });
+
+  test('Benachrichtigungen werden pro App gezählt', () {
+    final r = buildReport([
+      ev('chat', UsageEventType.notificationPosted, t(1, 9)),
+      ev('chat', UsageEventType.notificationPosted, t(1, 10)),
+      ev('mail', UsageEventType.notificationPosted, t(1, 11)),
+      ev('chat', UsageEventType.notificationPosted, t(2, 0, 5)), // anderer Tag
+    ], t(1, 0), t(2, 0));
+    expect(r.apps['chat']!.notifications, 2);
+    expect(r.apps['mail']!.notifications, 1);
+    expect(r.apps['chat']!.active, Duration.zero);
+  });
+
+  group('mit Datenbank', () {
+    late AppDatabase db;
+    late FakeCollector android;
+
+    setUp(() {
+      db = AppDatabase(NativeDatabase.memory());
+      android = FakeCollector();
+    });
+
+    tearDown(() => db.close());
+
+    test('Kennzahlen aus der Historie und Freischalten nur einmal', () async {
+      android.events.addAll([
+        // 1.12.: A 3 h am Stück (Marathon Gold-Ziel 180 min), nachts B 30 min
+        ev('b', UsageEventType.activityResumed, t(1, 1)),
+        ev('b', UsageEventType.activityPaused, t(1, 1, 30)),
+        ev('a', UsageEventType.activityResumed, t(1, 9)),
+        ev('a', UsageEventType.activityPaused, t(1, 12)),
+        // 2.12.: A 1 h
+        ev('a', UsageEventType.activityResumed, t(2, 9)),
+        ev('a', UsageEventType.activityPaused, t(2, 10)),
+      ]);
+      android.mediaBuffer.addAll([
+        for (var i = 0; i < 60; i++) ev('chat', UsageEventType.notificationPosted, t(2, 8, i)),
+      ]);
+      await Harvester(db, android, now: () => t(2, 20)).run(source: 'App');
+
+      final input = await AchievementRepository(db).input();
+      expect(input.totalAppTime, const Duration(hours: 4, minutes: 30));
+      expect(input.bestDay, const Duration(hours: 3, minutes: 30));
+      expect(input.longestSession, const Duration(hours: 3));
+      expect(input.bestNight, const Duration(minutes: 30));
+      expect(input.bestStreak, 2);
+      expect(input.bestAppStreak, 2, reason: 'A an zwei Tagen in Folge');
+      expect(input.maxNotificationsPerDay, 60);
+      expect(input.totalApps, 2);
+
+      final first = await checkAchievements(db, android, t(2, 20));
+      expect(first, greaterThan(3));
+      expect(android.notifications, hasLength(1), reason: 'eine Sammel-Benachrichtigung');
+      expect(await checkAchievements(db, android, t(2, 21)), 0);
+      expect(android.notifications, hasLength(1));
+
+      final data = await AchievementRepository(db).load();
+      expect(data.unlockedTiers, first);
+      expect(data.recent, isNotEmpty);
+      expect(data.xp, 270 + 50 * first);
+    });
+  });
+}

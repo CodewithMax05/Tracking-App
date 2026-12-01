@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:usage_collector/usage_collector.dart';
 import 'package:workmanager/workmanager.dart';
 
+import '../data/achievement_repository.dart';
 import '../data/harvester.dart';
 import '../data/insights_repository.dart';
 import '../data/secure_db.dart';
@@ -23,7 +24,10 @@ void callbackDispatcher() {
             ? 'Hintergrund-Sammlung: kein Nutzungszugriff'
             : 'Hintergrund-Sammlung: ${result.inserted} neue Events',
       );
-      if (result != null) await checkLimits(db, collector, DateTime.now());
+      if (result != null) {
+        await checkLimits(db, collector, DateTime.now());
+        await checkAchievements(db, collector, DateTime.now());
+      }
       return true;
     } catch (e) {
       debugPrint('Hintergrund-Sammlung fehlgeschlagen: $e');

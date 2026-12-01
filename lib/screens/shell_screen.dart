@@ -6,6 +6,7 @@ import '../ui/glass.dart';
 import '../ui/responsive.dart';
 import '../ui/spring_selector.dart';
 import '../ui/theme.dart';
+import 'achievements_screen.dart';
 import 'apps_screen.dart';
 import 'dashboard_screen.dart';
 import 'insights_screen.dart';
@@ -67,6 +68,7 @@ class _ShellScreenState extends State<ShellScreen> with WidgetsBindingObserver {
           (Icons.space_dashboard_outlined, Icons.space_dashboard_rounded, 'Übersicht'),
           (Icons.apps_outlined, Icons.apps_rounded, 'Apps'),
           (Icons.insights_outlined, Icons.insights_rounded, 'Auswertung'),
+          (Icons.emoji_events_outlined, Icons.emoji_events_rounded, 'Erfolge'),
           (Icons.more_horiz_rounded, Icons.more_horiz_rounded, 'Mehr'),
         ];
         final nav = GlassNavBar(
@@ -84,6 +86,7 @@ class _ShellScreenState extends State<ShellScreen> with WidgetsBindingObserver {
               DashboardScreen(state: state, onShowAllApps: () => setState(() => _tab = 1)),
               AppsScreen(state: state),
               InsightsScreen(state: state),
+              AchievementsScreen(state: state),
               MoreScreen(state: state),
             ].indexed)
               HeroMode(enabled: i == _tab, child: page),

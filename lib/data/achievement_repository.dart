@@ -1,0 +1,170 @@
+import 'package:usage_collector/usage_collector.dart';
+
+import '../usage/achievements.dart';
+import '../usage/insights.dart';
+import '../usage/session_builder.dart';
+import '../util/days.dart';
+import 'database.dart';
+
+/// Alles für die Seite "Erfolge".
+class AchievementsData {
+  final AchievementInput input;
+  final List<AchievementProgress> progress;
+  final int xp;
+
+  /// Freischalt-Zeitpunkt je Erfolg und Stufe (Schlüssel "id#stufe").
+  final Map<String, DateTime> unlockedAt;
+
+  const AchievementsData(this.input, this.progress, this.xp, this.unlockedAt);
+
+  (int, int, int) get level => levelFor(xp);
+  int get unlockedTiers => progress.fold(0, (s, p) => s + p.tier);
+  int get totalTiers => progress.fold(0, (s, p) => s + p.def.tiers.length);
+
+  /// Zuletzt freigeschaltete Erfolge (je Erfolg nur die höchste Stufe),
+  /// neueste zuerst.
+  List<(AchievementDef, int, DateTime)> get recent {
+    final byId = {for (final d in achievementDefs) d.id: d};
+    final best = <String, (AchievementDef, int, DateTime)>{};
+    for (final MapEntry(:key, :value) in unlockedAt.entries) {
+      final [id, tierText] = key.split('#');
+      final def = byId[id];
+      if (def == null) continue;
+      final tier = int.parse(tierText);
+      if ((best[id]?.$2 ?? 0) < tier) best[id] = (def, tier, value);
+    }
+    return best.values.toList()..sort((a, b) => b.$3.compareTo(a.$3));
+  }
+}
+
+class AchievementRepository {
+  final AppDatabase db;
+
+  AchievementRepository(this.db);
+
+  /// Kennzahlen aus der ganzen gespeicherten Historie.
+  Future<AchievementInput> input() async {
+    final launchers = await db.launcherPackages();
+
+    // Tageswerte gesamt
+    final days = await db.select(db.dailyStats).get();
+    var total = Duration.zero, best = Duration.zero;
+    for (final d in days) {
+      final t = Duration(milliseconds: d.appTimeMs);
+      total += t;
+      if (t > best) best = t;
+    }
+    final streak = longestRun([
+      for (final d in days)
+        if (d.appTimeMs >= const Duration(hours: 1).inMilliseconds) d.dayKey,
+    ]);
+
+    // Tageswerte pro App
+    final appRows = await db.select(db.dailyAppStats).get();
+    final appsPerDay = <int, int>{};
+    final notifPerDay = <int, int>{};
+    final launchesPerDay = <int, int>{};
+    final daysPerApp = <String, List<int>>{};
+    var media = Duration.zero;
+    for (final r in appRows) {
+      notifPerDay[r.dayKey] = (notifPerDay[r.dayKey] ?? 0) + r.notifications;
+      media += Duration(milliseconds: r.mediaMs);
+      if (launchers.contains(r.packageName)) continue;
+      launchesPerDay[r.dayKey] = (launchesPerDay[r.dayKey] ?? 0) + r.launches;
+      if (r.activeMs >= const Duration(minutes: 1).inMilliseconds) {
+        appsPerDay[r.dayKey] = (appsPerDay[r.dayKey] ?? 0) + 1;
+        daysPerApp.putIfAbsent(r.packageName, () => []).add(r.dayKey);
+      }
+    }
+    int maxOf(Iterable<int> v) => v.fold(0, (m, x) => x > m ? x : m);
+
+    // Sitzungen: längste am Stück, Nacht, früher Morgen
+    final sessions = await (db.select(
+      db.sessions,
+    )..where((t) => t.type.equals(SessionType.active.index))).get();
+    var longest = Duration.zero;
+    final spansPerDay = <int, List<TimeSpan>>{};
+    for (final s in sessions) {
+      if (launchers.contains(s.packageName)) continue;
+      final span = TimeSpan(
+        DateTime.fromMillisecondsSinceEpoch(s.start),
+        DateTime.fromMillisecondsSinceEpoch(s.end),
+      );
+      if (span.duration > longest) longest = span.duration;
+      spansPerDay.putIfAbsent(s.dayKey, () => []).add(span);
+    }
+    var night = Duration.zero, early = Duration.zero;
+    for (final MapEntry(key: k, value: spans) in spansPerDay.entries) {
+      final d = fromDayKey(k);
+      final n = usageInWindow(spans, d, 0, 4);
+      final e = usageInWindow(spans, d, 5, 7);
+      if (n > night) night = n;
+      if (e > early) early = e;
+    }
+
+    // Datenvolumen pro Tag
+    final bytesPerDay = <int, int>{};
+    for (final r in await db.select(db.networkUsages).get()) {
+      bytesPerDay[r.dayKey] = (bytesPerDay[r.dayKey] ?? 0) + r.fgBytes + r.bgBytes;
+    }
+
+    return AchievementInput(
+      totalAppTime: total,
+      bestDay: best,
+      bestStreak: streak,
+      longestSession: longest,
+      maxAppsPerDay: maxOf(appsPerDay.values),
+      totalApps: daysPerApp.length,
+      bestNight: night,
+      bestEarly: early,
+      maxNotificationsPerDay: maxOf(notifPerDay.values),
+      totalMedia: media,
+      maxBytesPerDay: maxOf(bytesPerDay.values),
+      bestAppStreak: maxOf(daysPerApp.values.map(longestRun)),
+      maxLaunchesPerDay: maxOf(launchesPerDay.values),
+    );
+  }
+
+  Future<AchievementsData> load() async {
+    final i = await input();
+    final p = evaluateAchievements(i);
+    final unlocked = await db.unlockedAchievements();
+    return AchievementsData(i, p, experience(i, p), {
+      for (final MapEntry(:key, :value) in unlocked.entries) key: value.$2,
+    });
+  }
+}
+
+/// Speichert neu erreichte Stufen und meldet sie per Benachrichtigung.
+/// Läuft nach jeder Sammlung (App und Hintergrund-Job). Gibt die Zahl der
+/// neuen Stufen zurück.
+Future<int> checkAchievements(AppDatabase db, UsageCollector collector, DateTime now) async {
+  final data = await AchievementRepository(db).load();
+  final fresh = <(AchievementDef, int)>[];
+  for (final p in data.progress) {
+    for (var tier = 1; tier <= p.tier; tier++) {
+      if (!data.unlockedAt.containsKey('${p.def.id}#$tier')) {
+        await db.unlockAchievement(p.def.id, tier, now);
+        fresh.add((p.def, tier));
+      }
+    }
+  }
+  if (fresh.isEmpty) return 0;
+  // Pro Erfolg nur die höchste neue Stufe nennen
+  final best = <String, (AchievementDef, int)>{};
+  for (final f in fresh) {
+    if ((best[f.$1.id]?.$2 ?? 0) < f.$2) best[f.$1.id] = f;
+  }
+  final list = best.values.toList();
+  final (title, text) = list.length == 1
+      ? (
+          'Erfolg freigeschaltet: ${list.first.$1.title}',
+          '${tierNames[list.first.$2 - 1]}: ${list.first.$1.describe(list.first.$2 - 1)}',
+        )
+      : (
+          '${list.length} Erfolge freigeschaltet',
+          list.map((f) => '${f.$1.title} (${tierNames[f.$2 - 1]})').join(', '),
+        );
+  await collector.showNotification(0x41434831, title, text);
+  return fresh.length;
+}

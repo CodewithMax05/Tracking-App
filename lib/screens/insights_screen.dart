@@ -150,13 +150,13 @@ class _WeekCompareCard extends StatelessWidget {
               ),
               if (change != null)
                 CookieBadge(
-                  color: change <= 0 ? c.tertiaryContainer : c.errorContainer,
+                  color: change >= 0 ? c.tertiaryContainer : c.surfaceContainerHighest,
                   size: 76,
                   child: Text(
                     formatChange(change),
                     style: theme.textTheme.labelLarge!.copyWith(
                       fontWeight: FontWeight.w800,
-                      color: change <= 0 ? c.onTertiaryContainer : c.onErrorContainer,
+                      color: change >= 0 ? c.onTertiaryContainer : c.onSurfaceVariant,
                     ),
                   ),
                 ),
@@ -175,7 +175,7 @@ class _WeekCompareCard extends StatelessWidget {
                   '${ch.delta.isNegative ? '−' : '+'}${formatCompact(ch.delta.abs())}',
                   style: theme.textTheme.titleSmall!.copyWith(
                     fontWeight: FontWeight.w800,
-                    color: ch.delta.isNegative ? c.tertiary : c.error,
+                    color: ch.delta.isNegative ? c.onSurfaceVariant : c.tertiary,
                   ),
                 ),
                 subtitle: '${formatCompact(ch.before)} → ${formatCompact(ch.now)}',
@@ -204,8 +204,8 @@ class _TrendCard extends StatelessWidget {
     final theme = Theme.of(context);
     final c = theme.colorScheme;
     final (icon, text, color) = switch (data.trend) {
-      Trend.up => (Icons.trending_up_rounded, 'Tendenz steigend', c.error),
-      Trend.down => (Icons.trending_down_rounded, 'Tendenz fallend', c.tertiary),
+      Trend.up => (Icons.trending_up_rounded, 'Tendenz steigend, weiter so!', c.tertiary),
+      Trend.down => (Icons.trending_down_rounded, 'Tendenz fallend', c.onSurfaceVariant),
       Trend.flat => (Icons.trending_flat_rounded, 'Tendenz gleichbleibend', c.primary),
       Trend.unknown => (
         Icons.hourglass_top_rounded,

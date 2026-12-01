@@ -165,6 +165,8 @@ class _AppDetailScreenState extends State<AppDetailScreen> {
     final active = perDay.fold(Duration.zero, (s, d) => s + d.active);
     final service = perDay.fold(Duration.zero, (s, d) => s + d.service);
     final launches = perDay.fold(0, (s, d) => s + d.launches);
+    final notifications = perDay.fold(0, (s, d) => s + d.notifications);
+    final media = perDay.fold(Duration.zero, (s, d) => s + d.media);
     final isDay = _period.kind == PeriodKind.day;
     final activeSessions =
         _sessions?.where((s) => s.type == SessionType.active).toList() ?? const <Session>[];
@@ -249,6 +251,16 @@ class _AppDetailScreenState extends State<AppDetailScreen> {
                 ),
             ],
           ),
+          if (notifications > 0 || media > Duration.zero) ...[
+            const SizedBox(height: 8),
+            Row(
+              children: [
+                tile('Benachrichtigungen', '$notifications', Icons.notifications_active_outlined),
+                const SizedBox(width: 8),
+                tile('Medien abgespielt', formatCompact(media), Icons.music_note_rounded),
+              ],
+            ),
+          ],
         ],
       ),
     );

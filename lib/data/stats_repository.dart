@@ -31,13 +31,14 @@ class StatsRepository {
 
     final totals = await db.appTotalsBetween(period.startKey, period.endKey);
     final apps = [
-      for (final MapEntry(key: pkg, value: (a, s, l, m)) in totals.entries)
+      for (final MapEntry(key: pkg, value: (a, s, l, m, n)) in totals.entries)
         AppTotal(
           pkg,
           active: Duration(milliseconds: a),
           service: Duration(milliseconds: s),
           launches: l,
           media: Duration(milliseconds: m),
+          notifications: n,
         ),
     ]..sort((x, y) => y.active.compareTo(x.active));
 
@@ -103,6 +104,7 @@ class StatsRepository {
           AppTotal(
             package,
             media: Duration(milliseconds: r.mediaMs),
+            notifications: r.notifications,
             active: Duration(milliseconds: r.activeMs),
             service: Duration(milliseconds: r.serviceMs),
             launches: r.launches,

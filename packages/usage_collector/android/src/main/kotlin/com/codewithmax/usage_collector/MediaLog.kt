@@ -12,8 +12,8 @@ import javax.crypto.SecretKey
 import javax.crypto.spec.GCMParameterSpec
 
 /**
- * Zwischenspeicher für Medien-Events, bis die App (oder der Hintergrund-Job)
- * sie in die verschlüsselte Datenbank übernimmt.
+ * Zwischenspeicher für Medien- und Benachrichtigungs-Events, bis die App
+ * (oder der Hintergrund-Job) sie in die verschlüsselte Datenbank übernimmt.
  *
  * Jede Zeile ist einzeln mit AES-GCM verschlüsselt (Schlüssel im
  * Android-Keystore), damit auch dieser Puffer nie Klartext enthält.
@@ -21,6 +21,7 @@ import javax.crypto.spec.GCMParameterSpec
 object MediaLog {
     const val TYPE_PLAYING = 1001
     const val TYPE_STOPPED = 1002
+    const val TYPE_NOTIFICATION = 1003
 
     private const val FILE = "media_events.log"
     private const val ALIAS = "tracking_media_log_key"

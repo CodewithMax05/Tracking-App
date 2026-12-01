@@ -7,24 +7,21 @@ const nightEndHour = 6;
 
 /// Zeit in den Nachtstunden eines Kalendertags: 0–6 Uhr und 22–24 Uhr.
 /// Überlappende Spannen zählen einmal.
-Duration nightUsage(Iterable<TimeSpan> spans, DateTime day) {
-  final windows = [
-    TimeSpan(
-      DateTime(day.year, day.month, day.day),
-      DateTime(day.year, day.month, day.day, nightEndHour),
-    ),
-    TimeSpan(
-      DateTime(day.year, day.month, day.day, nightStartHour),
-      DateTime(day.year, day.month, day.day + 1),
-    ),
-  ];
+Duration nightUsage(Iterable<TimeSpan> spans, DateTime day) =>
+    usageInWindow(spans, day, 0, nightEndHour) + usageInWindow(spans, day, nightStartHour, 24);
+
+/// Zeit zwischen [fromHour] und [toHour] Uhr am Kalendertag [day].
+/// Überlappende Spannen zählen einmal.
+Duration usageInWindow(Iterable<TimeSpan> spans, DateTime day, int fromHour, int toHour) {
+  final w = TimeSpan(
+    DateTime(day.year, day.month, day.day, fromHour),
+    DateTime(day.year, day.month, day.day, toHour),
+  );
   var total = Duration.zero;
   for (final s in mergeSpans(spans)) {
-    for (final w in windows) {
-      final a = s.start.isAfter(w.start) ? s.start : w.start;
-      final b = s.end.isBefore(w.end) ? s.end : w.end;
-      if (b.isAfter(a)) total += b.difference(a);
-    }
+    final a = s.start.isAfter(w.start) ? s.start : w.start;
+    final b = s.end.isBefore(w.end) ? s.end : w.end;
+    if (b.isAfter(a)) total += b.difference(a);
   }
   return total;
 }

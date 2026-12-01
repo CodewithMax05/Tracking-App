@@ -37,7 +37,12 @@ void main() {
       ev('com.example.chat', UsageEventType.activityPaused, 8),
     ]);
     android.network.add(
-      const NetworkUsage(package: 'com.example.music', network: 'wifi', fgRx: 2000000, bgRx: 5000000),
+      const NetworkUsage(
+        package: 'com.example.music',
+        network: 'wifi',
+        fgRx: 2000000,
+        bgRx: 5000000,
+      ),
     );
   });
 
@@ -70,7 +75,7 @@ void main() {
     await tester.drag(find.byType(CustomScrollView).first, const Offset(0, -1500));
     await tester.pump(const Duration(seconds: 1));
     expect(find.text('Datenvolumen'), findsOneWidget);
-    expect(find.text('Medienerkennung einschalten'), findsOneWidget);
+    expect(find.text('Medien & Benachrichtigungen erkennen'), findsOneWidget);
     await tester.drag(find.byType(CustomScrollView).first, const Offset(0, 1500));
     await tester.pump(const Duration(seconds: 1));
     expect(find.text('Label com.example.chat'), findsWidgets);
@@ -104,6 +109,12 @@ void main() {
     expect(find.text('Vorwochenvergleich'), findsOneWidget);
     expect(tester.takeException(), isNull);
 
+    await tester.tap(find.byIcon(Icons.emoji_events_outlined));
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.text('Bildschirm-Veteran'), findsWidgets);
+    expect(find.textContaining('Level'), findsWidgets);
+    expect(tester.takeException(), isNull);
+
     await tester.tap(find.byIcon(Icons.more_horiz_rounded));
     await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 200)));
     await tester.pump(const Duration(seconds: 1));
@@ -121,7 +132,12 @@ void main() {
     expect(top.dx, greaterThan(chart.dx + 200));
     expect(tester.takeException(), isNull);
 
-    for (final icon in [Icons.apps_outlined, Icons.insights_outlined, Icons.more_horiz_rounded]) {
+    for (final icon in [
+      Icons.apps_outlined,
+      Icons.insights_outlined,
+      Icons.emoji_events_outlined,
+      Icons.more_horiz_rounded,
+    ]) {
       await tester.tap(find.byIcon(icon));
       await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 100)));
       await tester.pump(const Duration(seconds: 1));

@@ -65,6 +65,9 @@ class DailyAppStats extends Table {
   /// Medienwiedergabe (seit Schema 4, M5)
   IntColumn get mediaMs => integer().withDefault(const Constant(0))();
 
+  /// Anzahl Benachrichtigungen (seit Schema 5)
+  IntColumn get notifications => integer().withDefault(const Constant(0))();
+
   @override
   Set<Column> get primaryKey => {dayKey, packageName};
 }
@@ -107,6 +110,19 @@ class HarvestInfo {
 /// Schlüssel in [AppLimits] für das Gesamtlimit aller Apps.
 const totalLimitKey = '*';
 
+/// Freigeschaltete Erfolge (seit Schema 5). Eine Zeile pro Erfolg und Stufe.
+@DataClassName('UnlockedAchievement')
+class Achievements extends Table {
+  TextColumn get id => text()();
+  IntColumn get tier => integer()();
+
+  /// ms seit 1970
+  IntColumn get unlockedAt => integer()();
+
+  @override
+  Set<Column> get primaryKey => {id, tier};
+}
+
 /// Datenvolumen pro Tag, App und Netz in Bytes (seit Schema 4, M5).
 @DataClassName('NetworkDay')
 class NetworkUsages extends Table {
@@ -133,7 +149,17 @@ class AppLimits extends Table {
 }
 
 @DriftDatabase(
-  tables: [RawEvents, Apps, Meta, Sessions, DailyAppStats, DailyStats, AppLimits, NetworkUsages],
+  tables: [
+    RawEvents,
+    Apps,
+    Meta,
+    Sessions,
+    DailyAppStats,
+    DailyStats,
+    AppLimits,
+    NetworkUsages,
+    Achievements,
+  ],
 )
 class AppDatabase extends _$AppDatabase {
   /// Normalerweise über `openSecureDatabase()` (secure_db.dart) erzeugen,
@@ -143,9 +169,10 @@ class AppDatabase extends _$AppDatabase {
 
   /// Bei jeder Änderung an den Tabellen erhöhen und unten in [migration]
   /// den Schritt ergänzen. 1 = M1, 2 = M2 (Sitzungen, Tageswerte, Launcher),
-  /// 3 = M4 (Tageslimits), 4 = M5 (Medien, Datenvolumen).
+  /// 3 = M4 (Tageslimits), 4 = M5 (Medien, Datenvolumen),
+  /// 5 = Benachrichtigungen und Erfolge.
   @override
-  int get schemaVersion => 4;
+  int get schemaVersion => 5;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -166,6 +193,10 @@ class AppDatabase extends _$AppDatabase {
       if (from < 4) {
         await m.addColumn(dailyAppStats, dailyAppStats.mediaMs);
         await m.createTable(networkUsages);
+      }
+      if (from < 5) {
+        await m.addColumn(dailyAppStats, dailyAppStats.notifications);
+        await m.createTable(achievements);
       }
     },
     beforeOpen: (details) async {
@@ -338,15 +369,16 @@ class AppDatabase extends _$AppDatabase {
           .get();
 
   /// Summen pro App für fromKey <= dayKey < toKey: (aktiv ms, Dienst ms,
-  /// Öffnungen, Medien ms).
-  Future<Map<String, (int, int, int, int)>> appTotalsBetween(int fromKey, int toKey) async {
+  /// Öffnungen, Medien ms, Benachrichtigungen).
+  Future<Map<String, (int, int, int, int, int)>> appTotalsBetween(int fromKey, int toKey) async {
+    final notif = dailyAppStats.notifications.sum();
     final media = dailyAppStats.mediaMs.sum();
     final active = dailyAppStats.activeMs.sum();
     final service = dailyAppStats.serviceMs.sum();
     final launches = dailyAppStats.launches.sum();
     final rows =
         await (selectOnly(dailyAppStats)
-              ..addColumns([dailyAppStats.packageName, active, service, launches, media])
+              ..addColumns([dailyAppStats.packageName, active, service, launches, media, notif])
               ..where(
                 dailyAppStats.dayKey.isBiggerOrEqualValue(fromKey) &
                     dailyAppStats.dayKey.isSmallerThanValue(toKey),
@@ -360,6 +392,7 @@ class AppDatabase extends _$AppDatabase {
           r.read(service) ?? 0,
           r.read(launches) ?? 0,
           r.read(media) ?? 0,
+          r.read(notif) ?? 0,
         ),
     };
   }
@@ -432,6 +465,19 @@ class AppDatabase extends _$AppDatabase {
     }
     return out;
   }
+
+  // ---------- Erfolge ----------
+
+  Future<Map<String, (int, DateTime)>> unlockedAchievements() async => {
+    for (final r in await select(achievements).get())
+      if ((r.tier) > 0)
+        '${r.id}#${r.tier}': (r.tier, DateTime.fromMillisecondsSinceEpoch(r.unlockedAt)),
+  };
+
+  Future<void> unlockAchievement(String id, int tier, DateTime at) => into(achievements).insert(
+    AchievementsCompanion.insert(id: id, tier: tier, unlockedAt: at.millisecondsSinceEpoch),
+    mode: InsertMode.insertOrIgnore,
+  );
 
   // ---------- Tageslimits ----------
 
