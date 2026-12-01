@@ -1,4 +1,4 @@
-import 'usage_models.dart';
+import 'package:usage_collector/usage_collector.dart';
 
 /// Art einer Sitzung.
 enum SessionType {

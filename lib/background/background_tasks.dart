@@ -1,0 +1,48 @@
+import 'package:flutter/foundation.dart';
+import 'package:usage_collector/usage_collector.dart';
+import 'package:workmanager/workmanager.dart';
+
+import '../data/database.dart';
+import '../data/harvester.dart';
+
+const harvestTask = 'harvest';
+const _periodicName = 'periodic-harvest';
+
+/// Wird von Android (WorkManager) aufgerufen, auch wenn die App geschlossen
+/// ist. Muss eine Top-Level-Funktion sein.
+@pragma('vm:entry-point')
+void callbackDispatcher() {
+  Workmanager().executeTask((task, inputData) async {
+    final db = AppDatabase();
+    try {
+      final result = await Harvester(db, const UsageCollector()).run(source: 'Hintergrund');
+      debugPrint(result == null
+          ? 'Hintergrund-Sammlung: kein Nutzungszugriff'
+          : 'Hintergrund-Sammlung: ${result.inserted} neue Events');
+      return true;
+    } catch (e) {
+      debugPrint('Hintergrund-Sammlung fehlgeschlagen: $e');
+      return false; // WorkManager versucht es später erneut
+    } finally {
+      await db.close();
+    }
+  });
+}
+
+/// Richtet die stündliche Sammlung ein. Ist sie schon eingerichtet, bleibt
+/// sie unverändert (keep).
+Future<void> setupBackgroundHarvest() async {
+  await Workmanager().initialize(callbackDispatcher);
+  await Workmanager().registerPeriodicTask(
+    _periodicName,
+    harvestTask,
+    frequency: const Duration(hours: 1),
+    existingWorkPolicy: ExistingPeriodicWorkPolicy.keep,
+  );
+}
+
+/// Zum Testen: startet die Hintergrund-Sammlung sofort einmal.
+Future<void> runBackgroundHarvestOnce() => Workmanager().registerOneOffTask(
+      'test-harvest-${DateTime.now().millisecondsSinceEpoch}',
+      harvestTask,
+    );

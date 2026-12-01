@@ -1,4 +1,4 @@
-package com.codewithmax.tracking_app
+package com.codewithmax.usage_collector
 
 import android.app.AppOpsManager
 import android.app.usage.UsageEvents

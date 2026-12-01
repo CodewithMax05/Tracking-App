@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tracking_app/usage/session_builder.dart';
-import 'package:tracking_app/usage/usage_models.dart';
+import 'package:usage_collector/usage_collector.dart';
 
 final day = DateTime(2026, 12, 1);
 DateTime at(int h, int m, [int s = 0]) => DateTime(2026, 12, 1, h, m, s);

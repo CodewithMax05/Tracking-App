@@ -2,7 +2,7 @@
 
 Flutter-App, die erfasst, wie viel Zeit man in welcher App verbringt, und das grafisch auswertet. Unterscheidet zwischen aktiver Nutzung und Hintergrund-Nutzung (Musik, Navigation usw.). Alle Daten bleiben lokal auf dem Gerät.
 
-**Status:** M0 (Machbarkeitstest) abgeschlossen
+**Status:** M1 (Datenerfassung und Speicherung) abgeschlossen
 
 ## Doku
 
@@ -13,7 +13,8 @@ Flutter-App, die erfasst, wie viel Zeit man in welcher App verbringt, und das gr
 
 - Flutter (Dart) für UI und Auswertung
 - Kotlin für die Datenerfassung auf Android (UsageStatsManager)
-- drift (SQLite), fl_chart
+- drift (SQLite), WorkManager (stündliche Sammlung im Hintergrund)
+- Lokales Plugin `packages/usage_collector` für den Kotlin-Teil
 
 ## Starten
 

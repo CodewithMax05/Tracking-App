@@ -1,0 +1,75 @@
+package com.codewithmax.usage_collector
+
+import android.os.Handler
+import android.os.Looper
+import io.flutter.embedding.engine.plugins.FlutterPlugin
+import io.flutter.plugin.common.MethodCall
+import io.flutter.plugin.common.MethodChannel
+import java.util.concurrent.ExecutorService
+import java.util.concurrent.Executors
+
+/**
+ * Flutter-Plugin, das den UsageCollector für Dart verfügbar macht.
+ *
+ * Als eigenes Plugin (statt Code in MainActivity) wird es automatisch auch in
+ * Hintergrund-Engines registriert, z. B. wenn WorkManager die App ohne
+ * Oberfläche startet.
+ */
+class UsageCollectorPlugin : FlutterPlugin, MethodChannel.MethodCallHandler {
+
+    private lateinit var channel: MethodChannel
+    private lateinit var collector: UsageCollector
+    private lateinit var worker: ExecutorService
+    private val mainHandler = Handler(Looper.getMainLooper())
+
+    override fun onAttachedToEngine(binding: FlutterPlugin.FlutterPluginBinding) {
+        collector = UsageCollector(binding.applicationContext)
+        // Abfragen können bei vielen Events dauern -> nicht im UI-Thread
+        worker = Executors.newSingleThreadExecutor()
+        channel = MethodChannel(binding.binaryMessenger, "com.codewithmax.usage_collector")
+        channel.setMethodCallHandler(this)
+    }
+
+    override fun onDetachedFromEngine(binding: FlutterPlugin.FlutterPluginBinding) {
+        channel.setMethodCallHandler(null)
+        worker.shutdown()
+    }
+
+    override fun onMethodCall(call: MethodCall, result: MethodChannel.Result) {
+        when (call.method) {
+            "hasPermission" -> result.success(collector.hasPermission())
+            "openPermissionSettings" -> {
+                collector.openPermissionSettings()
+                result.success(null)
+            }
+            "queryEvents", "queryAggregated" -> {
+                val start = call.argument<Number>("start")?.toLong()
+                val end = call.argument<Number>("end")?.toLong()
+                if (start == null || end == null) {
+                    result.error("ARGS", "start und end werden benötigt", null)
+                    return
+                }
+                runInBackground(result) {
+                    if (call.method == "queryEvents") collector.queryEvents(start, end)
+                    else collector.queryAggregated(start, end)
+                }
+            }
+            "appInfo" -> {
+                val packages = call.argument<List<String>>("packages") ?: emptyList()
+                runInBackground(result) { collector.appInfo(packages) }
+            }
+            else -> result.notImplemented()
+        }
+    }
+
+    private fun runInBackground(result: MethodChannel.Result, block: () -> Any?) {
+        worker.execute {
+            try {
+                val value = block()
+                mainHandler.post { result.success(value) }
+            } catch (e: Exception) {
+                mainHandler.post { result.error("NATIVE", e.message, null) }
+            }
+        }
+    }
+}

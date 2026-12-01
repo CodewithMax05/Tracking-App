@@ -21,5 +21,8 @@ String formatDay(DateTime day) {
   final diff = d0.difference(DateTime(day.year, day.month, day.day)).inDays;
   if (diff == 0) return 'Heute';
   if (diff == 1) return 'Gestern';
-  return '${_two(day.day)}.${_two(day.month)}.${day.year}';
+  return formatDate(day);
 }
+
+/// 28.11.2026
+String formatDate(DateTime d) => '${_two(d.day)}.${_two(d.month)}.${d.year}';

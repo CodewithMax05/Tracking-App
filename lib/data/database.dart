@@ -1,0 +1,198 @@
+import 'package:drift/drift.dart';
+import 'package:drift_flutter/drift_flutter.dart';
+import 'package:usage_collector/usage_collector.dart';
+
+part 'database.g.dart';
+
+/// Roh-Events, so wie Android sie liefert. Android löscht sie nach wenigen
+/// Tagen, deshalb sichern wir sie hier dauerhaft.
+@TableIndex(name: 'raw_events_timestamp', columns: {#timestamp})
+class RawEvents extends Table {
+  IntColumn get id => integer().autoIncrement()();
+  TextColumn get packageName => text()();
+  // Leerer String statt NULL, damit der UNIQUE-Schlüssel Duplikate erkennt
+  TextColumn get className => text().withDefault(const Constant(''))();
+  IntColumn get type => integer()();
+
+  /// Millisekunden seit 1970 (UTC)
+  IntColumn get timestamp => integer()();
+
+  @override
+  List<Set<Column>> get uniqueKeys => [
+        {timestamp, packageName, className, type},
+      ];
+}
+
+/// Anzeigename und Kategorie pro App.
+class Apps extends Table {
+  TextColumn get packageName => text()();
+  TextColumn get label => text()();
+  IntColumn get category => integer().withDefault(const Constant(-1))();
+  BoolColumn get isSystem => boolean().withDefault(const Constant(false))();
+
+  @override
+  Set<Column> get primaryKey => {packageName};
+}
+
+/// Einfache Schlüssel/Wert-Ablage, z. B. Zeitpunkt der letzten Sammlung.
+class Meta extends Table {
+  TextColumn get key => text()();
+  TextColumn get value => text()();
+
+  @override
+  Set<Column> get primaryKey => {key};
+}
+
+/// Infos zur letzten Datensammlung.
+class HarvestInfo {
+  final DateTime time;
+  final String source;
+  final int inserted;
+
+  const HarvestInfo(this.time, this.source, this.inserted);
+}
+
+@DriftDatabase(tables: [RawEvents, Apps, Meta])
+class AppDatabase extends _$AppDatabase {
+  AppDatabase([QueryExecutor? executor]) : super(executor ?? _openConnection());
+
+  @override
+  int get schemaVersion => 1;
+
+  static QueryExecutor _openConnection() => driftDatabase(
+        name: 'tracking',
+        // Hintergrund-Job (WorkManager) und App teilen sich die Datenbank
+        native: const DriftNativeOptions(shareAcrossIsolates: true),
+      );
+
+  @override
+  MigrationStrategy get migration => MigrationStrategy(
+        beforeOpen: (details) async {
+          // WAL erlaubt gleichzeitiges Lesen und Schreiben
+          await customStatement('PRAGMA journal_mode = WAL');
+          await customStatement('PRAGMA busy_timeout = 5000');
+        },
+      );
+
+  // ---------- Events ----------
+
+  /// Speichert Events, Duplikate werden ignoriert. Gibt die Zahl der neuen
+  /// Zeilen zurück.
+  Future<int> insertEvents(List<UsageEvent> events) async {
+    if (events.isEmpty) return 0;
+    final before = await eventCount();
+    await batch((b) {
+      b.insertAll(
+        rawEvents,
+        events.map((e) => RawEventsCompanion.insert(
+              packageName: e.package,
+              className: Value(e.className ?? ''),
+              type: e.type,
+              timestamp: e.time.millisecondsSinceEpoch,
+            )),
+        mode: InsertMode.insertOrIgnore,
+      );
+    });
+    return await eventCount() - before;
+  }
+
+  /// Events im Zeitraum [start, end), nach Zeit sortiert.
+  Future<List<UsageEvent>> eventsBetween(DateTime start, DateTime end) async {
+    final rows = await (select(rawEvents)
+          ..where((t) => t.timestamp.isBetweenValues(
+              start.millisecondsSinceEpoch, end.millisecondsSinceEpoch - 1))
+          ..orderBy([(t) => OrderingTerm.asc(t.timestamp), (t) => OrderingTerm.asc(t.id)]))
+        .get();
+    return rows
+        .map((r) => UsageEvent(
+              package: r.packageName,
+              className: r.className.isEmpty ? null : r.className,
+              type: r.type,
+              time: DateTime.fromMillisecondsSinceEpoch(r.timestamp),
+            ))
+        .toList();
+  }
+
+  Future<int> eventCount() async {
+    final count = rawEvents.id.count();
+    final row = await (selectOnly(rawEvents)..addColumns([count])).getSingle();
+    return row.read(count) ?? 0;
+  }
+
+  /// Zeitpunkt des ältesten gespeicherten Events (null = noch nichts da).
+  Future<DateTime?> oldestEvent() async {
+    final min = rawEvents.timestamp.min();
+    final row = await (selectOnly(rawEvents)..addColumns([min])).getSingle();
+    final ms = row.read(min);
+    return ms == null ? null : DateTime.fromMillisecondsSinceEpoch(ms);
+  }
+
+  // ---------- Apps ----------
+
+  Future<Map<String, AppInfo>> appInfos() async {
+    final rows = await select(apps).get();
+    return {
+      for (final r in rows)
+        r.packageName: AppInfo(label: r.label, category: r.category, isSystem: r.isSystem),
+    };
+  }
+
+  Future<void> upsertApps(Map<String, AppInfo> infos) async {
+    await batch((b) {
+      b.insertAllOnConflictUpdate(
+        apps,
+        infos.entries.map((e) => AppsCompanion.insert(
+              packageName: e.key,
+              label: e.value.label,
+              category: Value(e.value.category),
+              isSystem: Value(e.value.isSystem),
+            )),
+      );
+    });
+  }
+
+  /// Pakete, die in Events vorkommen, aber noch keinen Eintrag in [apps] haben.
+  Future<List<String>> packagesWithoutInfo() async {
+    final rows = await customSelect(
+      'SELECT DISTINCT package_name FROM raw_events '
+      'WHERE package_name NOT IN (SELECT package_name FROM apps)',
+      readsFrom: {rawEvents, apps},
+    ).get();
+    return rows.map((r) => r.read<String>('package_name')).toList();
+  }
+
+  // ---------- Meta ----------
+
+  Future<String?> getMeta(String key) async =>
+      (await (select(meta)..where((t) => t.key.equals(key))).getSingleOrNull())?.value;
+
+  Future<void> setMeta(String key, String value) =>
+      into(meta).insertOnConflictUpdate(MetaCompanion.insert(key: key, value: value));
+
+  Future<HarvestInfo?> lastHarvest() async {
+    final time = await getMeta('lastHarvest');
+    if (time == null) return null;
+    return HarvestInfo(
+      DateTime.fromMillisecondsSinceEpoch(int.parse(time)),
+      await getMeta('lastHarvestSource') ?? '?',
+      int.tryParse(await getMeta('lastHarvestInserted') ?? '') ?? 0,
+    );
+  }
+
+  Future<void> setLastHarvest(DateTime time, String source, int inserted) async {
+    await transaction(() async {
+      await setMeta('lastHarvest', '${time.millisecondsSinceEpoch}');
+      await setMeta('lastHarvestSource', source);
+      await setMeta('lastHarvestInserted', '$inserted');
+      // Zusätzlich pro Quelle merken, z. B. um zu sehen, ob der
+      // Hintergrund-Job wirklich läuft
+      await setMeta('lastHarvest:$source', '${time.millisecondsSinceEpoch}');
+    });
+  }
+
+  /// Letzte Sammlung einer bestimmten Quelle ("App" / "Hintergrund").
+  Future<DateTime?> lastHarvestBy(String source) async {
+    final ms = await getMeta('lastHarvest:$source');
+    return ms == null ? null : DateTime.fromMillisecondsSinceEpoch(int.parse(ms));
+  }
+}

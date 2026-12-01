@@ -1,10 +1,18 @@
+/// Liest Android-Nutzungsdaten (UsageStatsManager) über einen MethodChannel.
+///
+/// Der Kotlin-Teil liegt in android/src/main/kotlin/.../UsageCollector*.kt.
+library;
+
 import 'package:flutter/services.dart';
 
-import 'usage_models.dart';
+import 'src/models.dart';
 
-/// Brücke zum Kotlin-Code (MainActivity.kt / UsageCollector.kt).
-class UsageChannel {
-  static const _channel = MethodChannel('com.codewithmax.tracking_app/usage');
+export 'src/models.dart';
+
+class UsageCollector {
+  static const _channel = MethodChannel('com.codewithmax.usage_collector');
+
+  const UsageCollector();
 
   Future<bool> hasPermission() async =>
       await _channel.invokeMethod<bool>('hasPermission') ?? false;
@@ -12,6 +20,7 @@ class UsageChannel {
   Future<void> openPermissionSettings() =>
       _channel.invokeMethod('openPermissionSettings');
 
+  /// Roh-Events im Zeitraum [start, end).
   Future<List<UsageEvent>> queryEvents(DateTime start, DateTime end) async {
     final raw = await _channel.invokeListMethod<Map<dynamic, dynamic>>(
       'queryEvents',
@@ -20,6 +29,7 @@ class UsageChannel {
     return (raw ?? []).map(UsageEvent.fromMap).toList();
   }
 
+  /// Vom System berechnete Tageswerte (nur zum Vergleich).
   Future<List<AggregatedUsage>> queryAggregated(DateTime start, DateTime end) async {
     final raw = await _channel.invokeListMethod<Map<dynamic, dynamic>>(
       'queryAggregated',
@@ -28,6 +38,7 @@ class UsageChannel {
     return (raw ?? []).map(AggregatedUsage.fromMap).toList();
   }
 
+  /// Anzeigename, Kategorie und System-Flag für Pakete.
   Future<Map<String, AppInfo>> appInfo(Iterable<String> packages) async {
     final raw = await _channel.invokeMapMethod<String, Map<dynamic, dynamic>>(
       'appInfo',

@@ -1,13 +1,19 @@
 import 'package:material_ui/material_ui.dart';
 
+import 'background/background_tasks.dart';
+import 'data/database.dart';
 import 'screens/home_screen.dart';
 
-void main() {
-  runApp(const TrackingApp());
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  await setupBackgroundHarvest();
+  runApp(TrackingApp(db: AppDatabase()));
 }
 
 class TrackingApp extends StatelessWidget {
-  const TrackingApp({super.key});
+  final AppDatabase db;
+
+  const TrackingApp({super.key, required this.db});
 
   @override
   Widget build(BuildContext context) {
@@ -23,7 +29,7 @@ class TrackingApp extends StatelessWidget {
           brightness: Brightness.dark,
         ),
       ),
-      home: const HomeScreen(),
+      home: HomeScreen(db: db),
     );
   }
 }

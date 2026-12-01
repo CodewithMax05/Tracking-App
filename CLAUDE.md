@@ -15,7 +15,7 @@ Kurzfassung für Claude. Ausführliches Konzept: `docs/KONZEPT.md` (PDF: `docs/K
 - **Flutter** (Dart) für UI und Logik, **Kotlin** im Android-Teil für die Datenerfassung (Platform Channels).
 - **Android ist der Kern.** iOS nur optional und eingeschränkt (Screen Time API liefert keine Rohdaten, keine Aktiv/Hintergrund-Trennung, braucht Mac + Apple-Entitlement).
 - PWA / Python+Flask als App-Basis verworfen (Browser-Sandbox sieht keine anderen Apps).
-- Geplante Libraries: drift (SQLite), fl_chart, Riverpod, WorkManager (Android).
+- Libraries: drift + drift_flutter (SQLite), workmanager; geplant: fl_chart, Riverpod.
 - Package-ID: `com.codewithmax.tracking_app`
 
 ## Android-Datenquellen
@@ -36,7 +36,7 @@ Kurzfassung für Claude. Ausführliches Konzept: `docs/KONZEPT.md` (PDF: `docs/K
 
 M0 Machbarkeitstest → M1 Erfassung → M2 Session-Engine → M3 Dashboard → M4 Auswertungen → M5 Hintergrund erweitert → M6 Release → (M7 iOS, M8 Sync-Backend optional)
 
-Aktueller Stand (01.12.2026): **M0 erledigt.** Nächster Schritt: M1 (Erfassung + drift + WorkManager).
+Aktueller Stand (01.12.2026): **M0 und M1 erledigt.** Nächster Schritt: M2 (Session-Engine ausbauen: Mitternacht/Zeitumstellung, Tageswerte in DB vorberechnen).
 
 ### Ergebnisse M0
 
@@ -44,21 +44,33 @@ Aktueller Stand (01.12.2026): **M0 erledigt.** Nächster Schritt: M1 (Erfassung 
 - Foreground-Service-Events (Start/Stop) kommen an und lassen sich als Hintergrundzeit auswerten.
 - Falle: `queryAndAggregateUsageStats()` mischt Wochen-/Monats-Buckets ein → falsche Vergleichswerte. Für Vergleiche nur `queryUsageStats(INTERVAL_DAILY)` mit Buckets innerhalb des Zeitraums nutzen.
 - Emulator läuft in UTC (GMT), nicht in deutscher Zeit – beim Vergleichen von Uhrzeiten beachten.
-- Noch nicht auf echtem Handy getestet.
+- Emulator ohne Bildschirm-Timeout: "Bildschirm an" kann viel größer sein als die aktive App-Zeit (kein SCREEN_NON_INTERACTIVE vor DEVICE_SHUTDOWN). Kein Bug.
+
+### Ergebnisse M1
+
+- Kotlin-Code ist ins lokale Plugin `packages/usage_collector` umgezogen, damit er auch in der Hintergrund-Engine von WorkManager registriert wird (MainActivity-Channels gibt es dort nicht).
+- Rohdaten werden in drift gespeichert (UNIQUE-Schlüssel verhindert Duplikate), erster Lauf importiert bis zu 30 Tage (im Emulator: alles ab 27.11.).
+- WorkManager-Job (`periodic-harvest`, stündlich, Policy keep) läuft in eigener Engine; Menüpunkt "Hintergrund-Sammlung testen" startet einen One-off-Job.
+- `adb shell cmd jobscheduler run -f -n androidx.work.systemjobscheduler <pkg> <id>` startet den periodischen Job **nicht** wirklich: WorkManager verschiebt ihn, solange das Intervall nicht abgelaufen ist.
+- Ob der Stundenjob bei geschlossener App läuft, zeigt die Zeile "Letzte Hintergrund-Sammlung" (Meta-Key `lastHarvest:Hintergrund`). Noch nicht über >1 h bzw. auf echtem Handy geprüft.
 
 ## Code-Struktur
 
-- `android/.../UsageCollector.kt` – liest Events, Tages-Statistik, App-Namen
-- `android/.../MainActivity.kt` – MethodChannel `com.codewithmax.tracking_app/usage` (Abfragen laufen im Hintergrund-Thread)
-- `lib/usage/usage_models.dart` – Event-Typen und Modelle
-- `lib/usage/usage_channel.dart` – Dart-Seite des Channels
-- `lib/usage/session_builder.dart` – Session-Engine (reines Dart, getestet in `test/session_builder_test.dart`)
-- `lib/screens/home_screen.dart` – M0-Testoberfläche (Übersicht / Sitzungen / Events)
+- `packages/usage_collector/` – lokales Flutter-Plugin (Kotlin `UsageCollector.kt` + `UsageCollectorPlugin.kt`, Dart-Klasse `UsageCollector`, Modelle in `lib/src/models.dart`). Kanal: `com.codewithmax.usage_collector`.
+- `lib/data/database.dart` – drift-DB `tracking` (Tabellen `raw_events`, `apps`, `meta`); `database.g.dart` ist generiert (`dart run build_runner build`) und wird mit committet.
+- `lib/data/harvester.dart` – holt neue Events (ab letzter Sammlung − 5 min Überlappung) und speichert sie.
+- `lib/background/background_tasks.dart` – WorkManager-Setup und `callbackDispatcher`.
+- `lib/usage/session_builder.dart` – Session-Engine (reines Dart).
+- `lib/screens/home_screen.dart` – Testoberfläche (Übersicht / Sitzungen / Events), liest aus der DB.
+- `lib/screens/permission_screen.dart` – Onboarding für den Nutzungszugriff.
+- Tests: `test/session_builder_test.dart`, `test/harvester_test.dart` (In-Memory-SQLite, Fake-Collector).
 
 ## Technische Hinweise
 
 - Flutter 3.50: Material-Widgets kommen aus `package:material_ui/material_ui.dart`, **nicht** mehr aus `package:flutter/material.dart` (deprecated).
 - Android SDK liegt unter `C:\Android\Sdk` (adb: `C:\Android\Sdk\platform-tools\adb.exe`, ggf. nicht im PATH). AVD: `Pixel_8_Pro`.
+- Emulator-Speicher kann volllaufen (INSTALL_FAILED_INSUFFICIENT_STORAGE) → `adb shell pm trim-caches 4G`.
+- Build-Warnung zu Kotlin Gradle Plugin bei `workmanager_android` ist bekannt und harmlos (Plugin-Seite).
 - Gradle-Build aus Claudes Shell braucht `JAVA_TOOL_OPTIONS=-Djdk.net.unixdomain.tmpdir=C:\Android` (sonst "Unable to establish loopback connection"); betrifft nur Claudes Umgebung.
 
 ## Hinweise für die Arbeit
