@@ -96,10 +96,12 @@ class _AppDetailScreenState extends State<AppDetailScreen> {
               final chips = Wrap(
                 spacing: 8,
                 children: [
-                  Chip(
+                  ActionChip(
                     avatar: Icon(categoryIcon(cat), size: 18),
                     label: Text(categoryName(cat)),
                     shape: const StadiumBorder(),
+                    tooltip: 'Kategorie ändern',
+                    onPressed: () => _pickCategory(context),
                   ),
                   if (state.isLauncher(widget.package))
                     const Chip(label: Text('Startbildschirm'), shape: StadiumBorder()),
@@ -175,10 +177,12 @@ class _AppDetailScreenState extends State<AppDetailScreen> {
         ? null
         : activeSessions.map((s) => s.duration).reduce((a, b) => a > b ? a : b);
 
+    final days = _period.days;
     final chartValues = isDay
         ? hourlyTotals(activeSessions.map((s) => TimeSpan(s.start, s.end)), _period.start)
+        : _period.kind == PeriodKind.year
+        ? monthlySums([for (var i = 0; i < perDay.length; i++) (days[i], perDay[i].active)])
         : [for (final d in perDay) d.active];
-    final days = _period.days;
 
     Widget tile(String label, String value, IconData icon) => Expanded(
       child: Container(
@@ -275,6 +279,8 @@ class _AppDetailScreenState extends State<AppDetailScreen> {
             height: 160,
             labelOf: isDay
                 ? (i) => i % 6 == 0 ? '$i' : null
+                : _period.kind == PeriodKind.year
+                ? (i) => monthLetter(i + 1)
                 : _period.kind == PeriodKind.week
                 ? (i) => weekdayShort(days[i])
                 : (i) => i % 7 == 0 ? '${i + 1}.' : null,
@@ -363,6 +369,66 @@ class _AppDetailScreenState extends State<AppDetailScreen> {
         ],
       ),
     );
+  }
+
+  Future<void> _pickCategory(BuildContext context) async {
+    final current = state.category(widget.package);
+    final custom = state.hasCategoryChoice(widget.package);
+    // -2 = zurück auf automatisch
+    final picked = await showModalBottomSheet<int>(
+      context: context,
+      showDragHandle: true,
+      isScrollControlled: true,
+      builder: (context) {
+        final theme = Theme.of(context);
+        return SafeArea(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.fromLTRB(24, 0, 24, 24),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Kategorie für ${state.label(widget.package)}',
+                  style: theme.textTheme.titleLarge,
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  custom ? 'Selbst gewählt' : 'Automatisch erkannt',
+                  style: theme.textTheme.bodyMedium!.copyWith(
+                    color: theme.colorScheme.onSurfaceVariant,
+                  ),
+                ),
+                const SizedBox(height: 16),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    for (final c in selectableCategories)
+                      ChoiceChip(
+                        avatar: Icon(categoryIcon(c), size: 18),
+                        label: Text(categoryName(c)),
+                        selected: current == c,
+                        shape: const StadiumBorder(),
+                        onSelected: (_) => Navigator.pop(context, c),
+                      ),
+                  ],
+                ),
+                if (custom) ...[
+                  const SizedBox(height: 16),
+                  TextButton.icon(
+                    onPressed: () => Navigator.pop(context, -2),
+                    icon: const Icon(Icons.auto_fix_high_rounded),
+                    label: const Text('Wieder automatisch erkennen'),
+                  ),
+                ],
+              ],
+            ),
+          ),
+        );
+      },
+    );
+    if (picked == null) return;
+    await state.setCategory(widget.package, picked == -2 ? null : picked);
   }
 
   Future<void> _pickLimit(BuildContext context, int? current) async {

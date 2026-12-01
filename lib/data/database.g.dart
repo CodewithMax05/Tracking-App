@@ -2750,6 +2750,213 @@ class AchievementsCompanion extends UpdateCompanion<UnlockedAchievement> {
   }
 }
 
+class $CategoryChoicesTable extends CategoryChoices
+    with TableInfo<$CategoryChoicesTable, CategoryChoice> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $CategoryChoicesTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _packageNameMeta = const VerificationMeta('packageName');
+  @override
+  late final GeneratedColumn<String> packageName = GeneratedColumn<String>(
+    'package_name',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _categoryMeta = const VerificationMeta('category');
+  @override
+  late final GeneratedColumn<int> category = GeneratedColumn<int>(
+    'category',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [packageName, category];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'category_choices';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<CategoryChoice> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('package_name')) {
+      context.handle(
+        _packageNameMeta,
+        packageName.isAcceptableOrUnknown(data['package_name']!, _packageNameMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_packageNameMeta);
+    }
+    if (data.containsKey('category')) {
+      context.handle(
+        _categoryMeta,
+        category.isAcceptableOrUnknown(data['category']!, _categoryMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_categoryMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {packageName};
+  @override
+  CategoryChoice map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return CategoryChoice(
+      packageName: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}package_name'],
+      )!,
+      category: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}category'],
+      )!,
+    );
+  }
+
+  @override
+  $CategoryChoicesTable createAlias(String alias) {
+    return $CategoryChoicesTable(attachedDatabase, alias);
+  }
+}
+
+class CategoryChoice extends DataClass implements Insertable<CategoryChoice> {
+  final String packageName;
+  final int category;
+  const CategoryChoice({required this.packageName, required this.category});
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['package_name'] = Variable<String>(packageName);
+    map['category'] = Variable<int>(category);
+    return map;
+  }
+
+  CategoryChoicesCompanion toCompanion(bool nullToAbsent) {
+    return CategoryChoicesCompanion(packageName: Value(packageName), category: Value(category));
+  }
+
+  factory CategoryChoice.fromJson(Map<String, dynamic> json, {ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return CategoryChoice(
+      packageName: serializer.fromJson<String>(json['packageName']),
+      category: serializer.fromJson<int>(json['category']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'packageName': serializer.toJson<String>(packageName),
+      'category': serializer.toJson<int>(category),
+    };
+  }
+
+  CategoryChoice copyWith({String? packageName, int? category}) => CategoryChoice(
+    packageName: packageName ?? this.packageName,
+    category: category ?? this.category,
+  );
+  CategoryChoice copyWithCompanion(CategoryChoicesCompanion data) {
+    return CategoryChoice(
+      packageName: data.packageName.present ? data.packageName.value : this.packageName,
+      category: data.category.present ? data.category.value : this.category,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('CategoryChoice(')
+          ..write('packageName: $packageName, ')
+          ..write('category: $category')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(packageName, category);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is CategoryChoice &&
+          other.packageName == this.packageName &&
+          other.category == this.category);
+}
+
+class CategoryChoicesCompanion extends UpdateCompanion<CategoryChoice> {
+  final Value<String> packageName;
+  final Value<int> category;
+  final Value<int> rowid;
+  const CategoryChoicesCompanion({
+    this.packageName = const Value.absent(),
+    this.category = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  CategoryChoicesCompanion.insert({
+    required String packageName,
+    required int category,
+    this.rowid = const Value.absent(),
+  }) : packageName = Value(packageName),
+       category = Value(category);
+  static Insertable<CategoryChoice> custom({
+    Expression<String>? packageName,
+    Expression<int>? category,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (packageName != null) 'package_name': packageName,
+      if (category != null) 'category': category,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  CategoryChoicesCompanion copyWith({
+    Value<String>? packageName,
+    Value<int>? category,
+    Value<int>? rowid,
+  }) {
+    return CategoryChoicesCompanion(
+      packageName: packageName ?? this.packageName,
+      category: category ?? this.category,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (packageName.present) {
+      map['package_name'] = Variable<String>(packageName.value);
+    }
+    if (category.present) {
+      map['category'] = Variable<int>(category.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('CategoryChoicesCompanion(')
+          ..write('packageName: $packageName, ')
+          ..write('category: $category, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
 abstract class _$AppDatabase extends GeneratedDatabase {
   _$AppDatabase(QueryExecutor e) : super(e);
   $AppDatabaseManager get managers => $AppDatabaseManager(this);
@@ -2762,6 +2969,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   late final $AppLimitsTable appLimits = $AppLimitsTable(this);
   late final $NetworkUsagesTable networkUsages = $NetworkUsagesTable(this);
   late final $AchievementsTable achievements = $AchievementsTable(this);
+  late final $CategoryChoicesTable categoryChoices = $CategoryChoicesTable(this);
   late final Index rawEventsTimestamp = Index(
     'raw_events_timestamp',
     'CREATE INDEX raw_events_timestamp ON raw_events (timestamp)',
@@ -2784,6 +2992,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     appLimits,
     networkUsages,
     achievements,
+    categoryChoices,
     rawEventsTimestamp,
     sessionsDay,
   ];
@@ -4237,6 +4446,141 @@ typedef $$AchievementsTableProcessedTableManager =
       UnlockedAchievement,
       PrefetchHooks Function()
     >;
+typedef $$CategoryChoicesTableCreateCompanionBuilder = CategoryChoicesCompanion Function({
+  required String packageName,
+  required int category,
+  Value<int> rowid,
+});
+typedef $$CategoryChoicesTableUpdateCompanionBuilder = CategoryChoicesCompanion Function({
+  Value<String> packageName,
+  Value<int> category,
+  Value<int> rowid,
+});
+
+class $$CategoryChoicesTableFilterComposer extends Composer<_$AppDatabase, $CategoryChoicesTable> {
+  $$CategoryChoicesTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get packageName =>
+      $composableBuilder(column: $table.packageName, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<int> get category =>
+      $composableBuilder(column: $table.category, builder: (column) => ColumnFilters(column));
+}
+
+class $$CategoryChoicesTableOrderingComposer
+    extends Composer<_$AppDatabase, $CategoryChoicesTable> {
+  $$CategoryChoicesTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get packageName =>
+      $composableBuilder(column: $table.packageName, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<int> get category =>
+      $composableBuilder(column: $table.category, builder: (column) => ColumnOrderings(column));
+}
+
+class $$CategoryChoicesTableAnnotationComposer
+    extends Composer<_$AppDatabase, $CategoryChoicesTable> {
+  $$CategoryChoicesTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get packageName =>
+      $composableBuilder(column: $table.packageName, builder: (column) => column);
+
+  GeneratedColumn<int> get category =>
+      $composableBuilder(column: $table.category, builder: (column) => column);
+}
+
+class $$CategoryChoicesTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $CategoryChoicesTable,
+          CategoryChoice,
+          $$CategoryChoicesTableFilterComposer,
+          $$CategoryChoicesTableOrderingComposer,
+          $$CategoryChoicesTableAnnotationComposer,
+          $$CategoryChoicesTableCreateCompanionBuilder,
+          $$CategoryChoicesTableUpdateCompanionBuilder,
+          (CategoryChoice, BaseReferences<_$AppDatabase, $CategoryChoicesTable, CategoryChoice>),
+          CategoryChoice,
+          PrefetchHooks Function()
+        > {
+  $$CategoryChoicesTableTableManager(_$AppDatabase db, $CategoryChoicesTable table)
+    : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$CategoryChoicesTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$CategoryChoicesTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$CategoryChoicesTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<String> packageName = const Value.absent(),
+                Value<int> category = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => CategoryChoicesCompanion(
+                packageName: packageName,
+                category: category,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String packageName,
+                required int category,
+                Value<int> rowid = const Value.absent(),
+              }) => CategoryChoicesCompanion.insert(
+                packageName: packageName,
+                category: category,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$CategoryChoicesTable, CategoryChoice>(table),
+                  BaseReferences<_$AppDatabase, $CategoryChoicesTable, CategoryChoice>(
+                    db,
+                    table,
+                    e,
+                  ),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$CategoryChoicesTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $CategoryChoicesTable,
+      CategoryChoice,
+      $$CategoryChoicesTableFilterComposer,
+      $$CategoryChoicesTableOrderingComposer,
+      $$CategoryChoicesTableAnnotationComposer,
+      $$CategoryChoicesTableCreateCompanionBuilder,
+      $$CategoryChoicesTableUpdateCompanionBuilder,
+      (CategoryChoice, BaseReferences<_$AppDatabase, $CategoryChoicesTable, CategoryChoice>),
+      CategoryChoice,
+      PrefetchHooks Function()
+    >;
 
 class $AppDatabaseManager {
   final _$AppDatabase _db;
@@ -4254,4 +4598,6 @@ class $AppDatabaseManager {
       $$NetworkUsagesTableTableManager(_db, _db.networkUsages);
   $$AchievementsTableTableManager get achievements =>
       $$AchievementsTableTableManager(_db, _db.achievements);
+  $$CategoryChoicesTableTableManager get categoryChoices =>
+      $$CategoryChoicesTableTableManager(_db, _db.categoryChoices);
 }

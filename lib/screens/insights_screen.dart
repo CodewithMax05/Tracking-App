@@ -13,6 +13,7 @@ import '../usage/insights.dart';
 import '../usage/period.dart';
 import '../util/format.dart';
 import 'app_detail_screen.dart';
+import 'year_review_screen.dart';
 
 /// Auswertungen (M4): Vorwochenvergleich, Trend, Entsperrungen,
 /// Nachtnutzung und Tageslimits.
@@ -66,7 +67,9 @@ class InsightsScreen extends StatelessWidget {
                   padding: EdgeInsets.all(48),
                   child: Center(child: CircularProgressIndicator()),
                 )
-              else
+              else ...[
+                YearReviewTeaser(state: state, year: DateTime.now().year),
+                const SizedBox(height: 12),
                 TwoColumns(
                   left: [
                     _WeekCompareCard(state: state, data: data),
@@ -78,6 +81,7 @@ class InsightsScreen extends StatelessWidget {
                     _NightCard(state: state, data: data),
                   ],
                 ),
+              ],
             ],
           ),
         );

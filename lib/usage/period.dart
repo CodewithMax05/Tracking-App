@@ -1,7 +1,7 @@
 import '../util/days.dart';
 
 /// Art des Zeitraums im Dashboard.
-enum PeriodKind { day, week, month }
+enum PeriodKind { day, week, month, year }
 
 const _weekdays = ['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So'];
 const _months = [
@@ -22,6 +22,9 @@ const _months = [
 String weekdayShort(DateTime d) => _weekdays[d.weekday - 1];
 String monthName(DateTime d) => _months[d.month - 1];
 
+/// J, F, M, ... für Achsenbeschriftungen.
+String monthLetter(int month) => _months[month - 1].substring(0, 1);
+
 /// Ein Kalender-Zeitraum: ein Tag, eine Woche (Mo–So) oder ein Monat.
 /// [start] ist Mitternacht des ersten Tages, [end] Mitternacht nach dem
 /// letzten Tag (nicht mehr enthalten).
@@ -38,6 +41,7 @@ class Period {
       PeriodKind.day => Period._(kind, d),
       PeriodKind.week => Period._(kind, addDays(d, -(d.weekday - 1))),
       PeriodKind.month => Period._(kind, DateTime(d.year, d.month)),
+      PeriodKind.year => Period._(kind, DateTime(d.year)),
     };
   }
 
@@ -45,6 +49,7 @@ class Period {
     PeriodKind.day => nextDay(start),
     PeriodKind.week => addDays(start, 7),
     PeriodKind.month => DateTime(start.year, start.month + 1),
+    PeriodKind.year => DateTime(start.year + 1),
   };
 
   /// Vorheriger (-1) oder nächster (+1) Zeitraum gleicher Art.
@@ -52,6 +57,7 @@ class Period {
     PeriodKind.day => Period._(kind, addDays(start, delta)),
     PeriodKind.week => Period._(kind, addDays(start, 7 * delta)),
     PeriodKind.month => Period._(kind, DateTime(start.year, start.month + delta)),
+    PeriodKind.year => Period._(kind, DateTime(start.year + delta)),
   };
 
   /// Alle Tage des Zeitraums.
@@ -72,6 +78,7 @@ class Period {
         PeriodKind.day: 'Heute',
         PeriodKind.week: 'Diese Woche',
         PeriodKind.month: 'Dieser Monat',
+        PeriodKind.year: 'Dieses Jahr',
       }[kind]!;
     }
     if (this == current.shift(-1)) {
@@ -79,12 +86,14 @@ class Period {
         PeriodKind.day: 'Gestern',
         PeriodKind.week: 'Letzte Woche',
         PeriodKind.month: 'Letzter Monat',
+        PeriodKind.year: 'Letztes Jahr',
       }[kind]!;
     }
     return switch (kind) {
       PeriodKind.day => '${weekdayShort(start)}, ${start.day}. ${monthName(start)}',
       PeriodKind.week => 'KW ${isoWeek(start)}',
       PeriodKind.month => '${monthName(start)} ${start.year}',
+      PeriodKind.year => '${start.year}',
     };
   }
 
@@ -96,6 +105,7 @@ class Period {
       PeriodKind.day => '${weekdayShort(start)}, ${dm(start)}${start.year}',
       PeriodKind.week => '${dm(start)} – ${dm(last)}${last.year}',
       PeriodKind.month => '${monthName(start)} ${start.year}',
+      PeriodKind.year => 'Januar – Dezember ${start.year}',
     };
   }
 

@@ -110,6 +110,15 @@ class HarvestInfo {
 /// Schlüssel in [AppLimits] für das Gesamtlimit aller Apps.
 const totalLimitKey = '*';
 
+/// Vom Nutzer gewählte Kategorie einer App (seit Schema 6).
+class CategoryChoices extends Table {
+  TextColumn get packageName => text()();
+  IntColumn get category => integer()();
+
+  @override
+  Set<Column> get primaryKey => {packageName};
+}
+
 /// Freigeschaltete Erfolge (seit Schema 5). Eine Zeile pro Erfolg und Stufe.
 @DataClassName('UnlockedAchievement')
 class Achievements extends Table {
@@ -159,6 +168,7 @@ class AppLimits extends Table {
     AppLimits,
     NetworkUsages,
     Achievements,
+    CategoryChoices,
   ],
 )
 class AppDatabase extends _$AppDatabase {
@@ -170,9 +180,9 @@ class AppDatabase extends _$AppDatabase {
   /// Bei jeder Änderung an den Tabellen erhöhen und unten in [migration]
   /// den Schritt ergänzen. 1 = M1, 2 = M2 (Sitzungen, Tageswerte, Launcher),
   /// 3 = M4 (Tageslimits), 4 = M5 (Medien, Datenvolumen),
-  /// 5 = Benachrichtigungen und Erfolge.
+  /// 5 = Benachrichtigungen und Erfolge, 6 = eigene Kategorien.
   @override
-  int get schemaVersion => 5;
+  int get schemaVersion => 6;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -197,6 +207,9 @@ class AppDatabase extends _$AppDatabase {
       if (from < 5) {
         await m.addColumn(dailyAppStats, dailyAppStats.notifications);
         await m.createTable(achievements);
+      }
+      if (from < 6) {
+        await m.createTable(categoryChoices);
       }
     },
     beforeOpen: (details) async {
@@ -464,6 +477,23 @@ class AppDatabase extends _$AppDatabase {
       );
     }
     return out;
+  }
+
+  // ---------- Kategorien ----------
+
+  Future<Map<String, int>> categoryChoicesMap() async => {
+    for (final r in await select(categoryChoices).get()) r.packageName: r.category,
+  };
+
+  /// Eigene Kategorie setzen; null = wieder automatisch.
+  Future<void> setCategoryChoice(String package, int? category) async {
+    if (category == null) {
+      await (delete(categoryChoices)..where((t) => t.packageName.equals(package))).go();
+    } else {
+      await into(categoryChoices).insertOnConflictUpdate(
+        CategoryChoicesCompanion.insert(packageName: package, category: category),
+      );
+    }
   }
 
   // ---------- Erfolge ----------

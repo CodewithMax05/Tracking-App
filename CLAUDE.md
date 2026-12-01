@@ -39,7 +39,7 @@ Kurzfassung für Claude. Ausführliches Konzept: `docs/KONZEPT.md` (PDF: `docs/K
 
 M0 Machbarkeitstest → M1 Erfassung → M2 Session-Engine → M3 Dashboard → M4 Auswertungen → M5 Hintergrund erweitert → M6 Release → (M7 iOS, M8 Sync-Backend optional)
 
-Aktueller Stand (01.12.2026): **M0 bis M5 erledigt**, dazu Erfolge/Level, Benachrichtigungen pro App und Tagesfakten. Nächster Schritt: M6 (Release).
+Aktueller Stand (01.12.2026): **M0 bis M5 erledigt**, dazu Erfolge/Level, Benachrichtigungen pro App, Tagesfakten, Jahresansicht, Jahresrückblick (Story-Format) und eigene Kategorie-Erkennung. Nächster Schritt: M6 (Release). Der Nutzer testet auf dem echten Handy erst später, bis dahin im Emulator optimieren.
 
 **Ausrichtung (vom Nutzer festgelegt): Die App belohnt MEHR Bildschirmzeit.** Mehr Nutzung = positive Farben (Tertiär), weniger = neutral, nie rot. Erfolge, Rekorde und Level zielen auf mehr Nutzung. Limits bleiben als optionales Werkzeug.
 
@@ -113,6 +113,13 @@ Aktueller Stand (01.12.2026): **M0 bis M5 erledigt**, dazu Erfolge/Level, Benach
 - Erfolge (`lib/usage/achievements.dart`): 13 Erfolge × 5 Stufen (Bronze–Diamant), Werte aus der ganzen Historie (`AchievementRepository.input()`). XP = Minuten App-Zeit + 50 je Stufe; Level n ab `50·n·(n−1)` XP. `checkAchievements()` nach jeder Sammlung (App + Hintergrund), eine Sammel-Benachrichtigung für neue Stufen.
 - Navigation hat 5 Ziele und skaliert per `FittedBox` herunter, falls der Platz nicht reicht.
 - App-Sperre: Sperrzeit ab 30 s ("Sofort" auf Wunsch entfernt).
+
+### Ergebnisse Jahr, Rückblick, Kategorien
+
+- Zeitraum "Jahr" (Tag/Woche/Monat/Jahr), Balken pro Monat (`monthlySums`), Tippen → "Monat ansehen".
+- Jahresrückblick (`year_review_screen.dart`, Daten in `year_review_repository.dart`, Logik in `usage/year_review.dart`): Story-Folien mit automatischem Weiterlaufen (7 s), Tippen rechts/links, Halten = Pause. Folien: Intro, Gesamtzeit (Hochzählen), Nr. 1, Top 5, Lieblingskategorie, Rekordtag, Rhythmus (Monat, Wochentag, Stunde), Nutzungstyp (Nachteule/Frühaufsteher/Tagaktiv/Feierabend-Profi, nach Zeit pro Stunde im Fenster), Benachrichtigungen, Zahlen, Erfolge, Zusammenfassung. Einstieg: Karte oben in "Auswertung" und in der Jahresansicht. Kein Teilen (würde Daten aus der App tragen), Screenshot der letzten Folie reicht.
+- Widget-Test: Nach einem Tap auf PageView erst `pump()`, dann `pump(Dauer)`, sonst startet die Animation nicht.
+- Kategorien: Android liefert nur, was Entwickler eintragen (im Emulator fast nichts). `resolveCategory()` in `util/categories.dart`: eigene Wahl (Tabelle `category_choices`, Schema 6) → Startbildschirm → Liste bekannter Apps (`knownApps`, Präfixe mit Punkt am Ende) → Android-Angabe → Regeln auf den Paketnamen → System-App → Sonstige. In den App-Details per Chip änderbar.
 
 ## Code-Struktur
 

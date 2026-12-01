@@ -109,6 +109,23 @@ void main() {
     expect(find.text('Vorwochenvergleich'), findsOneWidget);
     expect(tester.takeException(), isNull);
 
+    // Jahresrückblick öffnen und durch alle Folien tippen
+    await tester.tap(find.textContaining('Jahresrückblick'));
+    await tester.pump();
+    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 300)));
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.text('Dein Jahr auf dem Bildschirm'), findsOneWidget);
+    for (var i = 0; i < 14; i++) {
+      await tester.tapAt(const Offset(350, 400));
+      // Erstes pump startet die Blätter-Animation, das zweite lässt sie laufen
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 600));
+      expect(tester.takeException(), isNull);
+    }
+    expect(find.text('Danke fürs Mitzählen!'), findsOneWidget);
+    await tester.tap(find.byTooltip('Schließen'));
+    await tester.pump(const Duration(seconds: 1));
+
     await tester.tap(find.byIcon(Icons.emoji_events_outlined));
     await tester.pump(const Duration(seconds: 1));
     expect(find.text('Bildschirm-Veteran'), findsWidgets);

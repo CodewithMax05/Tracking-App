@@ -14,6 +14,7 @@ import '../usage/period_stats.dart';
 import '../util/categories.dart';
 import '../util/format.dart';
 import 'app_detail_screen.dart';
+import 'year_review_screen.dart';
 
 /// Übersicht (M3): Gesamtzeit, Verlauf, Zeitstrahl, Top-Apps, Kategorien.
 class DashboardScreen extends StatefulWidget {
@@ -73,6 +74,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
     return TwoColumns(
       left: [
         _heroCard(context, data, visibleApps),
+        if (data.period.kind == PeriodKind.year)
+          YearReviewTeaser(state: state, year: data.period.start.year),
         _chartCard(context, data),
         if (data.period.kind == PeriodKind.day && (data.sessions?.isNotEmpty ?? false))
           _timelineCard(context, data),
@@ -328,6 +331,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
     final c = theme.colorScheme;
     final p = data.period;
     final isDay = p.kind == PeriodKind.day;
+    final isYear = p.kind == PeriodKind.year;
     final now = DateTime.now();
 
     final List<Duration> values;
@@ -338,6 +342,18 @@ class _DashboardScreenState extends State<DashboardScreen> {
       values = data.hourly ?? List.filled(24, Duration.zero);
       labelOf = (i) => i % 6 == 0 ? '$i' : null;
       if (p.contains(now)) highlight = now.hour;
+    } else if (isYear) {
+      values = monthlySums([for (final d in data.days) (d.day, d.appTime)]);
+      final withData = {
+        for (final d in data.days)
+          if (d.hasData) d.day.month - 1,
+      };
+      missing = {
+        for (var i = 0; i < 12; i++)
+          if (!withData.contains(i)) i,
+      };
+      labelOf = (i) => monthLetter(i + 1);
+      if (p.contains(now)) highlight = now.month - 1;
     } else {
       values = [for (final d in data.days) d.appTime];
       missing = {
@@ -357,9 +373,23 @@ class _DashboardScreenState extends State<DashboardScreen> {
     String info;
     Widget? action;
     if (sel == null) {
-      info = isDay ? 'Tippe auf eine Stunde für Details' : 'Tippe auf einen Tag für Details';
+      info = isDay
+          ? 'Tippe auf eine Stunde für Details'
+          : isYear
+          ? 'Tippe auf einen Monat für Details'
+          : 'Tippe auf einen Tag für Details';
     } else if (isDay) {
       info = '$sel–${sel + 1} Uhr: ${formatCompact(values[sel])}';
+    } else if (isYear) {
+      final month = DateTime(p.start.year, sel + 1);
+      info = '${monthName(month)}: ${formatCompact(values[sel])}';
+      if (values[sel] > Duration.zero) {
+        action = TextButton.icon(
+          onPressed: () => state.openMonth(month),
+          icon: const Icon(Icons.arrow_forward_rounded, size: 18),
+          label: const Text('Monat ansehen'),
+        );
+      }
     } else {
       final d = data.days[sel];
       info = d.hasData
@@ -384,7 +414,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
             labelOf: labelOf,
             highlight: highlight,
             missing: missing,
-            average: isDay ? null : data.avgPerDay,
+            average: isDay || isYear ? null : data.avgPerDay,
             onSelect: (i) => setState(() {
               _selected = _selected == i ? null : i;
               _selectedFor = state.period;

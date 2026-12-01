@@ -74,7 +74,7 @@ class PeriodHeader extends StatelessWidget {
     ];
 
     final selector = SpringSelector(
-      labels: const ['Tag', 'Woche', 'Monat'],
+      labels: const ['Tag', 'Woche', 'Monat', 'Jahr'],
       selected: state.kind.index,
       onChanged: (i) => state.setKind(PeriodKind.values[i]),
     );
@@ -88,7 +88,7 @@ class PeriodHeader extends StatelessWidget {
             child: Row(
               children: [
                 Expanded(child: titleBlock),
-                SizedBox(width: 300, child: selector),
+                SizedBox(width: 380, child: selector),
                 const SizedBox(width: 12),
                 ...arrows,
               ],

@@ -19,11 +19,13 @@ void main() {
   driftRuntimeOptions.dontWarnAboutMultipleDatabases = true;
 
   test('Stufen werden nach Zielen vergeben', () {
-    final p = evaluateAchievements(const AchievementInput(
-      totalAppTime: Duration(hours: 12),
-      bestDay: Duration(hours: 5),
-      longestSession: Duration(minutes: 45),
-    ));
+    final p = evaluateAchievements(
+      const AchievementInput(
+        totalAppTime: Duration(hours: 12),
+        bestDay: Duration(hours: 5),
+        longestSession: Duration(minutes: 45),
+      ),
+    );
     AchievementProgress of(String id) => p.firstWhere((x) => x.def.id == id);
     expect(of('screen_total').tier, 2, reason: '1 h und 10 h geschafft');
     expect(of('best_day').tier, 2, reason: '2 h und 4 h');
@@ -47,12 +49,16 @@ void main() {
   });
 
   test('Benachrichtigungen werden pro App gezählt', () {
-    final r = buildReport([
-      ev('chat', UsageEventType.notificationPosted, t(1, 9)),
-      ev('chat', UsageEventType.notificationPosted, t(1, 10)),
-      ev('mail', UsageEventType.notificationPosted, t(1, 11)),
-      ev('chat', UsageEventType.notificationPosted, t(2, 0, 5)), // anderer Tag
-    ], t(1, 0), t(2, 0));
+    final r = buildReport(
+      [
+        ev('chat', UsageEventType.notificationPosted, t(1, 9)),
+        ev('chat', UsageEventType.notificationPosted, t(1, 10)),
+        ev('mail', UsageEventType.notificationPosted, t(1, 11)),
+        ev('chat', UsageEventType.notificationPosted, t(2, 0, 5)), // anderer Tag
+      ],
+      t(1, 0),
+      t(2, 0),
+    );
     expect(r.apps['chat']!.notifications, 2);
     expect(r.apps['mail']!.notifications, 1);
     expect(r.apps['chat']!.active, Duration.zero);

@@ -164,3 +164,12 @@ List<TimeSpan> mergeSpans(Iterable<TimeSpan> spans) {
   }
   return result;
 }
+
+/// Summen pro Kalendermonat (Index 0 = Januar) für die Jahresansicht.
+List<Duration> monthlySums(Iterable<(DateTime, Duration)> values) {
+  final out = List.filled(12, Duration.zero);
+  for (final (d, v) in values) {
+    out[d.month - 1] += v;
+  }
+  return out;
+}

@@ -2,7 +2,7 @@
 
 Flutter-App, die erfasst, wie viel Zeit man in welcher App verbringt, und das grafisch auswertet. Unterscheidet zwischen aktiver Nutzung und Hintergrund-Nutzung (Musik, Navigation usw.). Alle Daten bleiben lokal auf dem Gerät.
 
-**Status:** M5 abgeschlossen, dazu Erfolge mit Level, Benachrichtigungen pro App, Tagesfakten, Limits, verschlüsselte Datenbank, Quermodus
+**Status:** M5 abgeschlossen, dazu Jahresrückblick, Erfolge mit Level, Benachrichtigungen pro App, Tagesfakten, Limits, verschlüsselte Datenbank, Quermodus
 
 | Tag | Woche | App-Details | Dunkel |
 |---|---|---|---|
@@ -11,6 +11,10 @@ Flutter-App, die erfasst, wie viel Zeit man in welcher App verbringt, und das gr
 | Auswertung | Erfolge | Tagesfakten | Sicherheit |
 |---|---|---|---|
 | ![Auswertung](docs/screenshots/m4_auswertung.png) | ![Erfolge](docs/screenshots/erfolge.png) | ![Tagesfakten](docs/screenshots/tagesfakten.png) | ![Sicherheit](docs/screenshots/m4_sicherheit.png) |
+
+| Jahresrückblick | Zusammenfassung |
+|---|---|
+| ![Rückblick](docs/screenshots/rueckblick_nr1.png) | ![Ende](docs/screenshots/rueckblick_ende.png) |
 
 ![Quermodus](docs/screenshots/m4_quermodus.png)
 

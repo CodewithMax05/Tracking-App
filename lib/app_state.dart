@@ -8,6 +8,7 @@ import 'data/insights_repository.dart';
 import 'data/stats_repository.dart';
 import 'security/app_lock.dart';
 import 'ui/app_icon.dart';
+import 'util/categories.dart';
 import 'usage/period.dart';
 import 'usage/period_stats.dart';
 
@@ -84,7 +85,20 @@ class AppState extends ChangeNotifier {
     _ => apps[pkg]?.label ?? pkg,
   };
   bool isLauncher(String pkg) => apps[pkg]?.isLauncher ?? false;
-  int category(String pkg) => apps[pkg]?.category ?? -1;
+
+  /// Vom Nutzer gewählte Kategorien (überschreiben die automatische).
+  Map<String, int> categoryChoices = {};
+
+  int category(String pkg) => resolveCategory(pkg, apps[pkg], userChoice: categoryChoices[pkg]);
+
+  bool hasCategoryChoice(String pkg) => categoryChoices.containsKey(pkg);
+
+  /// Kategorie selbst wählen; null = automatisch.
+  Future<void> setCategory(String pkg, int? category) async {
+    await db.setCategoryChoice(pkg, category);
+    categoryChoices = await db.categoryChoicesMap();
+    notifyListeners();
+  }
 
   /// App geht in den Hintergrund (für die App-Sperre).
   void paused() {
@@ -150,6 +164,7 @@ class AppState extends ChangeNotifier {
     final id = ++_loadId;
     final p = period;
     final newApps = await db.appInfos();
+    final newChoices = await db.categoryChoicesMap();
     final newOldest = await db.oldestEvent();
     final newData = await stats.load(p);
     final newInsights = await _insights.load(DateTime.now());
@@ -164,6 +179,7 @@ class AppState extends ChangeNotifier {
     notificationsEnabled = notif;
     mediaAccess = media;
     apps = newApps;
+    categoryChoices = newChoices;
     oldest = newOldest;
     data = newData;
     icons.ensure({...newData.apps.map((a) => a.package), ...newData.network.map((n) => n.package)});
@@ -184,6 +200,12 @@ class AppState extends ChangeNotifier {
   }
 
   Future<void> shift(int delta) => _show(period.shift(delta));
+
+  /// Wechselt in die Monatsansicht für den Monat von [day].
+  Future<void> openMonth(DateTime day) async {
+    kind = PeriodKind.month;
+    await _show(Period.containing(PeriodKind.month, day));
+  }
 
   /// Wechselt in die Tagesansicht für [day].
   Future<void> openDay(DateTime day) async {
