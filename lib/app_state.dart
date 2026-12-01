@@ -3,7 +3,9 @@ import 'package:usage_collector/usage_collector.dart';
 
 import 'data/database.dart';
 import 'data/harvester.dart';
+import 'data/insights_repository.dart';
 import 'data/stats_repository.dart';
+import 'security/app_lock.dart';
 import 'ui/app_icon.dart';
 import 'usage/period.dart';
 import 'usage/period_stats.dart';
@@ -16,8 +18,33 @@ class AppState extends ChangeNotifier {
   late final Harvester _harvester = Harvester(db, collector);
   late final StatsRepository stats = StatsRepository(db);
   late final IconCache icons = IconCache(collector);
+  late final InsightsRepository _insights = InsightsRepository(db);
+  final AppLock lock;
+  final SystemChannel system;
 
-  AppState(this.db, {this.collector = const UsageCollector()});
+  AppState(
+    this.db, {
+    this.collector = const UsageCollector(),
+    AppLock? lock,
+    this.system = const SystemChannel(),
+  }) : lock = lock ?? AppLock();
+
+  // ---------- App-Sperre ----------
+
+  /// Nach so langer Zeit im Hintergrund wird wieder gesperrt.
+  static const relockAfter = Duration(seconds: 30);
+
+  bool lockEnabled = false;
+  bool locked = false;
+  bool _lockLoaded = false;
+  bool _authenticating = false;
+  DateTime? _backgroundSince;
+
+  // ---------- Auswertung (M4) ----------
+
+  InsightsData? insights;
+  Map<String, int> limits = {};
+  bool notificationsEnabled = true;
 
   bool? hasPermission;
   bool loading = false;
@@ -39,8 +66,26 @@ class AppState extends ChangeNotifier {
   bool isLauncher(String pkg) => apps[pkg]?.isLauncher ?? false;
   int category(String pkg) => apps[pkg]?.category ?? -1;
 
+  /// App geht in den Hintergrund (für die App-Sperre).
+  void paused() {
+    if (_authenticating) return;
+    _backgroundSince ??= DateTime.now();
+  }
+
   /// Beim Start und bei jeder Rückkehr in die App.
   Future<void> resume() async {
+    if (_authenticating) return;
+    if (!_lockLoaded) {
+      _lockLoaded = true;
+      lockEnabled = await db.getMeta('appLock') == '1';
+      locked = lockEnabled;
+      await system.setSecureScreen(lockEnabled);
+    } else if (lockEnabled &&
+        _backgroundSince != null &&
+        DateTime.now().difference(_backgroundSince!) >= relockAfter) {
+      locked = true;
+    }
+    _backgroundSince = null;
     final ok = await collector.hasPermission();
     hasPermission = ok;
     notifyListeners();
@@ -57,6 +102,7 @@ class AppState extends ChangeNotifier {
     notifyListeners();
     try {
       final result = await _harvester.run(source: 'App');
+      if (result != null) await checkLimits(db, collector, DateTime.now());
       revision++;
       await _load();
       return result;
@@ -78,7 +124,13 @@ class AppState extends ChangeNotifier {
     final newApps = await db.appInfos();
     final newOldest = await db.oldestEvent();
     final newData = await stats.load(p);
+    final newInsights = await _insights.load(DateTime.now());
+    final newLimits = await db.limits();
+    final notif = await collector.notificationsEnabled();
     if (id != _loadId) return;
+    insights = newInsights;
+    limits = newLimits;
+    notificationsEnabled = notif;
     apps = newApps;
     oldest = newOldest;
     data = newData;
@@ -113,4 +165,52 @@ class AppState extends ChangeNotifier {
     notifyListeners();
     await _load();
   }
+
+  /// System-Dialog zum Entsperren.
+  Future<void> unlock() async {
+    if (_authenticating) return;
+    _authenticating = true;
+    try {
+      final ok = await lock.authenticate('Tracking-App entsperren');
+      if (ok) {
+        locked = false;
+        notifyListeners();
+      }
+    } finally {
+      _authenticating = false;
+    }
+  }
+
+  /// App-Sperre ein-/ausschalten. Gibt eine Fehlermeldung zurück oder null.
+  Future<String?> setLockEnabled(bool enabled) async {
+    if (enabled) {
+      if (!await lock.isSupported()) {
+        return 'Dein Gerät hat keine Displaysperre. Richte zuerst in den '
+            'Android-Einstellungen eine PIN, ein Muster oder einen Fingerabdruck ein.';
+      }
+      _authenticating = true;
+      try {
+        // Einmal bestätigen, damit man sich nicht selbst aussperrt
+        if (!await lock.authenticate('App-Sperre einschalten')) return 'Nicht bestätigt.';
+      } finally {
+        _authenticating = false;
+      }
+    }
+    await db.setMeta('appLock', enabled ? '1' : '0');
+    await system.setSecureScreen(enabled);
+    lockEnabled = enabled;
+    notifyListeners();
+    return null;
+  }
+
+  /// Tageslimit setzen (null = entfernen).
+  Future<void> setLimit(String package, int? minutes) async {
+    await db.setLimit(package, minutes);
+    // Nach einer Änderung darf am selben Tag erneut benachrichtigt werden
+    await db.setMeta('limitNotified:$package', '');
+    if (minutes != null && !notificationsEnabled) await system.requestNotificationPermission();
+    await _load();
+  }
+
+  Future<void> requestNotifications() => system.requestNotificationPermission();
 }

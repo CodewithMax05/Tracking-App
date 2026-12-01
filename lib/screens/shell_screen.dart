@@ -3,15 +3,19 @@ import 'package:material_ui/material_ui.dart';
 
 import '../app_state.dart';
 import '../ui/glass.dart';
+import '../ui/responsive.dart';
 import '../ui/spring_selector.dart';
 import '../ui/theme.dart';
 import 'apps_screen.dart';
 import 'dashboard_screen.dart';
+import 'insights_screen.dart';
+import 'lock_screen.dart';
 import 'more_screen.dart';
 import 'permission_screen.dart';
 
 /// Grundgerüst: prüft die Berechtigung, sammelt beim Öffnen neue Daten und
-/// zeigt die drei Bereiche mit schwebender Glas-Navigationsleiste.
+/// zeigt die vier Bereiche mit schwebender Glas-Navigationsleiste (hochkant
+/// unten, im Quermodus links).
 class ShellScreen extends StatefulWidget {
   final AppState state;
 
@@ -43,6 +47,7 @@ class _ShellScreenState extends State<ShellScreen> with WidgetsBindingObserver {
   @override
   void didChangeAppLifecycleState(AppLifecycleState s) {
     if (s == AppLifecycleState.resumed) state.resume();
+    if (s == AppLifecycleState.paused || s == AppLifecycleState.hidden) state.paused();
   }
 
   @override
@@ -56,6 +61,34 @@ class _ShellScreenState extends State<ShellScreen> with WidgetsBindingObserver {
         if (state.hasPermission == false) {
           return PermissionScreen(onGrant: state.collector.openPermissionSettings);
         }
+        if (state.locked) return LockScreen(state: state);
+        final wide = isWide(context);
+        const items = [
+          (Icons.space_dashboard_outlined, Icons.space_dashboard_rounded, 'Übersicht'),
+          (Icons.apps_outlined, Icons.apps_rounded, 'Apps'),
+          (Icons.insights_outlined, Icons.insights_rounded, 'Auswertung'),
+          (Icons.more_horiz_rounded, Icons.more_horiz_rounded, 'Mehr'),
+        ];
+        final nav = GlassNavBar(
+          vertical: wide,
+          selected: _tab,
+          onSelected: (i) => setState(() => _tab = i),
+          items: items,
+        );
+        final pages = IndexedStack(
+          index: _tab,
+          children: [
+            // Nur der sichtbare Bereich darf Hero-Animationen haben,
+            // sonst gibt es dasselbe App-Icon doppelt
+            for (final (i, page) in [
+              DashboardScreen(state: state, onShowAllApps: () => setState(() => _tab = 1)),
+              AppsScreen(state: state),
+              InsightsScreen(state: state),
+              MoreScreen(state: state),
+            ].indexed)
+              HeroMode(enabled: i == _tab, child: page),
+          ],
+        );
         return AnnotatedRegion<SystemUiOverlayStyle>(
           value: overlayStyle(Theme.of(context).brightness),
           child: Scaffold(
@@ -63,22 +96,19 @@ class _ShellScreenState extends State<ShellScreen> with WidgetsBindingObserver {
             body: GlassBackground(
               child: Stack(
                 children: [
-                  IndexedStack(
-                    index: _tab,
-                    children: [
-                      // Nur der sichtbare Bereich darf Hero-Animationen haben,
-                      // sonst gibt es dasselbe App-Icon doppelt
-                      for (final (i, page) in [
-                        DashboardScreen(
-                          state: state,
-                          onShowAllApps: () => setState(() => _tab = 1),
+                  if (wide)
+                    // Quermodus: Leiste links, Inhalt rechts daneben (mit
+                    // Abstand zur Kamera-Aussparung)
+                    Row(
+                      children: [
+                        nav,
+                        Expanded(
+                          child: SafeArea(top: false, bottom: false, left: false, child: pages),
                         ),
-                        AppsScreen(state: state),
-                        MoreScreen(state: state),
-                      ].indexed)
-                        HeroMode(enabled: i == _tab, child: page),
-                    ],
-                  ),
+                      ],
+                    )
+                  else
+                    pages,
                   // Statusleiste aus Glas, damit gescrollter Inhalt darunter
                   // verschwimmt statt mit der Uhrzeit zu kollidieren
                   Positioned(
@@ -95,24 +125,7 @@ class _ShellScreenState extends State<ShellScreen> with WidgetsBindingObserver {
                     ),
                   ),
                   if (state.error != null) _errorBanner(context),
-                  Positioned(
-                    left: 0,
-                    right: 0,
-                    bottom: 0,
-                    child: GlassNavBar(
-                      selected: _tab,
-                      onSelected: (i) => setState(() => _tab = i),
-                      items: const [
-                        (
-                          Icons.space_dashboard_outlined,
-                          Icons.space_dashboard_rounded,
-                          'Übersicht',
-                        ),
-                        (Icons.apps_outlined, Icons.apps_rounded, 'Apps'),
-                        (Icons.more_horiz_rounded, Icons.more_horiz_rounded, 'Mehr'),
-                      ],
-                    ),
-                  ),
+                  if (!wide) Positioned(left: 0, right: 0, bottom: 0, child: nav),
                 ],
               ),
             ),

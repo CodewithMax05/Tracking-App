@@ -41,6 +41,9 @@ dependencies:
   drift_flutter: ^0.3.1
   workmanager: ^0.10.10
   fl_chart: ^1.3.2
+  path_provider: ^2.1.6
+  local_auth: ^3.0.2
+  sqlite3: ^3.9.2
 
 dev_dependencies:
   flutter_test:
@@ -54,6 +57,14 @@ dev_dependencies:
   flutter_lints: ^6.0.0
   drift_dev: ^2.35.3
   build_runner: ^2.17.1
+
+# SQLite mit Verschlüsselung (SQLite3MultipleCiphers, ChaCha20-Poly1305)
+# statt normalem SQLite. Der Build lädt die fertige Bibliothek von den
+# GitHub-Releases des sqlite3-Pakets und prüft sie per sha256.
+hooks:
+  user_defines:
+    sqlite3:
+      source: sqlite3mc
 
 # For information on the generic Dart part of this file, see the
 # following page: https://dart.dev/tools/pub/pubspec

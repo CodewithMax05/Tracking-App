@@ -19,11 +19,15 @@ class UsageCollectorPlugin : FlutterPlugin, MethodChannel.MethodCallHandler {
 
     private lateinit var channel: MethodChannel
     private lateinit var collector: UsageCollector
+    private lateinit var keyStore: DatabaseKeyStore
+    private lateinit var notifier: Notifier
     private lateinit var worker: ExecutorService
     private val mainHandler = Handler(Looper.getMainLooper())
 
     override fun onAttachedToEngine(binding: FlutterPlugin.FlutterPluginBinding) {
         collector = UsageCollector(binding.applicationContext)
+        keyStore = DatabaseKeyStore(binding.applicationContext)
+        notifier = Notifier(binding.applicationContext)
         // Abfragen können bei vielen Events dauern -> nicht im UI-Thread
         worker = Executors.newSingleThreadExecutor()
         channel = MethodChannel(binding.binaryMessenger, "com.codewithmax.usage_collector")
@@ -62,6 +66,15 @@ class UsageCollectorPlugin : FlutterPlugin, MethodChannel.MethodCallHandler {
                 val packages = call.argument<List<String>>("packages") ?: emptyList()
                 val size = call.argument<Number>("size")?.toInt() ?: 96
                 runInBackground(result) { collector.appIcons(packages, size) }
+            }
+            "databaseKey" -> runInBackground(result) { keyStore.databaseKey() }
+            "notificationsEnabled" -> result.success(notifier.enabled())
+            "showNotification" -> {
+                val id = call.argument<Number>("id")?.toInt() ?: 0
+                val title = call.argument<String>("title") ?: ""
+                val text = call.argument<String>("text") ?: ""
+                notifier.show(id, title, text)
+                result.success(null)
             }
             else -> result.notImplemented()
         }

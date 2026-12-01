@@ -2,14 +2,15 @@ import 'package:material_ui/material_ui.dart';
 
 import 'app_state.dart';
 import 'background/background_tasks.dart';
-import 'data/database.dart';
+import 'data/secure_db.dart';
 import 'screens/shell_screen.dart';
 import 'ui/theme.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await setupBackgroundHarvest();
-  runApp(TrackingApp(state: AppState(AppDatabase())));
+  final db = await openSecureDatabase();
+  runApp(TrackingApp(state: AppState(db)));
 }
 
 class TrackingApp extends StatelessWidget {

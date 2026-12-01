@@ -69,5 +69,7 @@ kotlin {
 }
 
 dependencies {
+    // Benachrichtigungen (NotificationCompat)
+    implementation("androidx.core:core:1.17.0")
     testImplementation("org.jetbrains.kotlin:kotlin-test")
 }

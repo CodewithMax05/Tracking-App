@@ -111,49 +111,61 @@ class _SpringSelectorState extends State<SpringSelector> with SingleTickerProvid
 
 /// Schwebende Navigationsleiste aus Glas. Das aktive Ziel wird zur Pille mit
 /// Beschriftung (wie die Expressive-Navigationsleiste auf Android 16).
+///
+/// [vertical]: als Leiste am linken Rand (Quermodus, Tablets).
 class GlassNavBar extends StatelessWidget {
   final List<(IconData, IconData, String)> items;
   final int selected;
   final ValueChanged<int> onSelected;
+  final bool vertical;
 
   const GlassNavBar({
     super.key,
     required this.items,
     required this.selected,
     required this.onSelected,
+    this.vertical = false,
   });
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final c = theme.colorScheme;
-    return SafeArea(
-      minimum: const EdgeInsets.only(bottom: 12),
-      child: Center(
-        heightFactor: 1,
-        child: GlassPanel(
-          padding: const EdgeInsets.all(6),
-          borderRadius: BorderRadius.circular(100),
-          opacity: 0.6,
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              for (var i = 0; i < items.length; i++)
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 2),
-                  child: _NavItem(
-                    icon: i == selected ? items[i].$2 : items[i].$1,
-                    label: items[i].$3,
-                    selected: i == selected,
-                    onTap: () => onSelected(i),
-                    colors: c,
-                    style: theme.textTheme.labelLarge!,
-                  ),
-                ),
-            ],
+    final children = [
+      for (var i = 0; i < items.length; i++)
+        Padding(
+          padding: vertical
+              ? const EdgeInsets.symmetric(vertical: 3)
+              : const EdgeInsets.symmetric(horizontal: 2),
+          child: _NavItem(
+            icon: i == selected ? items[i].$2 : items[i].$1,
+            label: items[i].$3,
+            selected: i == selected,
+            vertical: vertical,
+            onTap: () => onSelected(i),
+            colors: c,
+            style: vertical ? theme.textTheme.labelSmall! : theme.textTheme.labelLarge!,
           ),
         ),
-      ),
+    ];
+    final panel = GlassPanel(
+      padding: const EdgeInsets.all(6),
+      borderRadius: BorderRadius.circular(vertical ? 36 : 100),
+      opacity: 0.6,
+      child: vertical
+          ? Column(mainAxisSize: MainAxisSize.min, children: children)
+          : Row(mainAxisSize: MainAxisSize.min, children: children),
+    );
+    if (vertical) {
+      return SafeArea(
+        right: false,
+        minimum: const EdgeInsets.only(left: 12),
+        child: Center(widthFactor: 1, child: panel),
+      );
+    }
+    return SafeArea(
+      minimum: const EdgeInsets.only(bottom: 12),
+      child: Center(heightFactor: 1, child: panel),
     );
   }
 }
@@ -162,6 +174,7 @@ class _NavItem extends StatelessWidget {
   final IconData icon;
   final String label;
   final bool selected;
+  final bool vertical;
   final VoidCallback onTap;
   final ColorScheme colors;
   final TextStyle style;
@@ -170,6 +183,7 @@ class _NavItem extends StatelessWidget {
     required this.icon,
     required this.label,
     required this.selected,
+    required this.vertical,
     required this.onTap,
     required this.colors,
     required this.style,
@@ -190,15 +204,20 @@ class _NavItem extends StatelessWidget {
           onTap: onTap,
           child: AnimatedSize(
             duration: const Duration(milliseconds: 350),
-            curve: Curves.easeOutBack,
+            // Kein Überschwingen: sonst wird die Leiste beim Wechsel kurz
+            // breiter als der Bildschirm (vier Ziele auf schmalen Handys)
+            curve: Curves.easeOutCubic,
             child: Padding(
-              padding: EdgeInsets.symmetric(horizontal: selected ? 20 : 16, vertical: 14),
-              child: Row(
+              padding: vertical
+                  ? EdgeInsets.symmetric(horizontal: 16, vertical: selected ? 10 : 14)
+                  : EdgeInsets.symmetric(horizontal: selected ? 18 : 14, vertical: 14),
+              child: Flex(
+                direction: vertical ? Axis.vertical : Axis.horizontal,
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   Icon(icon, color: fg),
                   if (selected) ...[
-                    const SizedBox(width: 8),
+                    SizedBox(width: vertical ? 0 : 8, height: vertical ? 2 : 0),
                     Text(
                       label,
                       style: style.copyWith(color: fg, fontWeight: FontWeight.w800),

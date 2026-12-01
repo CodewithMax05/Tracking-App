@@ -2075,6 +2075,233 @@ class DailyStatsCompanion extends UpdateCompanion<DailyStat> {
   }
 }
 
+class $AppLimitsTable extends AppLimits
+    with TableInfo<$AppLimitsTable, AppLimit> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $AppLimitsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _packageNameMeta = const VerificationMeta(
+    'packageName',
+  );
+  @override
+  late final GeneratedColumn<String> packageName = GeneratedColumn<String>(
+    'package_name',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _minutesPerDayMeta = const VerificationMeta(
+    'minutesPerDay',
+  );
+  @override
+  late final GeneratedColumn<int> minutesPerDay = GeneratedColumn<int>(
+    'minutes_per_day',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [packageName, minutesPerDay];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'app_limits';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<AppLimit> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('package_name')) {
+      context.handle(
+        _packageNameMeta,
+        packageName.isAcceptableOrUnknown(
+          data['package_name']!,
+          _packageNameMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_packageNameMeta);
+    }
+    if (data.containsKey('minutes_per_day')) {
+      context.handle(
+        _minutesPerDayMeta,
+        minutesPerDay.isAcceptableOrUnknown(
+          data['minutes_per_day']!,
+          _minutesPerDayMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_minutesPerDayMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {packageName};
+  @override
+  AppLimit map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return AppLimit(
+      packageName: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}package_name'],
+      )!,
+      minutesPerDay: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}minutes_per_day'],
+      )!,
+    );
+  }
+
+  @override
+  $AppLimitsTable createAlias(String alias) {
+    return $AppLimitsTable(attachedDatabase, alias);
+  }
+}
+
+class AppLimit extends DataClass implements Insertable<AppLimit> {
+  final String packageName;
+  final int minutesPerDay;
+  const AppLimit({required this.packageName, required this.minutesPerDay});
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['package_name'] = Variable<String>(packageName);
+    map['minutes_per_day'] = Variable<int>(minutesPerDay);
+    return map;
+  }
+
+  AppLimitsCompanion toCompanion(bool nullToAbsent) {
+    return AppLimitsCompanion(
+      packageName: Value(packageName),
+      minutesPerDay: Value(minutesPerDay),
+    );
+  }
+
+  factory AppLimit.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return AppLimit(
+      packageName: serializer.fromJson<String>(json['packageName']),
+      minutesPerDay: serializer.fromJson<int>(json['minutesPerDay']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'packageName': serializer.toJson<String>(packageName),
+      'minutesPerDay': serializer.toJson<int>(minutesPerDay),
+    };
+  }
+
+  AppLimit copyWith({String? packageName, int? minutesPerDay}) => AppLimit(
+    packageName: packageName ?? this.packageName,
+    minutesPerDay: minutesPerDay ?? this.minutesPerDay,
+  );
+  AppLimit copyWithCompanion(AppLimitsCompanion data) {
+    return AppLimit(
+      packageName: data.packageName.present
+          ? data.packageName.value
+          : this.packageName,
+      minutesPerDay: data.minutesPerDay.present
+          ? data.minutesPerDay.value
+          : this.minutesPerDay,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('AppLimit(')
+          ..write('packageName: $packageName, ')
+          ..write('minutesPerDay: $minutesPerDay')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(packageName, minutesPerDay);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is AppLimit &&
+          other.packageName == this.packageName &&
+          other.minutesPerDay == this.minutesPerDay);
+}
+
+class AppLimitsCompanion extends UpdateCompanion<AppLimit> {
+  final Value<String> packageName;
+  final Value<int> minutesPerDay;
+  final Value<int> rowid;
+  const AppLimitsCompanion({
+    this.packageName = const Value.absent(),
+    this.minutesPerDay = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  AppLimitsCompanion.insert({
+    required String packageName,
+    required int minutesPerDay,
+    this.rowid = const Value.absent(),
+  }) : packageName = Value(packageName),
+       minutesPerDay = Value(minutesPerDay);
+  static Insertable<AppLimit> custom({
+    Expression<String>? packageName,
+    Expression<int>? minutesPerDay,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (packageName != null) 'package_name': packageName,
+      if (minutesPerDay != null) 'minutes_per_day': minutesPerDay,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  AppLimitsCompanion copyWith({
+    Value<String>? packageName,
+    Value<int>? minutesPerDay,
+    Value<int>? rowid,
+  }) {
+    return AppLimitsCompanion(
+      packageName: packageName ?? this.packageName,
+      minutesPerDay: minutesPerDay ?? this.minutesPerDay,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (packageName.present) {
+      map['package_name'] = Variable<String>(packageName.value);
+    }
+    if (minutesPerDay.present) {
+      map['minutes_per_day'] = Variable<int>(minutesPerDay.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('AppLimitsCompanion(')
+          ..write('packageName: $packageName, ')
+          ..write('minutesPerDay: $minutesPerDay, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
 abstract class _$AppDatabase extends GeneratedDatabase {
   _$AppDatabase(QueryExecutor e) : super(e);
   $AppDatabaseManager get managers => $AppDatabaseManager(this);
@@ -2084,6 +2311,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   late final $SessionsTable sessions = $SessionsTable(this);
   late final $DailyAppStatsTable dailyAppStats = $DailyAppStatsTable(this);
   late final $DailyStatsTable dailyStats = $DailyStatsTable(this);
+  late final $AppLimitsTable appLimits = $AppLimitsTable(this);
   late final Index rawEventsTimestamp = Index(
     'raw_events_timestamp',
     'CREATE INDEX raw_events_timestamp ON raw_events (timestamp)',
@@ -2103,6 +2331,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     sessions,
     dailyAppStats,
     dailyStats,
+    appLimits,
     rawEventsTimestamp,
     sessionsDay,
   ];
@@ -3271,6 +3500,154 @@ typedef $$DailyStatsTableProcessedTableManager =
       DailyStat,
       PrefetchHooks Function()
     >;
+typedef $$AppLimitsTableCreateCompanionBuilder = AppLimitsCompanion Function({
+  required String packageName,
+  required int minutesPerDay,
+  Value<int> rowid,
+});
+typedef $$AppLimitsTableUpdateCompanionBuilder = AppLimitsCompanion Function({
+  Value<String> packageName,
+  Value<int> minutesPerDay,
+  Value<int> rowid,
+});
+
+class $$AppLimitsTableFilterComposer
+    extends Composer<_$AppDatabase, $AppLimitsTable> {
+  $$AppLimitsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get packageName => $composableBuilder(
+    column: $table.packageName,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get minutesPerDay => $composableBuilder(
+    column: $table.minutesPerDay,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$AppLimitsTableOrderingComposer
+    extends Composer<_$AppDatabase, $AppLimitsTable> {
+  $$AppLimitsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get packageName => $composableBuilder(
+    column: $table.packageName,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get minutesPerDay => $composableBuilder(
+    column: $table.minutesPerDay,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$AppLimitsTableAnnotationComposer
+    extends Composer<_$AppDatabase, $AppLimitsTable> {
+  $$AppLimitsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get packageName => $composableBuilder(
+    column: $table.packageName,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get minutesPerDay => $composableBuilder(
+    column: $table.minutesPerDay,
+    builder: (column) => column,
+  );
+}
+
+class $$AppLimitsTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $AppLimitsTable,
+          AppLimit,
+          $$AppLimitsTableFilterComposer,
+          $$AppLimitsTableOrderingComposer,
+          $$AppLimitsTableAnnotationComposer,
+          $$AppLimitsTableCreateCompanionBuilder,
+          $$AppLimitsTableUpdateCompanionBuilder,
+          (AppLimit, BaseReferences<_$AppDatabase, $AppLimitsTable, AppLimit>),
+          AppLimit,
+          PrefetchHooks Function()
+        > {
+  $$AppLimitsTableTableManager(_$AppDatabase db, $AppLimitsTable table)
+    : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$AppLimitsTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$AppLimitsTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$AppLimitsTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<String> packageName = const Value.absent(),
+                Value<int> minutesPerDay = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => AppLimitsCompanion(
+                packageName: packageName,
+                minutesPerDay: minutesPerDay,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String packageName,
+                required int minutesPerDay,
+                Value<int> rowid = const Value.absent(),
+              }) => AppLimitsCompanion.insert(
+                packageName: packageName,
+                minutesPerDay: minutesPerDay,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$AppLimitsTable, AppLimit>(table),
+                  BaseReferences<_$AppDatabase, $AppLimitsTable, AppLimit>(
+                    db,
+                    table,
+                    e,
+                  ),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$AppLimitsTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $AppLimitsTable,
+      AppLimit,
+      $$AppLimitsTableFilterComposer,
+      $$AppLimitsTableOrderingComposer,
+      $$AppLimitsTableAnnotationComposer,
+      $$AppLimitsTableCreateCompanionBuilder,
+      $$AppLimitsTableUpdateCompanionBuilder,
+      (AppLimit, BaseReferences<_$AppDatabase, $AppLimitsTable, AppLimit>),
+      AppLimit,
+      PrefetchHooks Function()
+    >;
 
 class $AppDatabaseManager {
   final _$AppDatabase _db;
@@ -3285,4 +3662,6 @@ class $AppDatabaseManager {
       $$DailyAppStatsTableTableManager(_db, _db.dailyAppStats);
   $$DailyStatsTableTableManager get dailyStats =>
       $$DailyStatsTableTableManager(_db, _db.dailyStats);
+  $$AppLimitsTableTableManager get appLimits =>
+      $$AppLimitsTableTableManager(_db, _db.appLimits);
 }

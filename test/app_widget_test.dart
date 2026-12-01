@@ -40,17 +40,19 @@ void main() {
 
   tearDown(() => db.close());
 
-  Future<void> start(WidgetTester tester) async {
-    tester.view.physicalSize = const Size(1080, 2400);
+  Future<void> start(WidgetTester tester, {bool landscape = false}) async {
+    tester.view.physicalSize = landscape ? const Size(2400, 1080) : const Size(1080, 2400);
     tester.view.devicePixelRatio = 2.75;
     addTearDown(tester.view.reset);
-    final state = AppState(db, collector: android);
+    final state = AppState(db, collector: android, system: FakeSystem());
     await tester.pumpWidget(TrackingApp(state: state));
     // Datenbankzugriffe laufen echt asynchron
     await tester.runAsync(() async {
-      while (state.data == null || state.loading) {
+      for (var i = 0; i < 500 && (state.data == null || state.loading); i++) {
         await Future<void>.delayed(const Duration(milliseconds: 10));
       }
+      expect(state.error, isNull);
+      expect(state.data, isNotNull, reason: 'Daten nicht geladen (perm=${state.hasPermission})');
     });
     await tester.pump(const Duration(seconds: 1));
   }
@@ -87,9 +89,34 @@ void main() {
     await tester.pageBack();
     await tester.pump(const Duration(seconds: 1));
 
+    await tester.tap(find.byIcon(Icons.insights_outlined));
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.text('Deine Muster'), findsOneWidget);
+    expect(find.text('Vorwochenvergleich'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+
     await tester.tap(find.byIcon(Icons.more_horiz_rounded));
     await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 200)));
     await tester.pump(const Duration(seconds: 1));
     expect(find.text('Daten & Diagnose'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('Quermodus: Navigation links, Karten in zwei Spalten', (tester) async {
+    await start(tester, landscape: true);
+    // Navigationsleiste steht links, nicht unten
+    expect(tester.getCenter(find.byIcon(Icons.apps_outlined)).dx, lessThan(100));
+    // "Über den Tag" (links) und "Meistgenutzt" (rechts) nebeneinander
+    final chart = tester.getTopLeft(find.text('Über den Tag'));
+    final top = tester.getTopLeft(find.text('Meistgenutzt'));
+    expect(top.dx, greaterThan(chart.dx + 200));
+    expect(tester.takeException(), isNull);
+
+    for (final icon in [Icons.apps_outlined, Icons.insights_outlined, Icons.more_horiz_rounded]) {
+      await tester.tap(find.byIcon(icon));
+      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 100)));
+      await tester.pump(const Duration(seconds: 1));
+      expect(tester.takeException(), isNull);
+    }
   });
 }

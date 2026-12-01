@@ -2,8 +2,9 @@ import 'package:flutter/foundation.dart';
 import 'package:usage_collector/usage_collector.dart';
 import 'package:workmanager/workmanager.dart';
 
-import '../data/database.dart';
 import '../data/harvester.dart';
+import '../data/insights_repository.dart';
+import '../data/secure_db.dart';
 
 const harvestTask = 'harvest';
 const _periodicName = 'periodic-harvest';
@@ -13,12 +14,14 @@ const _periodicName = 'periodic-harvest';
 @pragma('vm:entry-point')
 void callbackDispatcher() {
   Workmanager().executeTask((task, inputData) async {
-    final db = AppDatabase();
+    const collector = UsageCollector();
+    final db = await openSecureDatabase(collector: collector);
     try {
-      final result = await Harvester(db, const UsageCollector()).run(source: 'Hintergrund');
+      final result = await Harvester(db, collector).run(source: 'Hintergrund');
       debugPrint(result == null
           ? 'Hintergrund-Sammlung: kein Nutzungszugriff'
           : 'Hintergrund-Sammlung: ${result.inserted} neue Events');
+      if (result != null) await checkLimits(db, collector, DateTime.now());
       return true;
     } catch (e) {
       debugPrint('Hintergrund-Sammlung fehlgeschlagen: $e');

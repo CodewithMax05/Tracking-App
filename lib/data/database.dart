@@ -1,5 +1,4 @@
 import 'package:drift/drift.dart';
-import 'package:drift_flutter/drift_flutter.dart';
 import 'package:usage_collector/usage_collector.dart';
 
 part 'database.g.dart';
@@ -102,20 +101,27 @@ class HarvestInfo {
   const HarvestInfo(this.time, this.source, this.inserted);
 }
 
-@DriftDatabase(tables: [RawEvents, Apps, Meta, Sessions, DailyAppStats, DailyStats])
+/// Tageslimit pro App in Minuten (seit Schema 3, M4).
+class AppLimits extends Table {
+  TextColumn get packageName => text()();
+  IntColumn get minutesPerDay => integer()();
+
+  @override
+  Set<Column> get primaryKey => {packageName};
+}
+
+@DriftDatabase(tables: [RawEvents, Apps, Meta, Sessions, DailyAppStats, DailyStats, AppLimits])
 class AppDatabase extends _$AppDatabase {
-  AppDatabase([QueryExecutor? executor]) : super(executor ?? _openConnection());
+  /// Normalerweise über `openSecureDatabase()` (secure_db.dart) erzeugen,
+  /// damit die Datei verschlüsselt ist. Tests übergeben eine
+  /// In-Memory-Datenbank.
+  AppDatabase(super.executor);
 
   /// Bei jeder Änderung an den Tabellen erhöhen und unten in [migration]
-  /// den Schritt ergänzen. 1 = M1, 2 = M2 (Sitzungen, Tageswerte, Launcher).
+  /// den Schritt ergänzen. 1 = M1, 2 = M2 (Sitzungen, Tageswerte, Launcher),
+  /// 3 = M4 (Tageslimits).
   @override
-  int get schemaVersion => 2;
-
-  static QueryExecutor _openConnection() => driftDatabase(
-    name: 'tracking',
-    // Hintergrund-Job (WorkManager) und App teilen sich die Datenbank
-    native: const DriftNativeOptions(shareAcrossIsolates: true),
-  );
+  int get schemaVersion => 3;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -130,11 +136,16 @@ class AppDatabase extends _$AppDatabase {
         // beim nächsten Sammeln mit Launcher-Flag neu geholt werden
         await delete(apps).go();
       }
+      if (from < 3) {
+        await m.createTable(appLimits);
+      }
     },
     beforeOpen: (details) async {
       // WAL erlaubt gleichzeitiges Lesen und Schreiben
       await customStatement('PRAGMA journal_mode = WAL');
       await customStatement('PRAGMA busy_timeout = 5000');
+      // Gelöschte Daten mit Nullen überschreiben statt nur freizugeben
+      await customStatement('PRAGMA secure_delete = ON');
     },
   );
 
@@ -349,6 +360,31 @@ class AppDatabase extends _$AppDatabase {
       readsFrom: {rawEvents, apps},
     ).get();
     return rows.map((r) => r.read<String>('package_name')).toList();
+  }
+
+  /// Sitzungen aller Tage mit fromKey <= dayKey < toKey.
+  Future<List<StoredSession>> sessionsBetween(int fromKey, int toKey) =>
+      (select(sessions)
+            ..where((t) => t.dayKey.isBiggerOrEqualValue(fromKey) & t.dayKey.isSmallerThanValue(toKey))
+            ..orderBy([(t) => OrderingTerm.asc(t.start)]))
+          .get();
+
+  // ---------- Tageslimits ----------
+
+  /// Limit in Minuten pro App.
+  Future<Map<String, int>> limits() async => {
+    for (final r in await select(appLimits).get()) r.packageName: r.minutesPerDay,
+  };
+
+  /// Setzt ein Limit; null oder 0 entfernt es.
+  Future<void> setLimit(String package, int? minutes) async {
+    if (minutes == null || minutes <= 0) {
+      await (delete(appLimits)..where((t) => t.packageName.equals(package))).go();
+    } else {
+      await into(appLimits).insertOnConflictUpdate(
+        AppLimitsCompanion.insert(packageName: package, minutesPerDay: minutes),
+      );
+    }
   }
 
   // ---------- Meta ----------

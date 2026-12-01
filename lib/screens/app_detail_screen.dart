@@ -4,6 +4,7 @@ import '../app_state.dart';
 import '../ui/app_icon.dart';
 import '../ui/charts.dart';
 import '../ui/glass.dart';
+import '../ui/responsive.dart';
 import '../ui/shapes.dart';
 import '../usage/period.dart';
 import '../usage/period_stats.dart';
@@ -60,21 +61,26 @@ class _AppDetailScreenState extends State<AppDetailScreen> {
       appBar: AppBar(
         backgroundColor: Colors.transparent,
         surfaceTintColor: Colors.transparent,
+        // Glas statt durchsichtig: gescrollter Inhalt verschwimmt darunter
+        flexibleSpace: const GlassPanel(
+          padding: EdgeInsets.zero,
+          borderRadius: BorderRadius.zero,
+          opacity: 0.5,
+          border: false,
+          child: SizedBox.expand(),
+        ),
         title: Text(_period.title(DateTime.now())),
       ),
       body: GlassBackground(
-        child: ListView(
-          padding: EdgeInsets.fromLTRB(
-            16,
-            MediaQuery.paddingOf(context).top + kToolbarHeight + 8,
-            16,
-            32,
-          ),
-          children: [
-            Center(
-              child: CookieBadge(
+        child: ListenableBuilder(
+          listenable: state,
+          builder: (context, _) => LayoutBuilder(
+            builder: (context, box) {
+              final pad = MediaQuery.paddingOf(context);
+              final wide = box.maxWidth >= twoColumnBreakpoint;
+              final icon = CookieBadge(
                 color: c.primaryContainer,
-                size: 132,
+                size: wide ? 96 : 132,
                 waves: 12,
                 child: Hero(
                   tag: 'icon-${widget.package}',
@@ -82,16 +88,11 @@ class _AppDetailScreenState extends State<AppDetailScreen> {
                     cache: state.icons,
                     package: widget.package,
                     label: label,
-                    size: 76,
+                    size: wide ? 56 : 76,
                   ),
                 ),
-              ),
-            ),
-            const SizedBox(height: 16),
-            Text(label, textAlign: TextAlign.center, style: theme.textTheme.headlineMedium),
-            const SizedBox(height: 8),
-            Center(
-              child: Wrap(
+              );
+              final chips = Wrap(
                 spacing: 8,
                 children: [
                   Chip(
@@ -102,20 +103,61 @@ class _AppDetailScreenState extends State<AppDetailScreen> {
                   if (state.isLauncher(widget.package))
                     const Chip(label: Text('Startbildschirm'), shape: StadiumBorder()),
                 ],
-              ),
-            ),
-            const SizedBox(height: 20),
-            if (_perDay == null)
-              const Center(child: CircularProgressIndicator())
-            else
-              ..._content(context),
-          ],
+              );
+              final header = wide
+                  ? Row(
+                      children: [
+                        icon,
+                        const SizedBox(width: 16),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(label, style: theme.textTheme.headlineMedium),
+                              const SizedBox(height: 6),
+                              chips,
+                            ],
+                          ),
+                        ),
+                      ],
+                    )
+                  : Column(
+                      children: [
+                        icon,
+                        const SizedBox(height: 16),
+                        Text(
+                          label,
+                          textAlign: TextAlign.center,
+                          style: theme.textTheme.headlineMedium,
+                        ),
+                        const SizedBox(height: 8),
+                        chips,
+                        const SizedBox(height: 8),
+                      ],
+                    );
+              final (left, right) = _perDay == null
+                  ? (<Widget>[const Center(child: CircularProgressIndicator())], <Widget>[])
+                  : _content(context);
+              return ListView(
+                padding: EdgeInsets.fromLTRB(
+                  16 + pad.left,
+                  pad.top + kToolbarHeight + 8,
+                  16 + pad.right,
+                  32 + pad.bottom,
+                ),
+                children: [
+                  TwoColumns(left: [header, ...left], right: right),
+                ],
+              );
+            },
+          ),
         ),
       ),
     );
   }
 
-  List<Widget> _content(BuildContext context) {
+  /// Karten für linke und rechte Spalte (hochkant untereinander).
+  (List<Widget>, List<Widget>) _content(BuildContext context) {
     final theme = Theme.of(context);
     final c = theme.colorScheme;
     final perDay = _perDay!;
@@ -165,100 +207,199 @@ class _AppDetailScreenState extends State<AppDetailScreen> {
       ),
     );
 
-    return [
-      GlassPanel(
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              'Aktiv genutzt',
-              style: theme.textTheme.labelLarge!.copyWith(color: c.onSurfaceVariant),
-            ),
-            const SizedBox(height: 6),
-            BigDuration(active, color: c.onSurface),
-            const SizedBox(height: 18),
-            Row(
-              children: [
-                tile('Geöffnet', '$launches×', Icons.touch_app_rounded),
-                const SizedBox(width: 8),
-                tile('Hintergrund', formatCompact(service), Icons.headphones_rounded),
-              ],
-            ),
-            const SizedBox(height: 8),
-            Row(
-              children: [
-                tile(
-                  'Ø pro Öffnung',
-                  avgSession == null ? '–' : formatCompact(avgSession),
-                  Icons.timelapse_rounded,
-                ),
-                const SizedBox(width: 8),
-                if (isDay)
-                  tile(
-                    'Längste Sitzung',
-                    longest == null ? '–' : formatCompact(longest),
-                    Icons.trending_up_rounded,
-                  )
-                else
-                  tile(
-                    'Tage genutzt',
-                    '${perDay.where((d) => d.active > Duration.zero).length}',
-                    Icons.calendar_month_rounded,
-                  ),
-              ],
-            ),
-          ],
-        ),
-      ),
-      const SizedBox(height: 12),
-      GlassPanel(
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(isDay ? 'Über den Tag' : 'Verlauf', style: theme.textTheme.titleLarge),
-            const SizedBox(height: 12),
-            UsageBarChart(
-              values: chartValues,
-              height: 160,
-              labelOf: isDay
-                  ? (i) => i % 6 == 0 ? '$i' : null
-                  : _period.kind == PeriodKind.week
-                  ? (i) => weekdayShort(days[i])
-                  : (i) => i % 7 == 0 ? '${i + 1}.' : null,
-            ),
-          ],
-        ),
-      ),
-      if (isDay && (_sessions?.isNotEmpty ?? false)) ...[
-        const SizedBox(height: 12),
-        GlassPanel(
-          padding: const EdgeInsets.fromLTRB(20, 20, 20, 8),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
+    final statsCard = GlassPanel(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            'Aktiv genutzt',
+            style: theme.textTheme.labelLarge!.copyWith(color: c.onSurfaceVariant),
+          ),
+          const SizedBox(height: 6),
+          BigDuration(active, color: c.onSurface),
+          const SizedBox(height: 18),
+          Row(
             children: [
-              Text('Sitzungen', style: theme.textTheme.titleLarge),
-              const SizedBox(height: 4),
-              for (final s in _sessions!.reversed)
-                ListTile(
-                  contentPadding: EdgeInsets.zero,
-                  leading: Icon(
-                    s.type == SessionType.active
-                        ? Icons.touch_app_rounded
-                        : Icons.headphones_rounded,
-                    color: s.type == SessionType.active ? c.primary : c.tertiary,
-                  ),
-                  title: Text('${_hm(s.start)} – ${_hm(s.end)}'),
-                  subtitle: Text(s.type == SessionType.active ? 'aktiv' : 'Hintergrund-Dienst'),
-                  trailing: Text(
-                    formatCompact(s.duration),
-                    style: theme.textTheme.titleSmall!.copyWith(fontWeight: FontWeight.w800),
-                  ),
+              tile('Geöffnet', '$launches×', Icons.touch_app_rounded),
+              const SizedBox(width: 8),
+              tile('Hintergrund', formatCompact(service), Icons.headphones_rounded),
+            ],
+          ),
+          const SizedBox(height: 8),
+          Row(
+            children: [
+              tile(
+                'Ø pro Öffnung',
+                avgSession == null ? '–' : formatCompact(avgSession),
+                Icons.timelapse_rounded,
+              ),
+              const SizedBox(width: 8),
+              if (isDay)
+                tile(
+                  'Längste Sitzung',
+                  longest == null ? '–' : formatCompact(longest),
+                  Icons.trending_up_rounded,
+                )
+              else
+                tile(
+                  'Tage genutzt',
+                  '${perDay.where((d) => d.active > Duration.zero).length}',
+                  Icons.calendar_month_rounded,
                 ),
             ],
           ),
-        ),
-      ],
-    ];
+        ],
+      ),
+    );
+    final chartCard = GlassPanel(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(isDay ? 'Über den Tag' : 'Verlauf', style: theme.textTheme.titleLarge),
+          const SizedBox(height: 12),
+          UsageBarChart(
+            values: chartValues,
+            height: 160,
+            labelOf: isDay
+                ? (i) => i % 6 == 0 ? '$i' : null
+                : _period.kind == PeriodKind.week
+                ? (i) => weekdayShort(days[i])
+                : (i) => i % 7 == 0 ? '${i + 1}.' : null,
+          ),
+        ],
+      ),
+    );
+    final sessionsCard = !(isDay && (_sessions?.isNotEmpty ?? false))
+        ? null
+        : GlassPanel(
+            padding: const EdgeInsets.fromLTRB(20, 20, 20, 8),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('Sitzungen', style: theme.textTheme.titleLarge),
+                const SizedBox(height: 4),
+                for (final s in _sessions!.reversed)
+                  ListTile(
+                    contentPadding: EdgeInsets.zero,
+                    leading: Icon(
+                      s.type == SessionType.active
+                          ? Icons.touch_app_rounded
+                          : Icons.headphones_rounded,
+                      color: s.type == SessionType.active ? c.primary : c.tertiary,
+                    ),
+                    title: Text('${_hm(s.start)} – ${_hm(s.end)}'),
+                    subtitle: Text(s.type == SessionType.active ? 'aktiv' : 'Hintergrund-Dienst'),
+                    trailing: Text(
+                      formatCompact(s.duration),
+                      style: theme.textTheme.titleSmall!.copyWith(fontWeight: FontWeight.w800),
+                    ),
+                  ),
+              ],
+            ),
+          );
+    return ([statsCard, _limitCard(context)], [chartCard, ?sessionsCard]);
+  }
+
+  /// Tageslimit dieser App (M4).
+  Widget _limitCard(BuildContext context) {
+    final theme = Theme.of(context);
+    final c = theme.colorScheme;
+    final minutes = state.limits[widget.package];
+    final status = state.insights?.limits.where((l) => l.package == widget.package).firstOrNull;
+    return GlassPanel(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Icon(Icons.timer_outlined, color: c.primary),
+              const SizedBox(width: 10),
+              Expanded(child: Text('Tageslimit', style: theme.textTheme.titleLarge)),
+              FilledButton.tonal(
+                onPressed: () => _pickLimit(context, minutes),
+                child: Text(minutes == null ? 'Festlegen' : 'Ändern'),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          if (minutes == null)
+            Text(
+              'Kein Limit. Mit Limit bekommst du eine Benachrichtigung, sobald es erreicht ist.',
+              style: theme.textTheme.bodyMedium!.copyWith(color: c.onSurfaceVariant),
+            )
+          else ...[
+            Text(
+              status == null
+                  ? '${formatCompact(Duration(minutes: minutes))} pro Tag'
+                  : '${formatCompact(status.used)} von ${formatCompact(status.limit)} heute',
+              style: theme.textTheme.titleMedium,
+            ),
+            if (status != null) ...[
+              const SizedBox(height: 8),
+              ClipRRect(
+                borderRadius: BorderRadius.circular(6),
+                child: LinearProgressIndicator(
+                  value: status.fraction.clamp(0.0, 1.0),
+                  minHeight: 10,
+                  color: status.exceeded ? c.error : c.primary,
+                  backgroundColor: c.surfaceContainerHighest.withValues(alpha: 0.6),
+                ),
+              ),
+            ],
+          ],
+        ],
+      ),
+    );
+  }
+
+  Future<void> _pickLimit(BuildContext context, int? current) async {
+    const options = [15, 30, 45, 60, 90, 120, 180, 240];
+    final picked = await showModalBottomSheet<int>(
+      context: context,
+      showDragHandle: true,
+      builder: (context) {
+        final theme = Theme.of(context);
+        return SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(24, 0, 24, 24),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Tageslimit für ${state.label(widget.package)}',
+                  style: theme.textTheme.titleLarge,
+                ),
+                const SizedBox(height: 16),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    for (final m in options)
+                      ChoiceChip(
+                        label: Text(formatCompact(Duration(minutes: m))),
+                        selected: current == m,
+                        shape: const StadiumBorder(),
+                        onSelected: (_) => Navigator.pop(context, m),
+                      ),
+                  ],
+                ),
+                if (current != null) ...[
+                  const SizedBox(height: 16),
+                  TextButton.icon(
+                    onPressed: () => Navigator.pop(context, 0),
+                    icon: const Icon(Icons.delete_outline_rounded),
+                    label: const Text('Limit entfernen'),
+                  ),
+                ],
+              ],
+            ),
+          ),
+        );
+      },
+    );
+    if (picked == null) return;
+    await state.setLimit(widget.package, picked == 0 ? null : picked);
   }
 
   String _hm(DateTime t) => formatTime(t).substring(0, 5);

@@ -1,5 +1,6 @@
 import 'dart:typed_data';
 
+import 'package:tracking_app/security/app_lock.dart';
 import 'package:usage_collector/usage_collector.dart';
 
 /// Simuliert Android: liefert Events aus einer Liste, gefiltert nach Zeitraum.
@@ -30,4 +31,29 @@ class FakeCollector implements UsageCollector {
 
   @override
   Future<Map<String, Uint8List>> appIcons(Iterable<String> packages, {int size = 96}) async => {};
+
+  final List<(int, String, String)> notifications = [];
+  bool notificationsOn = true;
+
+  @override
+  Future<String> databaseKey() async => 'ab' * 32;
+
+  @override
+  Future<bool> notificationsEnabled() async => notificationsOn;
+
+  @override
+  Future<void> showNotification(int id, String title, String text) async =>
+      notifications.add((id, title, text));
+}
+
+/// Ersatz für den Kanal zur MainActivity (gibt es in Tests nicht).
+class FakeSystem implements SystemChannel {
+  bool secure = false;
+  int notificationRequests = 0;
+
+  @override
+  Future<void> setSecureScreen(bool enabled) async => secure = enabled;
+
+  @override
+  Future<void> requestNotificationPermission() async => notificationRequests++;
 }

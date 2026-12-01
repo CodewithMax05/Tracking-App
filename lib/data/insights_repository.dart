@@ -1,0 +1,206 @@
+import 'package:usage_collector/usage_collector.dart';
+
+import '../usage/insights.dart';
+import '../usage/period.dart';
+import '../usage/period_stats.dart';
+import '../usage/session_builder.dart';
+import '../util/days.dart';
+import '../util/format.dart';
+import 'database.dart';
+
+/// Alles für die Seite "Auswertung" (M4).
+class InsightsData {
+  /// Die letzten 14 Tage (bis heute) mit App-Zeit, Bildschirmzeit, Entsperrungen.
+  final List<DayTotal> days;
+
+  /// Nachtnutzung (22–6 Uhr) für dieselben 14 Tage.
+  final List<Duration> night;
+
+  /// Apps, die in den letzten 7 Tagen nachts am meisten genutzt wurden.
+  final List<(String, Duration)> nightApps;
+
+  /// Die letzten 8 Wochen (älteste zuerst) mit Ø App-Zeit pro Tag.
+  final List<(Period, Duration?)> weeks;
+  final Trend trend;
+
+  /// Diese Woche bis heute gegen dieselben Wochentage der Vorwoche.
+  final Duration thisWeek;
+  final Duration lastWeek;
+  final int comparedDays;
+  final List<AppChange> changes;
+
+  final List<LimitStatus> limits;
+
+  const InsightsData({
+    required this.days,
+    required this.night,
+    required this.nightApps,
+    required this.weeks,
+    required this.trend,
+    required this.thisWeek,
+    required this.lastWeek,
+    required this.comparedDays,
+    required this.changes,
+    required this.limits,
+  });
+
+  /// Veränderung zur Vorwoche (null = Vorwoche ohne Daten).
+  double? get weekChange =>
+      lastWeek < PeriodData.minCompare ? null : thisWeek.inSeconds / lastWeek.inSeconds - 1;
+
+  /// Ø Entsperrungen pro Tag (nur Tage mit Daten).
+  double get avgUnlocks {
+    final withData = days.where((d) => d.hasData && d.appTime > Duration.zero).toList();
+    if (withData.isEmpty) return 0;
+    return withData.fold(0, (s, d) => s + d.unlocks) / withData.length;
+  }
+
+  /// Ø Bildschirmzeit pro Entsperrung.
+  Duration? get screenPerUnlock {
+    final unlocks = days.fold(0, (s, d) => s + d.unlocks);
+    if (unlocks == 0) return null;
+    return days.fold(Duration.zero, (s, d) => s + d.screenOn) ~/ unlocks;
+  }
+}
+
+class InsightsRepository {
+  final AppDatabase db;
+
+  InsightsRepository(this.db);
+
+  Future<InsightsData> load(DateTime now) async {
+    final today = dayStart(now);
+    final from14 = addDays(today, -13);
+    final tomorrow = nextDay(today);
+    final launchers = await db.launcherPackages();
+
+    // --- 14 Tage: Tageswerte und Nachtnutzung ---
+    final stats = {
+      for (final s in await db.dailyStatsBetween(dayKey(from14), dayKey(tomorrow))) s.dayKey: s,
+    };
+    final dayList = daysBetween(from14, today).toList();
+    final days = [
+      for (final d in dayList)
+        if (stats[dayKey(d)] case final s?)
+          DayTotal(
+            d,
+            appTime: Duration(milliseconds: s.appTimeMs),
+            screenOn: Duration(milliseconds: s.screenOnMs),
+            unlocks: s.unlocks,
+            hasData: true,
+          )
+        else
+          DayTotal(d),
+    ];
+
+    final sessions = [
+      for (final s in await db.sessionsBetween(dayKey(from14), dayKey(tomorrow)))
+        if (s.type == SessionType.active.index && !launchers.contains(s.packageName)) s,
+    ];
+    final byDay = <int, List<TimeSpan>>{};
+    for (final s in sessions) {
+      byDay
+          .putIfAbsent(s.dayKey, () => [])
+          .add(
+            TimeSpan(
+              DateTime.fromMillisecondsSinceEpoch(s.start),
+              DateTime.fromMillisecondsSinceEpoch(s.end),
+            ),
+          );
+    }
+    final night = [for (final d in dayList) nightUsage(byDay[dayKey(d)] ?? const [], d)];
+
+    // Nacht-Apps der letzten 7 Tage
+    final from7 = dayKey(addDays(today, -6));
+    final nightByApp = <String, Duration>{};
+    for (final s in sessions.where((s) => s.dayKey >= from7)) {
+      final d = fromDayKey(s.dayKey);
+      final span = TimeSpan(
+        DateTime.fromMillisecondsSinceEpoch(s.start),
+        DateTime.fromMillisecondsSinceEpoch(s.end),
+      );
+      final n = nightUsage([span], d);
+      if (n > Duration.zero) {
+        nightByApp[s.packageName] = (nightByApp[s.packageName] ?? Duration.zero) + n;
+      }
+    }
+    final nightApps = [for (final e in nightByApp.entries) (e.key, e.value)]
+      ..sort((a, b) => b.$2.compareTo(a.$2));
+
+    // --- 8 Wochen Trend ---
+    final thisWeekP = Period.containing(PeriodKind.week, today);
+    final weeks = <(Period, Duration?)>[];
+    for (var i = 7; i >= 0; i--) {
+      final p = thisWeekP.shift(-i);
+      final rows = (await db.dailyStatsBetween(p.startKey, p.endKey)).where((r) => r.appTimeMs > 0);
+      final n = rows.length;
+      weeks.add((
+        p,
+        n == 0 ? null : Duration(milliseconds: rows.fold(0, (s, r) => s + r.appTimeMs) ~/ n),
+      ));
+    }
+    // Die laufende Woche ist unvollständig und zählt für den Trend nicht
+    final trend = trendOf([for (final w in weeks.take(7)) w.$2]);
+
+    // --- Vorwochenvergleich: Mo bis heute gegen Mo bis gleicher Wochentag ---
+    final compared = daysBetween(thisWeekP.start, today).length;
+    final lastStart = thisWeekP.shift(-1).start;
+    final lastEnd = addDays(lastStart, compared);
+    Future<Map<String, Duration>> perApp(DateTime a, DateTime b) async => {
+      for (final MapEntry(key: pkg, value: (act, _, _)) in (await db.appTotalsBetween(
+        dayKey(a),
+        dayKey(b),
+      )).entries)
+        if (!launchers.contains(pkg)) pkg: Duration(milliseconds: act),
+    };
+    final nowApps = await perApp(thisWeekP.start, tomorrow);
+    final beforeApps = await perApp(lastStart, lastEnd);
+    Duration sum(Map<String, Duration> m) => m.values.fold(Duration.zero, (s, v) => s + v);
+
+    // --- Tageslimits ---
+    final todayApps = {
+      for (final a in await db.dailyAppStatsOf(dayKey(today)))
+        a.packageName: Duration(milliseconds: a.activeMs),
+    };
+
+    return InsightsData(
+      days: days,
+      night: night,
+      nightApps: nightApps,
+      weeks: weeks,
+      trend: trend,
+      thisWeek: sum(nowApps),
+      lastWeek: sum(beforeApps),
+      comparedDays: compared,
+      changes: biggestChanges(nowApps, beforeApps),
+      limits: limitStatuses(await db.limits(), todayApps),
+    );
+  }
+}
+
+/// Prüft die Tageslimits und benachrichtigt einmal pro App und Tag.
+/// Läuft nach jeder Sammlung (App und Hintergrund-Job).
+Future<int> checkLimits(AppDatabase db, UsageCollector collector, DateTime now) async {
+  final limits = await db.limits();
+  if (limits.isEmpty) return 0;
+  final key = dayKey(now);
+  final used = {
+    for (final a in await db.dailyAppStatsOf(key))
+      a.packageName: Duration(milliseconds: a.activeMs),
+  };
+  final infos = await db.appInfos();
+  var sent = 0;
+  for (final s in limitStatuses(limits, used).where((s) => s.exceeded)) {
+    final metaKey = 'limitNotified:${s.package}';
+    if (await db.getMeta(metaKey) == '$key') continue;
+    final label = infos[s.package]?.label ?? s.package;
+    await collector.showNotification(
+      s.package.hashCode & 0x7fffffff,
+      'Tageslimit erreicht: $label',
+      '${formatCompact(s.used)} von ${formatCompact(s.limit)} heute genutzt',
+    );
+    await db.setMeta(metaKey, '$key');
+    sent++;
+  }
+  return sent;
+}

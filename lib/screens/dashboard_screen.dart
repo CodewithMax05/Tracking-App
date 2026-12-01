@@ -5,6 +5,7 @@ import '../ui/app_icon.dart';
 import '../ui/charts.dart';
 import '../ui/glass.dart';
 import '../ui/period_header.dart';
+import '../ui/responsive.dart';
 import '../ui/shapes.dart';
 import '../ui/theme.dart';
 import '../usage/period.dart';
@@ -54,8 +55,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
                 const SliverFillRemaining(child: Center(child: CircularProgressIndicator()))
               else
                 SliverPadding(
-                  padding: const EdgeInsets.fromLTRB(16, 16, 16, 120),
-                  sliver: SliverList.list(children: _cards(context, data)),
+                  padding: EdgeInsets.fromLTRB(16, 16, 16, bottomSpace(context)),
+                  sliver: SliverToBoxAdapter(child: _cards(context, data)),
                 ),
             ],
           ),
@@ -64,27 +65,24 @@ class _DashboardScreenState extends State<DashboardScreen> {
     );
   }
 
-  List<Widget> _cards(BuildContext context, PeriodData data) {
-    if (data.isEmpty) return [_emptyCard(context)];
+  /// Hochkant untereinander, quer / auf Tablets in zwei Spalten.
+  Widget _cards(BuildContext context, PeriodData data) {
+    if (data.isEmpty) return _emptyCard(context);
     final visibleApps = data.apps.where((a) => !state.isLauncher(a.package)).toList();
-    return [
-      _heroCard(context, data, visibleApps),
-      _gap,
-      _chartCard(context, data),
-      if (data.period.kind == PeriodKind.day && (data.sessions?.isNotEmpty ?? false)) ...[
-        _gap,
-        _timelineCard(context, data),
+    return TwoColumns(
+      left: [
+        _heroCard(context, data, visibleApps),
+        _chartCard(context, data),
+        if (data.period.kind == PeriodKind.day && (data.sessions?.isNotEmpty ?? false))
+          _timelineCard(context, data),
       ],
-      _gap,
-      _topAppsCard(context, visibleApps),
-      _gap,
-      _activeVsBackgroundCard(context, data, visibleApps),
-      _gap,
-      _categoriesCard(context, visibleApps),
-    ];
+      right: [
+        if (visibleApps.any((a) => a.active > Duration.zero)) _topAppsCard(context, visibleApps),
+        _activeVsBackgroundCard(context, data, visibleApps),
+        if (visibleApps.any((a) => a.active > Duration.zero)) _categoriesCard(context, visibleApps),
+      ],
+    );
   }
-
-  static const _gap = SizedBox(height: 12);
 
   Widget _title(BuildContext context, String text, {Widget? trailing}) {
     final theme = Theme.of(context);

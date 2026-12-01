@@ -52,4 +52,17 @@ class UsageCollector {
     });
     return raw ?? {};
   }
+
+  /// Schlüssel für die verschlüsselte Datenbank (Hex, 64 Zeichen). Liegt
+  /// geschützt durch den Android-Keystore, siehe DatabaseKeyStore.kt.
+  Future<String> databaseKey() async =>
+      (await _channel.invokeMethod<String>('databaseKey'))!;
+
+  /// Darf die App Benachrichtigungen zeigen?
+  Future<bool> notificationsEnabled() async =>
+      await _channel.invokeMethod<bool>('notificationsEnabled') ?? false;
+
+  /// Zeigt eine Benachrichtigung (gleiche [id] ersetzt die vorherige).
+  Future<void> showNotification(int id, String title, String text) =>
+      _channel.invokeMethod('showNotification', {'id': id, 'title': title, 'text': text});
 }

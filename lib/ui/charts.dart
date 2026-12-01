@@ -34,7 +34,23 @@ class UsageBarChart extends StatelessWidget {
     this.onSelect,
     this.height = 180,
     this.average,
-  });
+  }) : countMode = false;
+
+  /// Variante für Anzahlen (z. B. Entsperrungen pro Tag).
+  UsageBarChart.counts({
+    super.key,
+    required List<int> counts,
+    required this.labelOf,
+    this.highlight,
+    this.missing = const {},
+    this.onSelect,
+    this.height = 180,
+  })  : values = [for (final n in counts) Duration(minutes: n)],
+        average = null,
+        countMode = true;
+
+  /// Werte sind Anzahlen statt Zeiten (intern als Minuten gespeichert).
+  final bool countMode;
 
   /// Schöne Rasterschritte in Minuten.
   static double _step(double maxMinutes) {
@@ -100,7 +116,7 @@ class UsageBarChart extends StatelessWidget {
                 getTitlesWidget: (v, meta) => SideTitleWidget(
                   meta: meta,
                   child: Text(
-                    v == 0 ? '' : formatCompact(Duration(minutes: v.round())),
+                    v == 0 ? '' : (countMode ? '${v.round()}' : formatCompact(Duration(minutes: v.round()))),
                     maxLines: 1,
                     softWrap: false,
                     style: small,

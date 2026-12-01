@@ -15,9 +15,11 @@ Kurzfassung für Claude. Ausführliches Konzept: `docs/KONZEPT.md` (PDF: `docs/K
 - **Flutter** (Dart) für UI und Logik, **Kotlin** im Android-Teil für die Datenerfassung (Platform Channels).
 - **Android ist der Kern.** iOS nur optional und eingeschränkt (Screen Time API liefert keine Rohdaten, keine Aktiv/Hintergrund-Trennung, braucht Mac + Apple-Entitlement).
 - PWA / Python+Flask als App-Basis verworfen (Browser-Sandbox sieht keine anderen Apps).
-- Libraries: drift + drift_flutter (SQLite), workmanager, fl_chart. Kein Riverpod: ein `ChangeNotifier` (`AppState`) reicht bisher.
+- Libraries: drift + drift_flutter (SQLite **verschlüsselt** über sqlite3mc), workmanager, fl_chart, local_auth (App-Sperre). Kein Riverpod: ein `ChangeNotifier` (`AppState`) reicht bisher.
 - Design: an **Material 3 Expressive** angelehnt, mit **Glas-Effekt** (Wunsch des Nutzers).
-- Package-ID: `com.codewithmax.tracking_app`
+- Package-ID: `com.codewithmax.tracking_app`, **minSdk 29** (FGS-Events gibt es erst ab Android 10).
+- **Sicherheit ist Pflicht** (Wunsch des Nutzers): keine Klartext-Daten, keine Internet-Berechtigung, kein Backup. Neue Features dürfen das nicht aufweichen.
+- Layout muss hochkant **und** quer funktionieren (Quermodus/Tablets: Navigation links, Karten zweispaltig).
 
 ## Android-Datenquellen
 
@@ -37,7 +39,7 @@ Kurzfassung für Claude. Ausführliches Konzept: `docs/KONZEPT.md` (PDF: `docs/K
 
 M0 Machbarkeitstest → M1 Erfassung → M2 Session-Engine → M3 Dashboard → M4 Auswertungen → M5 Hintergrund erweitert → M6 Release → (M7 iOS, M8 Sync-Backend optional)
 
-Aktueller Stand (01.12.2026): **M0 bis M3 erledigt.** Nächster Schritt: M4 (Auswertungen: Trends, Limits, Muster).
+Aktueller Stand (01.12.2026): **M0 bis M4 erledigt**, dazu Sicherheit (verschlüsselte DB, App-Sperre) und Quermodus. Nächster Schritt: M5 (Medienerkennung, Datenvolumen).
 
 ### Ergebnisse M0
 
@@ -77,30 +79,47 @@ Aktueller Stand (01.12.2026): **M0 bis M3 erledigt.** Nächster Schritt: M4 (Aus
 - `HeroMode` nur für den sichtbaren Tab, sonst doppelte Hero-Tags (dieselbe App in Übersicht und App-Liste).
 - Statusleisten-Symbole über `overlayStyle()` (theme.dart) setzen, sonst werden sie nach transparenter AppBar weiß.
 
+### Ergebnisse M4 + Sicherheit + Quermodus
+
+- Seite "Auswertung": Vorwochenvergleich (Mo bis heute gegen dieselben Tage der Vorwoche, App-Veränderungen nur wenn Vorwoche ≥ 5 min), Trend (8 Wochen Ø/Tag, lineare Regression, laufende Woche zählt nicht, mind. 3 Wochen), Entsperrungen (14 Tage), Nachtnutzung (22–6 Uhr, pro Kalendertag), Tageslimits.
+- Tageslimits: Tabelle `app_limits` (Schema 3). `checkLimits()` läuft nach jeder Sammlung (App + Hintergrund-Job), Benachrichtigung einmal pro App und Tag (Meta `limitNotified:<pkg>`), Kanal "limits", auf dem Sperrbildschirm ohne App-Namen. Genauigkeit = Sammel-Intervall (ca. stündlich).
+- Benachrichtigungs-Berechtigung (Android 13+): Dialog über MainActivity-Kanal `com.codewithmax.tracking_app/system` (`requestNotificationPermission`), wird beim ersten Limit gefragt.
+- **Verschlüsselung:** `hooks: user_defines: sqlite3: source: sqlite3mc` in pubspec.yaml (SQLite3MultipleCiphers, ChaCha20-Poly1305, auch WAL verschlüsselt). Schlüssel: 32 Zufallsbytes, AES-GCM-verpackt mit Keystore-Schlüssel (`DatabaseKeyStore.kt`, ohne User-Auth, damit der Hintergrund-Job ihn nutzen kann), in SharedPreferences `secure_db`. Öffnen nur über `openSecureDatabase()` (secure_db.dart); `AppDatabase` hat keinen Standard-Konstruktor mehr. Alte Klartext-DB wird beim Start per `PRAGMA rekey` verschlüsselt (im Emulator geprüft, Daten blieben).
+- Folge für Debugging: `adb ... cat app_flutter/tracking.sqlite` liefert nur noch verschlüsselte Bytes. Zum Ansehen "Mehr → Rohdaten ansehen" nutzen.
+- Manifest: `allowBackup=false`, `fullBackupContent=false`, `dataExtractionRules` (nichts sichern/übertragen), keine INTERNET-Berechtigung (nur Debug-Manifest hat sie für Flutter-Tools), `PRAGMA secure_delete=ON`.
+- App-Sperre (optional, "Mehr"): local_auth (Biometrie oder Geräte-PIN), MainActivity ist jetzt `FlutterFragmentActivity`. Sperrt beim Start und nach ≥ 30 s im Hintergrund; setzt `FLAG_SECURE` (keine Screenshots, App-Übersicht leer). Im Emulator testen: `adb shell locksettings set-pin 1234`, PIN per `adb shell input text 1234` + Enter, danach `adb shell locksettings clear --old 1234`. Screenshots sind bei aktiver Sperre schwarz (gewollt).
+- Quermodus: ab 600 dp Breite Navigationsleiste links (`GlassNavBar(vertical: true)`), ab 640 dp Inhaltsbreite zwei Spalten (`TwoColumns`), Kopfzeile einzeilig. SafeArea links/rechts wegen Kamera-Aussparung.
+- Nav-Leiste ohne Überschwing-Kurve: mit `easeOutBack` lief sie beim Tab-Wechsel kurz über den Rand (Widget-Test fängt das).
+- Widget-Tests brauchen `FakeSystem` statt echtem MethodChannel, sonst hängt `resume()`.
+
 ## Code-Struktur
 
 - `packages/usage_collector/` – lokales Flutter-Plugin (Kotlin `UsageCollector.kt` + `UsageCollectorPlugin.kt`, Dart-Klasse `UsageCollector`, Modelle in `lib/src/models.dart`). Kanal: `com.codewithmax.usage_collector`.
-- `lib/data/database.dart` – drift-DB `tracking`, Schema 2: `raw_events`, `apps` (+ `is_launcher`), `meta`, `sessions`, `daily_app_stats`, `daily_stats`. Migration in `migration.onUpgrade`. `database.g.dart` ist generiert (`dart run build_runner build`) und wird mit committet.
+- `lib/data/database.dart` – drift-DB `tracking`, Schema 3: `raw_events`, `apps` (+ `is_launcher`), `meta`, `sessions`, `daily_app_stats`, `daily_stats`, `app_limits`. Migration in `migration.onUpgrade`. `database.g.dart` ist generiert (`dart run build_runner build`) und wird mit committet.
 - `lib/data/aggregator.dart` – berechnet Sitzungen + Tageswerte (nach jeder Sammlung).
 - `lib/util/days.dart` – Tages-Hilfsfunktionen (Zeitumstellung!).
 - `lib/data/harvester.dart` – holt neue Events (ab letzter Sammlung − 5 min Überlappung) und speichert sie.
 - `lib/background/background_tasks.dart` – WorkManager-Setup und `callbackDispatcher`.
 - `lib/usage/session_builder.dart` – Session-Engine (reines Dart).
-- `lib/app_state.dart` – zentraler Zustand (Berechtigung, Sammeln beim Öffnen, gewählter Zeitraum, geladene Daten, Icons).
+- `lib/app_state.dart` – zentraler Zustand (Berechtigung, App-Sperre, Sammeln beim Öffnen, gewählter Zeitraum, geladene Daten, Auswertung, Limits, Icons).
+- `lib/data/secure_db.dart` – verschlüsselte DB öffnen, Klartext-Migration.
+- `lib/data/insights_repository.dart` – Daten für "Auswertung" + `checkLimits()`; reine Logik in `lib/usage/insights.dart`.
+- `lib/security/app_lock.dart` – App-Sperre (local_auth) und `SystemChannel` zur MainActivity.
+- `lib/ui/responsive.dart` – Breakpoints, `TwoColumns`, `bottomSpace()`.
 - `lib/data/stats_repository.dart` – liest Tageswerte für einen Zeitraum (`PeriodData`).
 - `lib/usage/period.dart` (Tag/Woche/Monat, KW) und `period_stats.dart` (Stundenwerte, Durchschnitt, Vergleich) – reines Dart.
 - `lib/ui/` – Theme, Glas, Expressive-Formen, Feder-Auswahl, Navigationsleiste, Diagramme, App-Icons.
-- `lib/screens/shell_screen.dart` (Grundgerüst + Navigation), `dashboard_screen.dart`, `apps_screen.dart`, `app_detail_screen.dart`, `more_screen.dart`.
+- `lib/screens/shell_screen.dart` (Grundgerüst + Navigation), `dashboard_screen.dart`, `apps_screen.dart`, `app_detail_screen.dart` (mit Tageslimit), `insights_screen.dart`, `lock_screen.dart`, `more_screen.dart` (Sicherheit).
 - `lib/screens/diagnose_screen.dart` – alte Testoberfläche (Sitzungen / Events / Systemvergleich), erreichbar über "Mehr → Rohdaten ansehen".
 - `lib/screens/permission_screen.dart` – Onboarding für den Nutzungszugriff.
-- Tests: `session_builder_test`, `harvester_test`, `aggregator_test`, `stats_repository_test` (In-Memory-SQLite), `days_test`, `period_test`, `period_stats_test`, `app_widget_test` (ganze App mit `FakeCollector` aus `test/fakes.dart`).
+- Tests: `session_builder_test`, `harvester_test`, `aggregator_test`, `stats_repository_test` (In-Memory-SQLite), `days_test`, `period_test`, `period_stats_test`, `app_widget_test` (ganze App hochkant + quer, `FakeCollector`/`FakeSystem` aus `test/fakes.dart`), `insights_test`, `secure_db_test` (echte Verschlüsselung mit sqlite3mc auf dem PC).
 - Screenshots für README: `docs/screenshots/`.
-- Debug: DB vom Emulator holen mit `adb exec-out run-as com.codewithmax.tracking_app cat app_flutter/tracking.sqlite` (und `-wal`).
+- Debug: Die DB auf dem Gerät ist verschlüsselt; `run-as ... cat` zeigt nur noch, *dass* sie verschlüsselt ist (Kopf ≠ "SQLite format 3").
 
 ## Technische Hinweise
 
 - Flutter 3.50: Material-Widgets kommen aus `package:material_ui/material_ui.dart`, **nicht** mehr aus `package:flutter/material.dart` (deprecated).
-- Android SDK liegt unter `C:\Android\Sdk` (adb: `C:\Android\Sdk\platform-tools\adb.exe`, ggf. nicht im PATH). AVD: `Pixel_8_Pro`.
+- Android SDK liegt unter `C:\Android\Sdk` (adb: `C:\Android\Sdk\platform-tools\adb.exe`, ggf. nicht im PATH). AVD: `Pixel_8_Pro`. Fenster ist auf den Bildschirm des Nutzers (1280×752) verkleinert: `window.scale` in `~/.android/avd/Pixel_8_Pro.avd/emulator-user.ini`, `showDeviceFrame=no` in `config.ini`. Emulator sauber beenden mit `adb shell reboot -p`.
 - Emulator-Speicher kann volllaufen (INSTALL_FAILED_INSUFFICIENT_STORAGE) → `adb shell pm trim-caches 4G`.
 - Build-Warnung zu Kotlin Gradle Plugin bei `workmanager_android` ist bekannt und harmlos (Plugin-Seite).
 - Gradle-Build aus Claudes Shell braucht `JAVA_TOOL_OPTIONS=-Djdk.net.unixdomain.tmpdir=C:\Android` (sonst "Unable to establish loopback connection"); betrifft nur Claudes Umgebung.

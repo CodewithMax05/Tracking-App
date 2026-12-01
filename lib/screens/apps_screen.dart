@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../app_state.dart';
 import '../ui/glass.dart';
 import '../ui/period_header.dart';
+import '../ui/responsive.dart';
 import '../usage/period_stats.dart';
 import '../util/format.dart';
 import 'dashboard_screen.dart';
@@ -68,7 +69,7 @@ class _AppsScreenState extends State<AppsScreen> {
               ),
             ),
             SliverPadding(
-              padding: const EdgeInsets.fromLTRB(16, 8, 16, 120),
+              padding: EdgeInsets.fromLTRB(16, 8, 16, bottomSpace(context)),
               sliver: SliverToBoxAdapter(
                 child: apps.isEmpty
                     ? Padding(

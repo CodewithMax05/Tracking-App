@@ -4,6 +4,7 @@ import '../app_state.dart';
 import '../background/background_tasks.dart';
 import '../data/database.dart';
 import '../ui/glass.dart';
+import '../ui/responsive.dart';
 import '../ui/shapes.dart';
 import '../util/format.dart';
 import 'diagnose_screen.dart';
@@ -52,7 +53,12 @@ class _MoreScreenState extends State<MoreScreen> {
       builder: (context, _) {
         if (_loadedRevision != state.revision) _load();
         return ListView(
-          padding: EdgeInsets.fromLTRB(16, MediaQuery.paddingOf(context).top + 8, 16, 120),
+          padding: EdgeInsets.fromLTRB(
+            16,
+            MediaQuery.paddingOf(context).top + 8,
+            16,
+            bottomSpace(context),
+          ),
           children: [
             Padding(
               padding: const EdgeInsets.fromLTRB(4, 0, 4, 16),
@@ -167,25 +173,82 @@ class _MoreScreenState extends State<MoreScreen> {
               ),
             ),
             const SizedBox(height: 12),
-            GlassPanel(
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Icon(Icons.lock_rounded, color: c.primary),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Text(
-                      'Alle Daten bleiben auf diesem Gerät. Die App hat keinen Server '
-                      'und sendet nichts ins Internet.',
-                      style: theme.textTheme.bodyMedium,
-                    ),
-                  ),
-                ],
-              ),
-            ),
+            _securityCard(context),
           ],
         );
       },
+    );
+  }
+
+  Widget _securityCard(BuildContext context) {
+    final theme = Theme.of(context);
+    final c = theme.colorScheme;
+    Widget fact(IconData icon, String title, String text) => Padding(
+      padding: const EdgeInsets.symmetric(vertical: 6),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(icon, size: 20, color: c.primary),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(title, style: theme.textTheme.titleSmall),
+                Text(text, style: theme.textTheme.bodySmall!.copyWith(color: c.onSurfaceVariant)),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+    return GlassPanel(
+      padding: const EdgeInsets.fromLTRB(20, 12, 20, 16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          SwitchListTile(
+            contentPadding: EdgeInsets.zero,
+            secondary: Icon(Icons.fingerprint_rounded, color: c.primary),
+            title: const Text('App-Sperre'),
+            subtitle: const Text(
+              'Beim Öffnen Fingerabdruck, Gesicht oder PIN verlangen. '
+              'Inhalt ist dann auch in der App-Übersicht verborgen.',
+            ),
+            value: state.lockEnabled,
+            onChanged: (v) async {
+              final error = await state.setLockEnabled(v);
+              if (error != null && context.mounted) {
+                ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(error)));
+              }
+            },
+          ),
+          const Divider(),
+          Text('So sind deine Daten geschützt', style: theme.textTheme.titleMedium),
+          const SizedBox(height: 4),
+          fact(
+            Icons.enhanced_encryption_rounded,
+            'Verschlüsselte Datenbank',
+            'ChaCha20-Poly1305. Der Schlüssel liegt geschützt im Android-Keystore '
+                '(Sicherheits-Hardware) und nie im Klartext auf dem Gerät.',
+          ),
+          fact(
+            Icons.wifi_off_rounded,
+            'Kein Internet',
+            'Die App hat keine Internet-Berechtigung und kann nichts senden.',
+          ),
+          fact(
+            Icons.cloud_off_rounded,
+            'Kein Backup',
+            'Die Daten landen nicht im Google-Backup und werden beim Gerätewechsel nicht kopiert.',
+          ),
+          fact(
+            Icons.folder_off_rounded,
+            'Nur diese App',
+            'Andere Apps haben keinen Zugriff auf den privaten Speicher der App.',
+          ),
+        ],
+      ),
     );
   }
 
