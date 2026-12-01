@@ -1,0 +1,147 @@
+import 'package:flutter/services.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../app_state.dart';
+import '../ui/glass.dart';
+import '../ui/spring_selector.dart';
+import '../ui/theme.dart';
+import 'apps_screen.dart';
+import 'dashboard_screen.dart';
+import 'more_screen.dart';
+import 'permission_screen.dart';
+
+/// Grundgerüst: prüft die Berechtigung, sammelt beim Öffnen neue Daten und
+/// zeigt die drei Bereiche mit schwebender Glas-Navigationsleiste.
+class ShellScreen extends StatefulWidget {
+  final AppState state;
+
+  const ShellScreen({super.key, required this.state});
+
+  @override
+  State<ShellScreen> createState() => _ShellScreenState();
+}
+
+class _ShellScreenState extends State<ShellScreen> with WidgetsBindingObserver {
+  int _tab = 0;
+
+  AppState get state => widget.state;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    state.resume();
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  // Beim Zurückkehren in die App (z. B. aus den Einstellungen) neu sammeln
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState s) {
+    if (s == AppLifecycleState.resumed) state.resume();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return ListenableBuilder(
+      listenable: state,
+      builder: (context, _) {
+        if (state.hasPermission == null) {
+          return const Scaffold(body: Center(child: CircularProgressIndicator()));
+        }
+        if (state.hasPermission == false) {
+          return PermissionScreen(onGrant: state.collector.openPermissionSettings);
+        }
+        return AnnotatedRegion<SystemUiOverlayStyle>(
+          value: overlayStyle(Theme.of(context).brightness),
+          child: Scaffold(
+            extendBody: true,
+            body: GlassBackground(
+              child: Stack(
+                children: [
+                  IndexedStack(
+                    index: _tab,
+                    children: [
+                      // Nur der sichtbare Bereich darf Hero-Animationen haben,
+                      // sonst gibt es dasselbe App-Icon doppelt
+                      for (final (i, page) in [
+                        DashboardScreen(
+                          state: state,
+                          onShowAllApps: () => setState(() => _tab = 1),
+                        ),
+                        AppsScreen(state: state),
+                        MoreScreen(state: state),
+                      ].indexed)
+                        HeroMode(enabled: i == _tab, child: page),
+                    ],
+                  ),
+                  // Statusleiste aus Glas, damit gescrollter Inhalt darunter
+                  // verschwimmt statt mit der Uhrzeit zu kollidieren
+                  Positioned(
+                    left: 0,
+                    right: 0,
+                    top: 0,
+                    height: MediaQuery.paddingOf(context).top,
+                    child: const GlassPanel(
+                      padding: EdgeInsets.zero,
+                      borderRadius: BorderRadius.zero,
+                      opacity: 0.5,
+                      border: false,
+                      child: SizedBox.expand(),
+                    ),
+                  ),
+                  if (state.error != null) _errorBanner(context),
+                  Positioned(
+                    left: 0,
+                    right: 0,
+                    bottom: 0,
+                    child: GlassNavBar(
+                      selected: _tab,
+                      onSelected: (i) => setState(() => _tab = i),
+                      items: const [
+                        (
+                          Icons.space_dashboard_outlined,
+                          Icons.space_dashboard_rounded,
+                          'Übersicht',
+                        ),
+                        (Icons.apps_outlined, Icons.apps_rounded, 'Apps'),
+                        (Icons.more_horiz_rounded, Icons.more_horiz_rounded, 'Mehr'),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _errorBanner(BuildContext context) {
+    final c = Theme.of(context).colorScheme;
+    return SafeArea(
+      child: Align(
+        alignment: Alignment.topCenter,
+        child: Padding(
+          padding: const EdgeInsets.all(12),
+          child: Material(
+            color: c.errorContainer,
+            borderRadius: BorderRadius.circular(16),
+            child: Padding(
+              padding: const EdgeInsets.all(12),
+              child: Text(
+                'Fehler beim Sammeln: ${state.error}',
+                style: TextStyle(color: c.onErrorContainer),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}

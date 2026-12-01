@@ -58,6 +58,11 @@ class UsageCollectorPlugin : FlutterPlugin, MethodChannel.MethodCallHandler {
                 val packages = call.argument<List<String>>("packages") ?: emptyList()
                 runInBackground(result) { collector.appInfo(packages) }
             }
+            "appIcons" -> {
+                val packages = call.argument<List<String>>("packages") ?: emptyList()
+                val size = call.argument<Number>("size")?.toInt() ?: 96
+                runInBackground(result) { collector.appIcons(packages, size) }
+            }
             else -> result.notImplemented()
         }
     }

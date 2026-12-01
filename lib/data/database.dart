@@ -19,8 +19,8 @@ class RawEvents extends Table {
 
   @override
   List<Set<Column>> get uniqueKeys => [
-        {timestamp, packageName, className, type},
-      ];
+    {timestamp, packageName, className, type},
+  ];
 }
 
 /// Anzeigename und Kategorie pro App.
@@ -112,31 +112,31 @@ class AppDatabase extends _$AppDatabase {
   int get schemaVersion => 2;
 
   static QueryExecutor _openConnection() => driftDatabase(
-        name: 'tracking',
-        // Hintergrund-Job (WorkManager) und App teilen sich die Datenbank
-        native: const DriftNativeOptions(shareAcrossIsolates: true),
-      );
+    name: 'tracking',
+    // Hintergrund-Job (WorkManager) und App teilen sich die Datenbank
+    native: const DriftNativeOptions(shareAcrossIsolates: true),
+  );
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
-        onCreate: (m) => m.createAll(),
-        onUpgrade: (m, from, to) async {
-          if (from < 2) {
-            await m.addColumn(apps, apps.isLauncher);
-            await m.createTable(sessions);
-            await m.createTable(dailyAppStats);
-            await m.createTable(dailyStats);
-            // App-Infos sind nur ein Zwischenspeicher: löschen, damit sie
-            // beim nächsten Sammeln mit Launcher-Flag neu geholt werden
-            await delete(apps).go();
-          }
-        },
-        beforeOpen: (details) async {
-          // WAL erlaubt gleichzeitiges Lesen und Schreiben
-          await customStatement('PRAGMA journal_mode = WAL');
-          await customStatement('PRAGMA busy_timeout = 5000');
-        },
-      );
+    onCreate: (m) => m.createAll(),
+    onUpgrade: (m, from, to) async {
+      if (from < 2) {
+        await m.addColumn(apps, apps.isLauncher);
+        await m.createTable(sessions);
+        await m.createTable(dailyAppStats);
+        await m.createTable(dailyStats);
+        // App-Infos sind nur ein Zwischenspeicher: löschen, damit sie
+        // beim nächsten Sammeln mit Launcher-Flag neu geholt werden
+        await delete(apps).go();
+      }
+    },
+    beforeOpen: (details) async {
+      // WAL erlaubt gleichzeitiges Lesen und Schreiben
+      await customStatement('PRAGMA journal_mode = WAL');
+      await customStatement('PRAGMA busy_timeout = 5000');
+    },
+  );
 
   // ---------- Events ----------
 
@@ -148,12 +148,14 @@ class AppDatabase extends _$AppDatabase {
     await batch((b) {
       b.insertAll(
         rawEvents,
-        events.map((e) => RawEventsCompanion.insert(
-              packageName: e.package,
-              className: Value(e.className ?? ''),
-              type: e.type,
-              timestamp: e.time.millisecondsSinceEpoch,
-            )),
+        events.map(
+          (e) => RawEventsCompanion.insert(
+            packageName: e.package,
+            className: Value(e.className ?? ''),
+            type: e.type,
+            timestamp: e.time.millisecondsSinceEpoch,
+          ),
+        ),
         mode: InsertMode.insertOrIgnore,
       );
     });
@@ -162,35 +164,45 @@ class AppDatabase extends _$AppDatabase {
 
   /// Events im Zeitraum [start, end), nach Zeit sortiert.
   Future<List<UsageEvent>> eventsBetween(DateTime start, DateTime end) async {
-    final rows = await (select(rawEvents)
-          ..where((t) => t.timestamp.isBetweenValues(
-              start.millisecondsSinceEpoch, end.millisecondsSinceEpoch - 1))
-          ..orderBy([(t) => OrderingTerm.asc(t.timestamp), (t) => OrderingTerm.asc(t.id)]))
-        .get();
+    final rows =
+        await (select(rawEvents)
+              ..where(
+                (t) => t.timestamp.isBetweenValues(
+                  start.millisecondsSinceEpoch,
+                  end.millisecondsSinceEpoch - 1,
+                ),
+              )
+              ..orderBy([(t) => OrderingTerm.asc(t.timestamp), (t) => OrderingTerm.asc(t.id)]))
+            .get();
     return rows
-        .map((r) => UsageEvent(
-              package: r.packageName,
-              className: r.className.isEmpty ? null : r.className,
-              type: r.type,
-              time: DateTime.fromMillisecondsSinceEpoch(r.timestamp),
-            ))
+        .map(
+          (r) => UsageEvent(
+            package: r.packageName,
+            className: r.className.isEmpty ? null : r.className,
+            type: r.type,
+            time: DateTime.fromMillisecondsSinceEpoch(r.timestamp),
+          ),
+        )
         .toList();
   }
 
   /// Die ersten [limit] Events ab [from] (einschließlich).
   Future<List<UsageEvent>> eventsFrom(DateTime from, {int limit = 50}) async {
-    final rows = await (select(rawEvents)
-          ..where((t) => t.timestamp.isBiggerOrEqualValue(from.millisecondsSinceEpoch))
-          ..orderBy([(t) => OrderingTerm.asc(t.timestamp), (t) => OrderingTerm.asc(t.id)])
-          ..limit(limit))
-        .get();
+    final rows =
+        await (select(rawEvents)
+              ..where((t) => t.timestamp.isBiggerOrEqualValue(from.millisecondsSinceEpoch))
+              ..orderBy([(t) => OrderingTerm.asc(t.timestamp), (t) => OrderingTerm.asc(t.id)])
+              ..limit(limit))
+            .get();
     return rows
-        .map((r) => UsageEvent(
-              package: r.packageName,
-              className: r.className.isEmpty ? null : r.className,
-              type: r.type,
-              time: DateTime.fromMillisecondsSinceEpoch(r.timestamp),
-            ))
+        .map(
+          (r) => UsageEvent(
+            package: r.packageName,
+            className: r.className.isEmpty ? null : r.className,
+            type: r.type,
+            time: DateTime.fromMillisecondsSinceEpoch(r.timestamp),
+          ),
+        )
         .toList();
   }
 
@@ -232,13 +244,15 @@ class AppDatabase extends _$AppDatabase {
     await batch((b) {
       b.insertAllOnConflictUpdate(
         apps,
-        infos.entries.map((e) => AppsCompanion.insert(
-              packageName: e.key,
-              label: e.value.label,
-              category: Value(e.value.category),
-              isSystem: Value(e.value.isSystem),
-              isLauncher: Value(e.value.isLauncher),
-            )),
+        infos.entries.map(
+          (e) => AppsCompanion.insert(
+            packageName: e.key,
+            label: e.value.label,
+            category: Value(e.value.category),
+            isSystem: Value(e.value.isSystem),
+            isLauncher: Value(e.value.isLauncher),
+          ),
+        ),
       );
     });
   }
@@ -269,10 +283,57 @@ class AppDatabase extends _$AppDatabase {
   Future<List<DailyAppStat>> dailyAppStatsOf(int dayKey) =>
       (select(dailyAppStats)..where((t) => t.dayKey.equals(dayKey))).get();
 
-  Future<List<StoredSession>> sessionsOf(int dayKey) => (select(sessions)
-        ..where((t) => t.dayKey.equals(dayKey))
-        ..orderBy([(t) => OrderingTerm.asc(t.start)]))
-      .get();
+  Future<List<StoredSession>> sessionsOf(int dayKey) =>
+      (select(sessions)
+            ..where((t) => t.dayKey.equals(dayKey))
+            ..orderBy([(t) => OrderingTerm.asc(t.start)]))
+          .get();
+
+  /// Tageswerte für alle Tage mit fromKey <= dayKey < toKey.
+  Future<List<DailyStat>> dailyStatsBetween(int fromKey, int toKey) =>
+      (select(dailyStats)
+            ..where(
+              (t) => t.dayKey.isBiggerOrEqualValue(fromKey) & t.dayKey.isSmallerThanValue(toKey),
+            )
+            ..orderBy([(t) => OrderingTerm.asc(t.dayKey)]))
+          .get();
+
+  /// Summen pro App für fromKey <= dayKey < toKey: (aktiv ms, Dienst ms,
+  /// Öffnungen).
+  Future<Map<String, (int, int, int)>> appTotalsBetween(int fromKey, int toKey) async {
+    final active = dailyAppStats.activeMs.sum();
+    final service = dailyAppStats.serviceMs.sum();
+    final launches = dailyAppStats.launches.sum();
+    final rows =
+        await (selectOnly(dailyAppStats)
+              ..addColumns([dailyAppStats.packageName, active, service, launches])
+              ..where(
+                dailyAppStats.dayKey.isBiggerOrEqualValue(fromKey) &
+                    dailyAppStats.dayKey.isSmallerThanValue(toKey),
+              )
+              ..groupBy([dailyAppStats.packageName]))
+            .get();
+    return {
+      for (final r in rows)
+        r.read(dailyAppStats.packageName)!: (
+          r.read(active) ?? 0,
+          r.read(service) ?? 0,
+          r.read(launches) ?? 0,
+        ),
+    };
+  }
+
+  /// Tageswerte einer App für fromKey <= dayKey < toKey.
+  Future<List<DailyAppStat>> appDays(String package, int fromKey, int toKey) =>
+      (select(dailyAppStats)
+            ..where(
+              (t) =>
+                  t.packageName.equals(package) &
+                  t.dayKey.isBiggerOrEqualValue(fromKey) &
+                  t.dayKey.isSmallerThanValue(toKey),
+            )
+            ..orderBy([(t) => OrderingTerm.asc(t.dayKey)]))
+          .get();
 
   /// Tage, für die schon Tageswerte berechnet sind.
   Future<Set<int>> computedDays() async {

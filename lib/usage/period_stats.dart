@@ -1,0 +1,131 @@
+import 'period.dart';
+import 'session_builder.dart';
+
+/// Werte eines einzelnen Tages (für Balkendiagramme).
+class DayTotal {
+  final DateTime day;
+  final Duration appTime;
+  final Duration screenOn;
+  final int unlocks;
+
+  /// false = für diesen Tag gibt es (noch) keine Daten
+  final bool hasData;
+
+  const DayTotal(
+    this.day, {
+    this.appTime = Duration.zero,
+    this.screenOn = Duration.zero,
+    this.unlocks = 0,
+    this.hasData = false,
+  });
+}
+
+/// Summe einer App über einen Zeitraum.
+class AppTotal {
+  final String package;
+  final Duration active;
+  final Duration service;
+  final int launches;
+
+  const AppTotal(
+    this.package, {
+    this.active = Duration.zero,
+    this.service = Duration.zero,
+    this.launches = 0,
+  });
+
+  Duration get total => active + service;
+}
+
+/// Alles, was das Dashboard für einen Zeitraum anzeigt.
+class PeriodData {
+  final Period period;
+  final List<DayTotal> days;
+
+  /// Nach aktiver Zeit sortiert (größte zuerst), inkl. Startbildschirm.
+  final List<AppTotal> apps;
+
+  /// Nur bei Tagesansicht: App-Zeit pro Stunde (24 Werte, bei Zeitumstellung
+  /// kann eine Stunde leer bleiben).
+  final List<Duration>? hourly;
+
+  /// Nur bei Tagesansicht: aktive Sitzungen (ohne Startbildschirm) für den
+  /// Zeitstrahl.
+  final List<Session>? sessions;
+
+  /// Durchschnittliche App-Zeit pro Tag im Vergleichszeitraum (null = keine
+  /// Daten). Tag: die 7 Tage davor, Woche/Monat: der Zeitraum davor.
+  final Duration? compareAvgPerDay;
+
+  const PeriodData({
+    required this.period,
+    required this.days,
+    required this.apps,
+    this.hourly,
+    this.sessions,
+    this.compareAvgPerDay,
+  });
+
+  Duration get appTime => days.fold(Duration.zero, (s, d) => s + d.appTime);
+  Duration get screenOn => days.fold(Duration.zero, (s, d) => s + d.screenOn);
+  int get unlocks => days.fold(0, (s, d) => s + d.unlocks);
+  int get daysWithData => days.where((d) => d.hasData).length;
+  bool get isEmpty => daysWithData == 0;
+
+  /// Tage mit Nutzung (Tage mit 0 Minuten waren meist "Gerät aus").
+  int get usedDays => days.where((d) => d.appTime > Duration.zero).length;
+
+  /// Ø App-Zeit pro Tag mit Nutzung.
+  Duration get avgPerDay => usedDays == 0 ? Duration.zero : appTime ~/ usedDays;
+
+  Duration get activeTotal => apps.fold(Duration.zero, (s, a) => s + a.active);
+  Duration get serviceTotal => apps.fold(Duration.zero, (s, a) => s + a.service);
+
+  /// Kleinster Vergleichswert, ab dem eine Veränderung angezeigt wird.
+  static const minCompare = Duration(minutes: 5);
+
+  /// Veränderung gegenüber dem Vergleichszeitraum, z. B. 0.12 = +12 %.
+  /// Tag: Tageswert gegen Ø, Woche/Monat: Ø pro Tag gegen Ø pro Tag.
+  double? get change {
+    final ref = compareAvgPerDay;
+    // Bei sehr kleinem Vergleichswert wären die Prozente sinnlos (+5000 %)
+    if (ref == null || ref < minCompare || isEmpty) return null;
+    final value = period.kind == PeriodKind.day ? appTime : avgPerDay;
+    return value.inMilliseconds / ref.inMilliseconds - 1;
+  }
+}
+
+/// Teilt die Gesamtzeit der Zeitspannen auf die Stunden des Tages auf.
+/// Überlappende Spannen (Split-Screen) zählen nur einmal.
+List<Duration> hourlyTotals(Iterable<TimeSpan> spans, DateTime day) {
+  final merged = mergeSpans(spans);
+  final result = List.filled(24, Duration.zero);
+  for (var h = 0; h < 24; h++) {
+    final hStart = DateTime(day.year, day.month, day.day, h);
+    final hEnd = DateTime(day.year, day.month, day.day, h + 1);
+    // Zeitumstellung: Stunde 2 gibt es im März nicht (normalisiert auf 3 Uhr)
+    if (hStart.hour != h) continue;
+    for (final s in merged) {
+      final a = s.start.isAfter(hStart) ? s.start : hStart;
+      final b = s.end.isBefore(hEnd) ? s.end : hEnd;
+      if (b.isAfter(a)) result[h] += b.difference(a);
+    }
+  }
+  return result;
+}
+
+/// Fasst überlappende oder aneinanderstoßende Zeitspannen zusammen.
+List<TimeSpan> mergeSpans(Iterable<TimeSpan> spans) {
+  final sorted = spans.where((s) => s.end.isAfter(s.start)).toList()
+    ..sort((a, b) => a.start.compareTo(b.start));
+  final result = <TimeSpan>[];
+  for (final s in sorted) {
+    if (result.isNotEmpty && !s.start.isAfter(result.last.end)) {
+      final last = result.removeLast();
+      result.add(TimeSpan(last.start, s.end.isAfter(last.end) ? s.end : last.end));
+    } else {
+      result.add(s);
+    }
+  }
+  return result;
+}

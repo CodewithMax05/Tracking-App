@@ -7,19 +7,19 @@ import '../data/harvester.dart';
 import '../usage/session_builder.dart';
 import '../util/days.dart';
 import '../util/format.dart';
-import 'permission_screen.dart';
 
-/// Testoberfläche (M0–M2): zeigt die vorberechneten Werte eines Tages.
-class HomeScreen extends StatefulWidget {
+/// Diagnose (aus der Testoberfläche von M0–M2): vorberechnete Werte, Sitzungen
+/// und Roh-Events eines Tages, dazu die Vergleichswerte von Android.
+class DiagnoseScreen extends StatefulWidget {
   final AppDatabase db;
 
-  const HomeScreen({super.key, required this.db});
+  const DiagnoseScreen({super.key, required this.db});
 
   @override
-  State<HomeScreen> createState() => _HomeScreenState();
+  State<DiagnoseScreen> createState() => _DiagnoseScreenState();
 }
 
-class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
+class _DiagnoseScreenState extends State<DiagnoseScreen> with WidgetsBindingObserver {
   final _collector = const UsageCollector();
   late final _harvester = Harvester(widget.db, _collector);
 
@@ -84,9 +84,9 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       final firstRun = await widget.db.lastHarvest() == null;
       final result = await _harvester.run(source: 'App');
       if (firstRun && result != null && mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-          content: Text('${result.inserted} Events aus den letzten Tagen übernommen.'),
-        ));
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('${result.inserted} Events aus den letzten Tagen übernommen.')),
+        );
       }
       await _loadDay();
     } catch (e) {
@@ -151,9 +151,11 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   Future<void> _testBackgroundHarvest() async {
     await runBackgroundHarvestOnce();
     if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-      content: Text('Hintergrund-Sammlung gestartet. In ein paar Sekunden neu laden.'),
-    ));
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(
+        content: Text('Hintergrund-Sammlung gestartet. In ein paar Sekunden neu laden.'),
+      ),
+    );
   }
 
   String _label(String pkg) => _apps[pkg]?.label ?? pkg;
@@ -168,14 +170,14 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       return const Scaffold(body: Center(child: CircularProgressIndicator()));
     }
     if (_hasPermission == false) {
-      return PermissionScreen(onGrant: _collector.openPermissionSettings);
+      return const Scaffold(body: Center(child: Text('Kein Nutzungszugriff.')));
     }
 
     return DefaultTabController(
       length: 3,
       child: Scaffold(
         appBar: AppBar(
-          title: const Text('Tracking-App'),
+          title: const Text('Rohdaten'),
           actions: [
             IconButton(
               tooltip: 'Neu laden',
@@ -204,9 +206,11 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                     ),
                     SizedBox(
                       width: 120,
-                      child: Text(formatDay(_day),
-                          textAlign: TextAlign.center,
-                          style: Theme.of(context).textTheme.titleMedium),
+                      child: Text(
+                        formatDay(_day),
+                        textAlign: TextAlign.center,
+                        style: Theme.of(context).textTheme.titleMedium,
+                      ),
                     ),
                     IconButton(
                       onPressed: _canGoForward && !_loading ? () => _changeDay(1) : null,
@@ -214,11 +218,13 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                     ),
                   ],
                 ),
-                const TabBar(tabs: [
-                  Tab(text: 'Übersicht'),
-                  Tab(text: 'Sitzungen'),
-                  Tab(text: 'Events'),
-                ]),
+                const TabBar(
+                  tabs: [
+                    Tab(text: 'Übersicht'),
+                    Tab(text: 'Sitzungen'),
+                    Tab(text: 'Events'),
+                  ],
+                ),
               ],
             ),
           ),
@@ -234,17 +240,16 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     }
     if (_error != null) {
       return Center(
-        child: Padding(
-          padding: const EdgeInsets.all(24),
-          child: Text('Fehler: $_error'),
-        ),
+        child: Padding(padding: const EdgeInsets.all(24), child: Text('Fehler: $_error')),
       );
     }
-    return TabBarView(children: [
-      RefreshIndicator(onRefresh: _harvestAndLoad, child: _overview()),
-      _sessionList(),
-      _eventList(),
-    ]);
+    return TabBarView(
+      children: [
+        RefreshIndicator(onRefresh: _harvestAndLoad, child: _overview()),
+        _sessionList(),
+        _eventList(),
+      ],
+    );
   }
 
   Widget _storageInfo() {
@@ -266,8 +271,10 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
           Icon(Icons.storage, size: 18, color: theme.colorScheme.outline),
           const SizedBox(width: 8),
           Expanded(
-            child: Text(lines.join('\n'),
-                style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.outline)),
+            child: Text(
+              lines.join('\n'),
+              style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.outline),
+            ),
           ),
         ],
       ),
@@ -291,8 +298,11 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
             runSpacing: 8,
             children: [
               _StatCard('Bildschirm an', formatDuration(ms(stat?.screenOnMs ?? 0))),
-              _StatCard('App-Zeit', formatDuration(ms(stat?.appTimeMs ?? 0)),
-                  hint: 'ohne Startbildschirm'),
+              _StatCard(
+                'App-Zeit',
+                formatDuration(ms(stat?.appTimeMs ?? 0)),
+                hint: 'ohne Startbildschirm',
+              ),
               _StatCard('Entsperrungen', '${stat?.unlocks ?? 0}'),
               _StatCard('Events (Tag)', '${_events.length}'),
             ],
@@ -328,9 +338,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       title: Text(_label(a.packageName)),
       subtitle: Text(lines.join('\n')),
       isThreeLine: lines.length > 1,
-      trailing: tag == null
-          ? null
-          : Chip(label: Text(tag), visualDensity: VisualDensity.compact),
+      trailing: tag == null ? null : Chip(label: Text(tag), visualDensity: VisualDensity.compact),
     );
   }
 
@@ -349,8 +357,10 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
           dense: true,
           leading: Icon(isActive ? Icons.touch_app : Icons.headphones),
           title: Text(_label(s.packageName)),
-          subtitle: Text('${formatTime(start)} – ${formatTime(end)} · '
-              '${isActive ? 'aktiv' : 'Hintergrund-Dienst'}'),
+          subtitle: Text(
+            '${formatTime(start)} – ${formatTime(end)} · '
+            '${isActive ? 'aktiv' : 'Hintergrund-Dienst'}',
+          ),
           trailing: Text(formatDuration(end.difference(start))),
         );
       },
@@ -367,8 +377,10 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
         final cls = e.className;
         return ListTile(
           dense: true,
-          leading: Text(formatTime(e.time),
-              style: const TextStyle(fontFeatures: [FontFeature.tabularFigures()])),
+          leading: Text(
+            formatTime(e.time),
+            style: const TextStyle(fontFeatures: [FontFeature.tabularFigures()]),
+          ),
           title: Text('${UsageEventType.name(e.type)} · ${_label(e.package)}'),
           subtitle: Text(cls == null ? e.package : '${e.package}\n${cls.split('.').last}'),
         );
@@ -399,9 +411,10 @@ class _StatCard extends StatelessWidget {
               const SizedBox(height: 4),
               Text(value, style: theme.textTheme.titleLarge),
               if (hint != null)
-                Text(hint!,
-                    style: theme.textTheme.labelSmall
-                        ?.copyWith(color: theme.colorScheme.outline)),
+                Text(
+                  hint!,
+                  style: theme.textTheme.labelSmall?.copyWith(color: theme.colorScheme.outline),
+                ),
             ],
           ),
         ),

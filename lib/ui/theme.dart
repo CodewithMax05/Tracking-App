@@ -1,0 +1,71 @@
+import 'package:flutter/services.dart';
+import 'package:material_ui/material_ui.dart';
+
+/// Grundfarbe der App. Alle anderen Farben leitet Material daraus ab.
+const seedColor = Color(0xFF2F5D8A);
+
+/// Theme im Stil von Material 3 Expressive: kräftige Farben, große runde
+/// Formen, fette Überschriften und die Expressive-Varianten der Buttons, die
+/// Flutter schon mitbringt.
+ThemeData buildTheme(Brightness brightness) {
+  final scheme = ColorScheme.fromSeed(
+    seedColor: seedColor,
+    brightness: brightness,
+    dynamicSchemeVariant: DynamicSchemeVariant.vibrant,
+  );
+  final base = ThemeData(colorScheme: scheme, brightness: brightness);
+  final t = base.textTheme;
+
+  TextStyle? heavy(TextStyle? s, FontWeight w, [double spacing = 0]) =>
+      s?.copyWith(fontWeight: w, letterSpacing: spacing);
+
+  return base.copyWith(
+    textTheme: t.copyWith(
+      displayLarge: heavy(t.displayLarge, FontWeight.w800, -2),
+      displayMedium: heavy(t.displayMedium, FontWeight.w800, -1.5),
+      displaySmall: heavy(t.displaySmall, FontWeight.w800, -1),
+      headlineLarge: heavy(t.headlineLarge, FontWeight.w800, -0.5),
+      headlineMedium: heavy(t.headlineMedium, FontWeight.w700, -0.5),
+      headlineSmall: heavy(t.headlineSmall, FontWeight.w700),
+      titleLarge: heavy(t.titleLarge, FontWeight.w700),
+      titleMedium: heavy(t.titleMedium, FontWeight.w600),
+      labelLarge: heavy(t.labelLarge, FontWeight.w600),
+    ),
+    // Expressive-Varianten (seit material_ui 1.11)
+    iconButtonTheme: const IconButtonThemeData(variant: StyleVariant.material3Expressive),
+    elevatedButtonTheme: const ElevatedButtonThemeData(variant: StyleVariant.material3Expressive),
+    // Statusleisten-Symbole passend zum Hintergrund (auch bei transparenter
+    // AppBar, z. B. in den App-Details)
+    appBarTheme: AppBarTheme(systemOverlayStyle: overlayStyle(brightness)),
+    cardTheme: CardThemeData(
+      elevation: 0,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(28)),
+    ),
+    filledButtonTheme: FilledButtonThemeData(
+      style: FilledButton.styleFrom(
+        shape: const StadiumBorder(),
+        padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
+      ),
+    ),
+    snackBarTheme: SnackBarThemeData(
+      behavior: SnackBarBehavior.floating,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+    ),
+  );
+}
+
+/// Farben für Diagramme (Kategorien), passend zum Farbschema.
+List<Color> chartPalette(ColorScheme c) => [
+  c.primary,
+  c.tertiary,
+  c.secondary,
+  Color.lerp(c.primary, const Color(0xFFE8A23A), 0.7)!,
+  Color.lerp(c.primary, const Color(0xFF3FA58C), 0.7)!,
+  Color.lerp(c.primary, const Color(0xFFD9577B), 0.7)!,
+  c.outline,
+];
+
+/// Dunkle Statusleisten-Symbole im hellen Theme, helle im dunklen.
+SystemUiOverlayStyle overlayStyle(Brightness brightness) =>
+    (brightness == Brightness.light ? SystemUiOverlayStyle.dark : SystemUiOverlayStyle.light)
+        .copyWith(statusBarColor: Colors.transparent);

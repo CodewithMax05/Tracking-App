@@ -7,9 +7,12 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.ApplicationInfo
 import android.content.pm.PackageManager
+import android.graphics.Bitmap
+import android.graphics.Canvas
 import android.os.Build
 import android.os.Process
 import android.provider.Settings
+import java.io.ByteArrayOutputStream
 
 /**
  * Liest Nutzungsdaten aus dem Android-System (UsageStatsManager).
@@ -135,5 +138,29 @@ class UsageCollector(private val context: Context) {
                 mapOf("label" to pkg, "category" to -1, "isSystem" to false, "isLauncher" to false)
             }
         }
+    }
+
+    /**
+     * App-Icons als PNG (Kantenlänge [sizePx]). Fehlt ein Icon (App
+     * deinstalliert), fehlt auch der Eintrag in der Map.
+     */
+    fun appIcons(packages: List<String>, sizePx: Int): Map<String, ByteArray> {
+        val result = HashMap<String, ByteArray>()
+        for (pkg in packages) {
+            try {
+                val drawable = pm.getApplicationIcon(pkg)
+                val bitmap = Bitmap.createBitmap(sizePx, sizePx, Bitmap.Config.ARGB_8888)
+                val canvas = Canvas(bitmap)
+                drawable.setBounds(0, 0, sizePx, sizePx)
+                drawable.draw(canvas)
+                val out = ByteArrayOutputStream()
+                bitmap.compress(Bitmap.CompressFormat.PNG, 100, out)
+                bitmap.recycle()
+                result[pkg] = out.toByteArray()
+            } catch (e: PackageManager.NameNotFoundException) {
+                // kein Icon
+            }
+        }
+        return result
     }
 }

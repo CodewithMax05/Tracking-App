@@ -11,8 +11,7 @@ String formatDuration(Duration d) {
 }
 
 /// 14:03:59
-String formatTime(DateTime t) =>
-    '${_two(t.hour)}:${_two(t.minute)}:${_two(t.second)}';
+String formatTime(DateTime t) => '${_two(t.hour)}:${_two(t.minute)}:${_two(t.second)}';
 
 /// Heute / Gestern / 28.11.2026
 String formatDay(DateTime day) {
@@ -26,3 +25,24 @@ String formatDay(DateTime day) {
 
 /// 28.11.2026
 String formatDate(DateTime d) => '${_two(d.day)}.${_two(d.month)}.${d.year}';
+
+/// Kurz und rund für Übersichten: 2 h 14 min / 2 h / 14 min / 40 s.
+String formatCompact(Duration d) => durationParts(d).map((p) => '${p.$1} ${p.$2}').join(' ');
+
+/// Zahl und Einheit getrennt, z. B. [(2, 'h'), (14, 'min')], damit die Zahl
+/// groß und die Einheit klein dargestellt werden kann.
+List<(int, String)> durationParts(Duration d) {
+  final h = d.inHours;
+  final m = d.inMinutes % 60;
+  if (h > 0) return [(h, 'h'), if (m > 0) (m, 'min')];
+  if (m > 0) return [(m, 'min')];
+  return [(d.inSeconds, 's')];
+}
+
+/// +12 % / −8 %
+/// Ab dem Dreifachen als Faktor: ×4,2
+String formatChange(double change) {
+  if (change >= 2) return '×${(change + 1).toStringAsFixed(1).replaceAll('.', ',')}';
+  final pct = (change * 100).round();
+  return pct > 0 ? '+$pct %' : (pct < 0 ? '−${-pct} %' : '±0 %');
+}

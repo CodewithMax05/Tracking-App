@@ -1,0 +1,621 @@
+import 'package:material_ui/material_ui.dart';
+
+import '../app_state.dart';
+import '../ui/app_icon.dart';
+import '../ui/charts.dart';
+import '../ui/glass.dart';
+import '../ui/period_header.dart';
+import '../ui/shapes.dart';
+import '../ui/theme.dart';
+import '../usage/period.dart';
+import '../usage/period_stats.dart';
+import '../util/categories.dart';
+import '../util/format.dart';
+import 'app_detail_screen.dart';
+
+/// Übersicht (M3): Gesamtzeit, Verlauf, Zeitstrahl, Top-Apps, Kategorien.
+class DashboardScreen extends StatefulWidget {
+  final AppState state;
+  final VoidCallback onShowAllApps;
+
+  const DashboardScreen({super.key, required this.state, required this.onShowAllApps});
+
+  @override
+  State<DashboardScreen> createState() => _DashboardScreenState();
+}
+
+class _DashboardScreenState extends State<DashboardScreen> {
+  /// Angetippter Balken im Verlauf (Stunde oder Tag).
+  int? _selected;
+  Period? _selectedFor;
+
+  AppState get state => widget.state;
+
+  @override
+  Widget build(BuildContext context) {
+    return ListenableBuilder(
+      listenable: state,
+      builder: (context, _) {
+        final data = state.data;
+        if (_selectedFor != state.period) _selected = null;
+        return RefreshIndicator(
+          onRefresh: state.refresh,
+          edgeOffset: MediaQuery.paddingOf(context).top,
+          child: CustomScrollView(
+            physics: const AlwaysScrollableScrollPhysics(),
+            slivers: [
+              SliverSafeArea(
+                bottom: false,
+                sliver: SliverToBoxAdapter(
+                  child: PeriodHeader(state: state, eyebrow: 'Bildschirmzeit'),
+                ),
+              ),
+              if (data == null)
+                const SliverFillRemaining(child: Center(child: CircularProgressIndicator()))
+              else
+                SliverPadding(
+                  padding: const EdgeInsets.fromLTRB(16, 16, 16, 120),
+                  sliver: SliverList.list(children: _cards(context, data)),
+                ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+
+  List<Widget> _cards(BuildContext context, PeriodData data) {
+    if (data.isEmpty) return [_emptyCard(context)];
+    final visibleApps = data.apps.where((a) => !state.isLauncher(a.package)).toList();
+    return [
+      _heroCard(context, data, visibleApps),
+      _gap,
+      _chartCard(context, data),
+      if (data.period.kind == PeriodKind.day && (data.sessions?.isNotEmpty ?? false)) ...[
+        _gap,
+        _timelineCard(context, data),
+      ],
+      _gap,
+      _topAppsCard(context, visibleApps),
+      _gap,
+      _activeVsBackgroundCard(context, data, visibleApps),
+      _gap,
+      _categoriesCard(context, visibleApps),
+    ];
+  }
+
+  static const _gap = SizedBox(height: 12);
+
+  Widget _title(BuildContext context, String text, {Widget? trailing}) {
+    final theme = Theme.of(context);
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: Row(
+        children: [
+          Expanded(child: Text(text, style: theme.textTheme.titleLarge)),
+          ?trailing,
+        ],
+      ),
+    );
+  }
+
+  Widget _emptyCard(BuildContext context) {
+    final theme = Theme.of(context);
+    final c = theme.colorScheme;
+    return GlassPanel(
+      padding: const EdgeInsets.all(28),
+      child: Column(
+        children: [
+          CookieBadge(
+            color: c.secondaryContainer,
+            size: 88,
+            child: Icon(Icons.hourglass_empty_rounded, size: 36, color: c.onSecondaryContainer),
+          ),
+          const SizedBox(height: 16),
+          Text('Noch keine Daten', style: theme.textTheme.titleLarge),
+          const SizedBox(height: 4),
+          Text(
+            'Für diesen Zeitraum ist nichts gespeichert. Android hält Nutzungsdaten '
+            'nur wenige Tage vor – ältere Tage gibt es erst, wenn die App länger läuft.',
+            textAlign: TextAlign.center,
+            style: theme.textTheme.bodyMedium!.copyWith(color: c.onSurfaceVariant),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _heroCard(BuildContext context, PeriodData data, List<AppTotal> apps) {
+    final theme = Theme.of(context);
+    final c = theme.colorScheme;
+    final isDay = data.period.kind == PeriodKind.day;
+    final change = data.change;
+    final launches = apps.fold(0, (s, a) => s + a.launches);
+
+    return GlassPanel(
+      padding: const EdgeInsets.fromLTRB(24, 22, 20, 20),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      isDay ? 'App-Zeit' : 'App-Zeit gesamt',
+                      style: theme.textTheme.labelLarge!.copyWith(color: c.onSurfaceVariant),
+                    ),
+                    const SizedBox(height: 8),
+                    BigDuration(data.appTime, color: c.onSurface),
+                    if (!isDay) ...[
+                      const SizedBox(height: 8),
+                      Text(
+                        'Ø ${formatCompact(data.avgPerDay)} pro Tag',
+                        style: theme.textTheme.titleMedium!.copyWith(color: c.primary),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+              if (change != null) _changeBadge(context, change, isDay),
+            ],
+          ),
+          const SizedBox(height: 20),
+          Row(
+            children: [
+              _miniStat(
+                context,
+                Icons.smartphone_rounded,
+                formatCompact(data.screenOn),
+                'Bildschirm an',
+              ),
+              _miniStat(context, Icons.lock_open_rounded, '${data.unlocks}', 'Entsperrt'),
+              _miniStat(context, Icons.touch_app_rounded, '$launches', 'Geöffnet'),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// Veränderung als Keks-Form: weniger als sonst = Tertiärfarbe, mehr =
+  /// Fehlerfarbe.
+  Widget _changeBadge(BuildContext context, double change, bool isDay) {
+    final theme = Theme.of(context);
+    final c = theme.colorScheme;
+    final less = change <= 0;
+    final bg = less ? c.tertiaryContainer : c.errorContainer;
+    final fg = less ? c.onTertiaryContainer : c.onErrorContainer;
+    return Tooltip(
+      message: isDay
+          ? 'Verglichen mit dem Ø der 7 Tage davor'
+          : 'Ø pro Tag verglichen mit dem Zeitraum davor',
+      child: Column(
+        children: [
+          CookieBadge(
+            color: bg,
+            size: 84,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(
+                  less ? Icons.south_east_rounded : Icons.north_east_rounded,
+                  size: 18,
+                  color: fg,
+                ),
+                Text(
+                  formatChange(change),
+                  style: theme.textTheme.labelLarge!.copyWith(
+                    color: fg,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            isDay ? 'vs. Ø 7 Tage' : 'vs. davor',
+            style: theme.textTheme.labelSmall!.copyWith(color: c.onSurfaceVariant),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _miniStat(BuildContext context, IconData icon, String value, String label) {
+    final theme = Theme.of(context);
+    final c = theme.colorScheme;
+    return Expanded(
+      child: Container(
+        margin: const EdgeInsets.only(right: 8),
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+        decoration: BoxDecoration(
+          color: c.secondaryContainer.withValues(alpha: 0.7),
+          borderRadius: BorderRadius.circular(20),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Icon(icon, size: 18, color: c.onSecondaryContainer),
+            const SizedBox(height: 6),
+            Text(
+              value,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: theme.textTheme.titleMedium!.copyWith(
+                color: c.onSecondaryContainer,
+                fontWeight: FontWeight.w800,
+              ),
+            ),
+            Text(label, style: theme.textTheme.labelSmall!.copyWith(color: c.onSecondaryContainer)),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _chartCard(BuildContext context, PeriodData data) {
+    final theme = Theme.of(context);
+    final c = theme.colorScheme;
+    final p = data.period;
+    final isDay = p.kind == PeriodKind.day;
+    final now = DateTime.now();
+
+    final List<Duration> values;
+    final String? Function(int) labelOf;
+    int? highlight;
+    var missing = <int>{};
+    if (isDay) {
+      values = data.hourly ?? List.filled(24, Duration.zero);
+      labelOf = (i) => i % 6 == 0 ? '$i' : null;
+      if (p.contains(now)) highlight = now.hour;
+    } else {
+      values = [for (final d in data.days) d.appTime];
+      missing = {
+        for (var i = 0; i < data.days.length; i++)
+          if (!data.days[i].hasData) i,
+      };
+      labelOf = p.kind == PeriodKind.week
+          ? (i) => weekdayShort(data.days[i].day)
+          : (i) => (i % 7 == 0) ? '${i + 1}.' : null;
+      final today = data.days.indexWhere((d) => d.day == DateTime(now.year, now.month, now.day));
+      if (today >= 0) highlight = today;
+    }
+    final sel = _selected;
+    if (sel != null) highlight = sel;
+
+    // Info-Zeile zum angetippten Balken
+    String info;
+    Widget? action;
+    if (sel == null) {
+      info = isDay ? 'Tippe auf eine Stunde für Details' : 'Tippe auf einen Tag für Details';
+    } else if (isDay) {
+      info = '$sel–${sel + 1} Uhr: ${formatCompact(values[sel])}';
+    } else {
+      final d = data.days[sel];
+      info = d.hasData
+          ? '${weekdayShort(d.day)}, ${d.day.day}.${d.day.month}.: ${formatCompact(d.appTime)}'
+          : '${weekdayShort(d.day)}, ${d.day.day}.${d.day.month}.: keine Daten';
+      if (d.hasData) {
+        action = TextButton.icon(
+          onPressed: () => state.openDay(d.day),
+          icon: const Icon(Icons.arrow_forward_rounded, size: 18),
+          label: const Text('Tag ansehen'),
+        );
+      }
+    }
+
+    return GlassPanel(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          _title(context, isDay ? 'Über den Tag' : 'Verlauf'),
+          UsageBarChart(
+            values: values,
+            labelOf: labelOf,
+            highlight: highlight,
+            missing: missing,
+            average: isDay ? null : data.avgPerDay,
+            onSelect: (i) => setState(() {
+              _selected = _selected == i ? null : i;
+              _selectedFor = state.period;
+            }),
+          ),
+          const SizedBox(height: 8),
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  info,
+                  style: theme.textTheme.bodyMedium!.copyWith(
+                    color: sel == null ? c.onSurfaceVariant : c.onSurface,
+                    fontWeight: sel == null ? FontWeight.w400 : FontWeight.w700,
+                  ),
+                ),
+              ),
+              ?action,
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _timelineCard(BuildContext context, PeriodData data) {
+    // Die 5 meistgenutzten Apps des Tages
+    final byApp = <String, Duration>{};
+    for (final s in data.sessions!) {
+      byApp[s.package] = (byApp[s.package] ?? Duration.zero) + s.duration;
+    }
+    final top = (byApp.entries.toList()..sort((a, b) => b.value.compareTo(a.value)))
+        .take(5)
+        .map((e) => e.key)
+        .toList();
+    return GlassPanel(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          _title(context, 'Zeitstrahl'),
+          SessionTimeline(
+            day: data.period.start,
+            sessions: data.sessions!,
+            packages: top,
+            labelOf: state.label,
+            icons: state.icons,
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _topAppsCard(BuildContext context, List<AppTotal> apps) {
+    final top = apps.where((a) => a.active > Duration.zero).take(5).toList();
+    if (top.isEmpty) return const SizedBox.shrink();
+    final maxActive = top.first.active;
+    return GlassPanel(
+      padding: const EdgeInsets.fromLTRB(20, 20, 12, 12),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          _title(
+            context,
+            'Meistgenutzt',
+            trailing: TextButton(onPressed: widget.onShowAllApps, child: const Text('Alle Apps')),
+          ),
+          for (final a in top)
+            AppUsageRow(
+              state: state,
+              app: a,
+              fraction: maxActive == Duration.zero ? 0 : a.active.inSeconds / maxActive.inSeconds,
+            ),
+        ],
+      ),
+    );
+  }
+
+  Widget _activeVsBackgroundCard(BuildContext context, PeriodData data, List<AppTotal> apps) {
+    final theme = Theme.of(context);
+    final c = theme.colorScheme;
+    final active = apps.fold(Duration.zero, (s, a) => s + a.active);
+    final service = apps.fold(Duration.zero, (s, a) => s + a.service);
+    final total = active + service;
+    final f = total == Duration.zero ? 0.5 : active.inSeconds / total.inSeconds;
+    final topService = [...apps.where((a) => a.service > Duration.zero)]
+      ..sort((a, b) => b.service.compareTo(a.service));
+
+    Widget half(
+      String label,
+      Duration v,
+      Color bg,
+      Color fg,
+      IconData icon, {
+      required bool cookie,
+    }) => Expanded(
+      child: Container(
+        padding: const EdgeInsets.all(16),
+        decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(24)),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            cookie
+                ? CookieBadge(
+                    color: fg,
+                    size: 36,
+                    waves: 7,
+                    child: Icon(icon, size: 18, color: bg),
+                  )
+                : Container(
+                    width: 36,
+                    height: 36,
+                    decoration: BoxDecoration(color: fg, borderRadius: BorderRadius.circular(12)),
+                    child: Icon(icon, size: 18, color: bg),
+                  ),
+            const SizedBox(height: 12),
+            Text(
+              formatCompact(v),
+              style: theme.textTheme.headlineSmall!.copyWith(
+                color: fg,
+                fontWeight: FontWeight.w800,
+              ),
+            ),
+            Text(label, style: theme.textTheme.labelMedium!.copyWith(color: fg)),
+          ],
+        ),
+      ),
+    );
+
+    return GlassPanel(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          _title(context, 'Aktiv oder Hintergrund'),
+          Row(
+            children: [
+              half(
+                'aktiv genutzt',
+                active,
+                c.primaryContainer,
+                c.onPrimaryContainer,
+                Icons.touch_app_rounded,
+                cookie: false,
+              ),
+              const SizedBox(width: 10),
+              half(
+                'im Hintergrund',
+                service,
+                c.tertiaryContainer,
+                c.onTertiaryContainer,
+                Icons.headphones_rounded,
+                cookie: true,
+              ),
+            ],
+          ),
+          const SizedBox(height: 14),
+          // Verhältnis als geteilter Balken
+          ClipRRect(
+            borderRadius: BorderRadius.circular(8),
+            child: SizedBox(
+              height: 12,
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Expanded(
+                    flex: (f * 1000).round().clamp(1, 1000),
+                    child: ColoredBox(color: c.primary),
+                  ),
+                  const SizedBox(width: 3),
+                  Expanded(
+                    flex: ((1 - f) * 1000).round().clamp(1, 1000),
+                    child: ColoredBox(color: c.tertiary),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(height: 10),
+          Text(
+            topService.isEmpty
+                ? 'Keine App lief mit Hintergrund-Dienst (z. B. Musik, Navigation).'
+                : 'Hintergrund vor allem: ${topService.take(3).map((a) => state.label(a.package)).join(', ')}',
+            style: theme.textTheme.bodySmall!.copyWith(color: c.onSurfaceVariant),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _categoriesCard(BuildContext context, List<AppTotal> apps) {
+    final c = Theme.of(context).colorScheme;
+    final byCat = <int, Duration>{};
+    for (final a in apps) {
+      final cat = state.category(a.package);
+      byCat[cat] = (byCat[cat] ?? Duration.zero) + a.active;
+    }
+    final sorted = byCat.entries.where((e) => e.value > Duration.zero).toList()
+      ..sort((a, b) => b.value.compareTo(a.value));
+    if (sorted.isEmpty) return const SizedBox.shrink();
+    final palette = chartPalette(c);
+    return GlassPanel(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          _title(context, 'Kategorien'),
+          DonutWithLegend(
+            entries: [
+              for (final (i, e) in sorted.take(6).indexed)
+                (categoryName(e.key), categoryIcon(e.key), e.value, palette[i % palette.length]),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Eine Zeile "App-Icon, Name, Balken, Zeit". Antippen öffnet die Details.
+class AppUsageRow extends StatelessWidget {
+  final AppState state;
+  final AppTotal app;
+  final double fraction;
+  final String? subtitle;
+  final Duration? value;
+
+  const AppUsageRow({
+    super.key,
+    required this.state,
+    required this.app,
+    required this.fraction,
+    this.subtitle,
+    this.value,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final c = theme.colorScheme;
+    final label = state.label(app.package);
+    return InkWell(
+      borderRadius: BorderRadius.circular(20),
+      onTap: () => Navigator.of(context).push(
+        MaterialPageRoute(
+          builder: (_) => AppDetailScreen(state: state, package: app.package),
+        ),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 4),
+        child: Row(
+          children: [
+            Hero(
+              tag: 'icon-${app.package}',
+              child: AppIcon(cache: state.icons, package: app.package, label: label),
+            ),
+            const SizedBox(width: 14),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: theme.textTheme.titleMedium,
+                  ),
+                  if (subtitle != null)
+                    Text(
+                      subtitle!,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: theme.textTheme.bodySmall!.copyWith(color: c.onSurfaceVariant),
+                    ),
+                  const SizedBox(height: 6),
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(4),
+                    child: LinearProgressIndicator(
+                      value: fraction.clamp(0.0, 1.0),
+                      minHeight: 6,
+                      color: c.primary,
+                      backgroundColor: c.surfaceContainerHighest.withValues(alpha: 0.6),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(width: 14),
+            SizedBox(
+              width: 76,
+              child: Text(
+                formatCompact(value ?? app.active),
+                textAlign: TextAlign.end,
+                style: theme.textTheme.titleSmall!.copyWith(fontWeight: FontWeight.w800),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}

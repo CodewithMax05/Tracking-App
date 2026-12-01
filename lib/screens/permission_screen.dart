@@ -1,7 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 /// Onboarding: erklärt den Nutzungszugriff und führt in die Einstellungen.
-/// Nach der Rückkehr prüft der HomeScreen automatisch erneut.
+/// Nach der Rückkehr prüft die App automatisch erneut.
 class PermissionScreen extends StatelessWidget {
   final VoidCallback onGrant;
 
