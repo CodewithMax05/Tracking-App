@@ -155,34 +155,48 @@ class _ClaimAllCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final n = data.unclaimed.length;
+    final button = ClaimButton(
+      label: 'Alle',
+      cookies: data.claimableCookies,
+      onPressed: () async {
+        final got = await state.claimEverything();
+        if (context.mounted) showClaimed(context, got);
+      },
+    );
+    final text = Row(
+      children: [
+        const Text('🎁', style: TextStyle(fontSize: 34)),
+        const SizedBox(width: 14),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                n == 1 ? '1 Stufe zum Abholen' : '$n Stufen zum Abholen',
+                style: theme.textTheme.titleMedium!.copyWith(fontWeight: FontWeight.w800),
+              ),
+              Text('Cookies und je 50 XP', style: theme.textTheme.bodySmall),
+            ],
+          ),
+        ),
+      ],
+    );
     return GlassPanel(
       tint: cookieGold,
-      child: Row(
-        children: [
-          const Text('🎁', style: TextStyle(fontSize: 34)),
-          const SizedBox(width: 14),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  n == 1 ? '1 Stufe zum Abholen' : '$n Stufen zum Abholen',
-                  style: theme.textTheme.titleMedium!.copyWith(fontWeight: FontWeight.w800),
-                ),
-                Text('Cookies und je 50 XP', style: theme.textTheme.bodySmall),
-              ],
-            ),
-          ),
-          const SizedBox(width: 8),
-          ClaimButton(
-            label: 'Alle',
-            cookies: data.claimableCookies,
-            onPressed: () async {
-              final got = await state.claimEverything();
-              if (context.mounted) showClaimed(context, got);
-            },
-          ),
-        ],
+      // Schmale Handys: Knopf unter den Text, sonst daneben
+      child: LayoutBuilder(
+        builder: (context, box) => box.maxWidth < 420
+            ? Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [text, const SizedBox(height: 12), button],
+              )
+            : Row(
+                children: [
+                  Expanded(child: text),
+                  const SizedBox(width: 8),
+                  button,
+                ],
+              ),
       ),
     );
   }

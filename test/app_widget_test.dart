@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:tracking_app/app_state.dart';
 import 'package:tracking_app/data/database.dart';
 import 'package:tracking_app/main.dart';
+import 'package:tracking_app/screens/achievements_screen.dart';
 import 'package:tracking_app/screens/shop_screen.dart';
 import 'package:tracking_app/screens/year_review_screen.dart' show reviewClock;
 import 'package:usage_collector/usage_collector.dart';
@@ -263,6 +264,14 @@ void main() {
 
     await tester.tap(find.byIcon(Icons.emoji_events_outlined));
     await tester.pump(const Duration(seconds: 1));
+    // Je nach Uhrzeit stehen oben Abholen-Banner usw., also hinscrollen
+    await tester.scrollUntilVisible(
+      find.text('Bildschirm-Veteran'),
+      300,
+      scrollable: find
+          .descendant(of: find.byType(AchievementsScreen), matching: find.byType(Scrollable))
+          .first,
+    );
     expect(find.text('Bildschirm-Veteran'), findsWidgets);
     expect(find.textContaining('Level'), findsWidgets);
     expect(tester.takeException(), isNull);
