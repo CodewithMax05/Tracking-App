@@ -52,14 +52,6 @@ class AchievementsScreen extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      'ERFOLGE',
-                      style: theme.textTheme.labelMedium!.copyWith(
-                        color: c.primary,
-                        letterSpacing: 1.5,
-                        fontWeight: FontWeight.w800,
-                      ),
-                    ),
-                    Text(
                       data == null ? 'Erfolge' : 'Level ${data.level.$1}',
                       style: theme.textTheme.headlineLarge,
                     ),

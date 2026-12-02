@@ -12,10 +12,7 @@ import 'spring_selector.dart';
 class PeriodHeader extends StatelessWidget {
   final AppState state;
 
-  /// Kleine Überschrift über dem Zeitraum, z. B. "Übersicht".
-  final String eyebrow;
-
-  const PeriodHeader({super.key, required this.state, required this.eyebrow});
+  const PeriodHeader({super.key, required this.state});
 
   @override
   Widget build(BuildContext context) {
@@ -27,15 +24,6 @@ class PeriodHeader extends StatelessWidget {
     final titleBlock = Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(
-          eyebrow.toUpperCase(),
-          style: theme.textTheme.labelMedium!.copyWith(
-            color: c.primary,
-            letterSpacing: 1.5,
-            fontWeight: FontWeight.w800,
-          ),
-        ),
-        const SizedBox(height: 2),
         AnimatedSwitcher(
           duration: const Duration(milliseconds: 250),
           transitionBuilder: (child, a) => FadeTransition(

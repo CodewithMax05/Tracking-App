@@ -5,6 +5,7 @@ import '../ui/glass.dart';
 import '../ui/period_header.dart';
 import '../ui/period_strip.dart';
 import '../ui/responsive.dart';
+import '../ui/spring_selector.dart';
 import '../usage/period_stats.dart';
 import '../util/format.dart';
 import 'dashboard_screen.dart';
@@ -50,31 +51,16 @@ class _AppsScreenState extends State<AppsScreen> {
               slivers: [
                 SliverSafeArea(
                   bottom: false,
-                  sliver: SliverToBoxAdapter(
-                    child: PeriodHeader(state: state, eyebrow: 'Apps'),
-                  ),
+                  sliver: SliverToBoxAdapter(child: PeriodHeader(state: state)),
                 ),
                 SliverToBoxAdapter(
                   child: Padding(
                     padding: const EdgeInsets.fromLTRB(16, 16, 16, 4),
-                    child: Wrap(
-                      spacing: 8,
-                      crossAxisAlignment: WrapCrossAlignment.center,
-                      children: [
-                        Text('Sortieren nach', style: theme.textTheme.labelLarge),
-                        for (final (s, label, icon) in const [
-                          (_Sort.active, 'Nutzungszeit', Icons.touch_app_rounded),
-                          (_Sort.background, 'Hintergrund', Icons.headphones_rounded),
-                          (_Sort.launches, 'Öffnungen', Icons.open_in_new_rounded),
-                        ])
-                          ChoiceChip(
-                            avatar: Icon(icon, size: 18),
-                            label: Text(label),
-                            selected: _sort == s,
-                            shape: const StadiumBorder(),
-                            onSelected: (_) => setState(() => _sort = s),
-                          ),
-                      ],
+                    // Gleiche Feder-Auswahl wie Tag/Woche/Monat/Jahr
+                    child: SpringSelector(
+                      labels: const ['Nutzung', 'Hintergrund', 'Öffnungen'],
+                      selected: _sort.index,
+                      onChanged: (i) => setState(() => _sort = _Sort.values[i]),
                     ),
                   ),
                 ),

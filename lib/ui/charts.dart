@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import '../usage/session_builder.dart';
 import '../util/format.dart';
 import 'app_icon.dart';
+import 'theme.dart';
 
 /// Balkendiagramm für Nutzungszeiten (Stunden eines Tages oder Tage eines
 /// Zeitraums). Antippen eines Balkens meldet den Index über [onSelect].
@@ -207,6 +208,7 @@ class SessionTimeline extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final c = theme.colorScheme;
+    final palette = chartPalette(c);
     final dayStart = day;
     final dayEnd = DateTime(day.year, day.month, day.day + 1);
     final len = dayEnd.difference(dayStart).inSeconds;
@@ -227,14 +229,14 @@ class SessionTimeline extends StatelessWidget {
                 const SizedBox(width: 10),
                 Expanded(
                   child: SizedBox(
-                    height: 18,
+                    height: 20,
                     child: CustomPaint(
                       painter: _TimelinePainter(
                         spans: [
                           for (final s in sessions)
                             if (s.package == pkg) (frac(s.start), frac(s.end)),
                         ],
-                        color: c.primary,
+                        color: palette[packages.indexOf(pkg) % palette.length],
                         track: c.surfaceContainerHighest.withValues(alpha: 0.6),
                       ),
                     ),
@@ -268,13 +270,26 @@ class _TimelinePainter extends CustomPainter {
 
   _TimelinePainter({required this.spans, required this.color, required this.track});
 
+  /// Lücken bis zu so vielen Pixeln werden geschlossen: Sitzungen, die
+  /// optisch aneinanderstoßen, erscheinen als ein durchgehender Balken.
+  static const joinGap = 5.0;
+
   @override
   void paint(Canvas canvas, Size size) {
     final r = Radius.circular(size.height / 2);
     canvas.drawRRect(RRect.fromRectAndRadius(Offset.zero & size, r), Paint()..color = track);
-    final paint = Paint()..color = color;
-    for (final (a, b) in spans) {
-      // Mindestbreite, damit auch kurze Sitzungen sichtbar sind
+
+    // Feine Hilfslinien bei 6, 12 und 18 Uhr
+    final grid = Paint()
+      ..color = color.withValues(alpha: 0.12)
+      ..strokeWidth = 1;
+    for (final f in const [0.25, 0.5, 0.75]) {
+      canvas.drawLine(Offset(size.width * f, 3), Offset(size.width * f, size.height - 3), grid);
+    }
+
+    // In Pixel umrechnen, Mindestbreite, dann nahe Blöcke verbinden
+    final blocks = <(double, double)>[];
+    for (final (a, b) in [...spans]..sort((x, y) => x.$1.compareTo(y.$1))) {
       var left = a * size.width;
       var right = b * size.width;
       if (right - left < 4) {
@@ -282,16 +297,28 @@ class _TimelinePainter extends CustomPainter {
         left = mid - 2;
         right = mid + 2;
       }
-      canvas.drawRRect(
-        RRect.fromLTRBR(
-          left.clamp(0, size.width),
-          2,
-          right.clamp(0, size.width),
-          size.height - 2,
-          Radius.circular((size.height - 4) / 2),
-        ),
-        paint,
+      if (blocks.isNotEmpty && left - blocks.last.$2 <= joinGap) {
+        final last = blocks.removeLast();
+        blocks.add((last.$1, right > last.$2 ? right : last.$2));
+      } else {
+        blocks.add((left, right));
+      }
+    }
+
+    for (final (left, right) in blocks) {
+      final rect = Rect.fromLTRB(
+        left.clamp(0, size.width),
+        2,
+        right.clamp(0, size.width),
+        size.height - 2,
       );
+      final paint = Paint()
+        ..shader = LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [Color.lerp(color, Colors.white, 0.25)!, color],
+        ).createShader(rect);
+      canvas.drawRRect(RRect.fromRectAndRadius(rect, Radius.circular(rect.height / 2)), paint);
     }
   }
 

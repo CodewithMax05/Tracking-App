@@ -64,17 +64,7 @@ class _MoreScreenState extends State<MoreScreen> {
               padding: const EdgeInsets.fromLTRB(4, 0, 4, 16),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    'MEHR',
-                    style: theme.textTheme.labelMedium!.copyWith(
-                      color: c.primary,
-                      letterSpacing: 1.5,
-                      fontWeight: FontWeight.w800,
-                    ),
-                  ),
-                  Text('Daten & Diagnose', style: theme.textTheme.headlineLarge),
-                ],
+                children: [Text('Einstellungen', style: theme.textTheme.headlineLarge)],
               ),
             ),
             GlassPanel(

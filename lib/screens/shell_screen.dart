@@ -69,7 +69,7 @@ class _ShellScreenState extends State<ShellScreen> with WidgetsBindingObserver {
           (Icons.apps_outlined, Icons.apps_rounded, 'Apps'),
           (Icons.insights_outlined, Icons.insights_rounded, 'Auswertung'),
           (Icons.emoji_events_outlined, Icons.emoji_events_rounded, 'Erfolge'),
-          (Icons.more_horiz_rounded, Icons.more_horiz_rounded, 'Mehr'),
+          (Icons.settings_outlined, Icons.settings_rounded, 'Einstellungen'),
         ];
         final nav = GlassNavBar(
           vertical: wide,

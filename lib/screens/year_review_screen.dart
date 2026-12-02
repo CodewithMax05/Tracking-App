@@ -743,8 +743,14 @@ class _Summary extends StatelessWidget {
   }
 }
 
-/// Karte, die den Jahresrückblick öffnet (in "Auswertung" und der
-/// Jahresansicht).
+/// Uhr für die Freischaltung des Rückblicks (in Tests ersetzbar).
+DateTime Function() reviewClock = DateTime.now;
+
+/// Ab wann der Rückblick eines Jahres verfügbar ist: 30. Dezember.
+DateTime reviewAvailableFrom(int year) => DateTime(year, 12, 30);
+
+/// Karte in der Jahresansicht. Vor dem 30.12. ein Vorgeschmack mit
+/// Countdown, danach öffnet sie den Jahresrückblick.
 class YearReviewTeaser extends StatelessWidget {
   final AppState state;
   final int year;
@@ -755,27 +761,47 @@ class YearReviewTeaser extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final c = theme.colorScheme;
+    final now = reviewClock();
+    final from = reviewAvailableFrom(year);
+    final available = !now.isBefore(from);
+    final daysLeft = DateTime(
+      from.year,
+      from.month,
+      from.day,
+    ).difference(DateTime(now.year, now.month, now.day)).inDays;
+    final fg = available ? c.onPrimary : c.onSurfaceVariant;
+
     return ClipRRect(
       borderRadius: BorderRadius.circular(32),
       child: Material(
         child: Ink(
-          decoration: BoxDecoration(gradient: LinearGradient(colors: [c.primary, c.tertiary])),
+          decoration: BoxDecoration(
+            gradient: available
+                ? LinearGradient(colors: [c.primary, c.tertiary])
+                : LinearGradient(colors: [c.surfaceContainerHigh, c.surfaceContainerHighest]),
+          ),
           child: InkWell(
-            onTap: () => Navigator.of(context).push(
-              MaterialPageRoute(
-                fullscreenDialog: true,
-                builder: (_) => YearReviewScreen(state: state, year: year),
-              ),
-            ),
+            onTap: available
+                ? () => Navigator.of(context).push(
+                    MaterialPageRoute(
+                      fullscreenDialog: true,
+                      builder: (_) => YearReviewScreen(state: state, year: year),
+                    ),
+                  )
+                : null,
             child: Padding(
               padding: const EdgeInsets.all(20),
               child: Row(
                 children: [
                   CookieBadge(
-                    color: c.onPrimary,
+                    color: available ? c.onPrimary : c.surfaceContainerLowest,
                     size: 64,
                     waves: 12,
-                    child: Icon(Icons.auto_awesome_rounded, color: c.primary, size: 30),
+                    child: Icon(
+                      available ? Icons.auto_awesome_rounded : Icons.lock_clock_rounded,
+                      color: available ? c.primary : c.onSurfaceVariant,
+                      size: 30,
+                    ),
                   ),
                   const SizedBox(width: 16),
                   Expanded(
@@ -784,16 +810,20 @@ class YearReviewTeaser extends StatelessWidget {
                       children: [
                         Text(
                           'Jahresrückblick $year',
-                          style: theme.textTheme.titleLarge!.copyWith(color: c.onPrimary),
+                          style: theme.textTheme.titleLarge!.copyWith(
+                            color: available ? fg : c.onSurface,
+                          ),
                         ),
                         Text(
-                          'Deine Top-Apps, Rekorde und dein Nutzungstyp',
-                          style: theme.textTheme.bodyMedium!.copyWith(color: c.onPrimary),
+                          available
+                              ? 'Deine Top-Apps, Rekorde und dein Nutzungstyp'
+                              : 'Ab 30. Dezember verfügbar, noch $daysLeft ${daysLeft == 1 ? 'Tag' : 'Tage'}',
+                          style: theme.textTheme.bodyMedium!.copyWith(color: fg),
                         ),
                       ],
                     ),
                   ),
-                  Icon(Icons.play_circle_fill_rounded, color: c.onPrimary, size: 40),
+                  if (available) Icon(Icons.play_circle_fill_rounded, color: c.onPrimary, size: 40),
                 ],
               ),
             ),

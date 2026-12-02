@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:tracking_app/app_state.dart';
 import 'package:tracking_app/data/database.dart';
 import 'package:tracking_app/main.dart';
+import 'package:tracking_app/screens/year_review_screen.dart' show reviewClock;
 import 'package:usage_collector/usage_collector.dart';
 
 import 'fakes.dart';
@@ -136,7 +137,7 @@ void main() {
 
     await tester.tap(find.byIcon(Icons.apps_outlined));
     await tester.pump(const Duration(seconds: 1));
-    expect(find.text('Nutzungszeit'), findsOneWidget);
+    expect(find.text('Öffnungen'), findsOneWidget);
 
     // App-Details öffnen (Hero-Animation des Icons) und zurück
     await tester.tap(find.text('Label com.example.chat').hitTestable().first);
@@ -155,7 +156,25 @@ void main() {
     expect(find.text('Vorwochenvergleich'), findsOneWidget);
     expect(tester.takeException(), isNull);
 
-    // Jahresrückblick öffnen und durch alle Folien tippen
+    // Jahresansicht: Rückblick erst ab 30.12., dann öffnen und durchtippen
+    await tester.tap(find.byIcon(Icons.space_dashboard_outlined));
+    await tester.pump(const Duration(seconds: 1));
+    await tester.tap(find.text('Jahr'));
+    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 300)));
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+    final year = DateTime.now().year;
+    reviewClock = () => DateTime(year, 12, 1);
+    await tester.tap(find.byTooltip('Aktualisieren'));
+    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 300)));
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.textContaining('noch 29 Tage'), findsOneWidget);
+    reviewClock = () => DateTime(year, 12, 30);
+    await tester.tap(find.byTooltip('Aktualisieren'));
+    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 300)));
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
     await tester.tap(find.textContaining('Jahresrückblick'));
     await tester.pump();
     await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 300)));
@@ -171,6 +190,9 @@ void main() {
     expect(find.text('Danke fürs Mitzählen!'), findsOneWidget);
     await tester.tap(find.byTooltip('Schließen'));
     await tester.pump(const Duration(seconds: 1));
+    reviewClock = DateTime.now;
+    await tester.tap(find.byIcon(Icons.insights_outlined));
+    await tester.pump(const Duration(seconds: 1));
 
     await tester.tap(find.byIcon(Icons.emoji_events_outlined));
     await tester.pump(const Duration(seconds: 1));
@@ -178,10 +200,10 @@ void main() {
     expect(find.textContaining('Level'), findsWidgets);
     expect(tester.takeException(), isNull);
 
-    await tester.tap(find.byIcon(Icons.more_horiz_rounded));
+    await tester.tap(find.byIcon(Icons.settings_outlined));
     await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 200)));
     await tester.pump(const Duration(seconds: 1));
-    expect(find.text('Daten & Diagnose'), findsOneWidget);
+    expect(find.text('Einstellungen'), findsWidgets);
     expect(tester.takeException(), isNull);
   });
 
@@ -199,7 +221,7 @@ void main() {
       Icons.apps_outlined,
       Icons.insights_outlined,
       Icons.emoji_events_outlined,
-      Icons.more_horiz_rounded,
+      Icons.settings_outlined,
     ]) {
       await tester.tap(find.byIcon(icon));
       await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 100)));

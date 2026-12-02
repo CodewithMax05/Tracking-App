@@ -52,9 +52,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
               slivers: [
                 SliverSafeArea(
                   bottom: false,
-                  sliver: SliverToBoxAdapter(
-                    child: PeriodHeader(state: state, eyebrow: 'Bildschirmzeit'),
-                  ),
+                  sliver: SliverToBoxAdapter(child: PeriodHeader(state: state)),
                 ),
                 if (data == null)
                   const SliverFillRemaining(child: Center(child: CircularProgressIndicator()))
@@ -277,8 +275,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
               const SizedBox(width: 6),
               Expanded(
                 child: Text(
-                  '${formatCompact(rest)} Bildschirm an ohne App'
-                  '${launcher > Duration.zero ? ' (davon ${formatCompact(launcher)} Startbildschirm)' : ''}',
+                  '${formatCompact(rest)} Bildschirm an ohne App',
                   style: theme.textTheme.bodySmall!.copyWith(color: c.onSurfaceVariant),
                 ),
               ),

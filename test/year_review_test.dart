@@ -50,17 +50,36 @@ void main() {
 
     test('unbekannte Apps: Rolle laut System und App-Name als Rückfall', () {
       // z. B. ein Musik-Player, der nicht in der Liste steht
-      expect(resolveCategory('com.example.player', const AppInfo(label: 'Player', hint: 'audio')),
-          AppCategory.audio);
-      expect(resolveCategory('com.example.x', const AppInfo(label: 'X', hint: 'game')), AppCategory.game);
+      expect(
+        resolveCategory('com.example.player', const AppInfo(label: 'Player', hint: 'audio')),
+        AppCategory.audio,
+      );
+      expect(
+        resolveCategory('com.example.x', const AppInfo(label: 'X', hint: 'game')),
+        AppCategory.game,
+      );
       // Angabe des Entwicklers hat Vorrang vor der Rolle
-      expect(resolveCategory('com.example.x', const AppInfo(label: 'X', category: 2, hint: 'audio')),
-          AppCategory.video);
-      expect(resolveCategory('com.example.abc', const AppInfo(label: 'Wetter Pro')), AppCategory.tools);
-      expect(resolveCategory('com.example.abc', const AppInfo(label: 'Sparkasse Bank')), AppCategory.finance);
+      expect(
+        resolveCategory('com.example.x', const AppInfo(label: 'X', category: 2, hint: 'audio')),
+        AppCategory.video,
+      );
+      expect(
+        resolveCategory('com.example.abc', const AppInfo(label: 'Wetter Pro')),
+        AppCategory.tools,
+      );
+      expect(
+        resolveCategory('com.example.abc', const AppInfo(label: 'Sparkasse Bank')),
+        AppCategory.finance,
+      );
       // "tv" nur als eigenes Wort
-      expect(resolveCategory('com.example.abc', const AppInfo(label: 'Activity')), AppCategory.unknown);
-      expect(resolveCategory('com.example.abc', const AppInfo(label: 'Joyn TV')), AppCategory.video);
+      expect(
+        resolveCategory('com.example.abc', const AppInfo(label: 'Activity')),
+        AppCategory.unknown,
+      );
+      expect(
+        resolveCategory('com.example.abc', const AppInfo(label: 'Joyn TV')),
+        AppCategory.video,
+      );
     });
 
     test('bekannte App schlägt falsche Android-Angabe', () {

@@ -36,9 +36,14 @@ void main() {
   });
 
   test('Kategorie-Erfolge zählen Zeit pro Kategorie', () {
-    final p = evaluateAchievements(const AchievementInput(
-      categoryTime: {AppCategory.game: Duration(hours: 6), AppCategory.video: Duration(minutes: 30)},
-    ));
+    final p = evaluateAchievements(
+      const AchievementInput(
+        categoryTime: {
+          AppCategory.game: Duration(hours: 6),
+          AppCategory.video: Duration(minutes: 30),
+        },
+      ),
+    );
     AchievementProgress of(String id) => p.firstWhere((x) => x.def.id == id);
     expect(of('cat_game').tier, 2, reason: '1 h und 5 h');
     expect(of('cat_game').def.group, 'Kategorien');
@@ -113,8 +118,10 @@ void main() {
       expect(input.bestAppStreak, 2, reason: 'A an zwei Tagen in Folge');
       expect(input.maxNotificationsPerDay, 60);
       expect(input.totalApps, 2);
-      expect(input.categoryTime.values.fold(Duration.zero, (s, d) => s + d),
-          const Duration(hours: 4, minutes: 30));
+      expect(
+        input.categoryTime.values.fold(Duration.zero, (s, d) => s + d),
+        const Duration(hours: 4, minutes: 30),
+      );
 
       final first = await checkAchievements(db, android, t(2, 20));
       expect(first, greaterThan(3));

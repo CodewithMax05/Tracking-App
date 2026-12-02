@@ -138,6 +138,13 @@ Aktueller Stand (01.12.2026): **M0 bis M5 erledigt**, dazu Erfolge/Level, Benach
 - Live: `AppState(autoRefresh: 1 min)` sammelt jede Minute, solange die App offen und entsperrt ist (Timer stoppt bei `paused()`). Vorher änderten sich Erfolge/XP nur beim Öffnen oder Ziehen. In Tests aus (null).
 - Kategorie-Erfolge: 12 Stück (Gamer, Serienjunkie, Influencer, Plaudertasche, DJ, Surfer, Shopaholic, Nachrichten-Fuchs, Weltenbummler, Fotograf, Streber, Sportskanone), Stufen 1/5/20/50/200 h Zeit (aktiv + Medien) je Kategorie, `AchievementDef.group`, eigener Abschnitt auf der Erfolge-Seite. `allAchievementDefs` = allgemein + Kategorien.
 
+### Feinschliff 02.12.2026
+
+- Keine Überschrift-Zeile ("BILDSCHIRMZEIT" usw.) mehr über den Seitentiteln. Tab "Mehr" heißt jetzt "Einstellungen" (Zahnrad).
+- Zeitstrahl: Sitzungen mit ≤ 5 px Abstand werden zu einem Balken verbunden, Verlauf, Farbe pro App aus `chartPalette`, Hilfslinien bei 6/12/18 Uhr.
+- App-Liste sortiert über `SpringSelector` (Nutzung / Hintergrund / Öffnungen).
+- Jahresrückblick nur noch in der Jahresansicht und erst ab 30.12. des Jahres (`reviewAvailableFrom`), vorher gesperrte Karte mit Countdown. `reviewClock` ist in Tests ersetzbar.
+
 ## Code-Struktur
 
 - `packages/usage_collector/` – lokales Flutter-Plugin (Kotlin `UsageCollector.kt` + `UsageCollectorPlugin.kt`, `DatabaseKeyStore.kt`, `Notifier.kt`, `MediaListenerService.kt` + `MediaLog.kt`, Dart-Klasse `UsageCollector`, Modelle in `lib/src/models.dart`). Kanal: `com.codewithmax.usage_collector`.
