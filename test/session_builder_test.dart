@@ -262,6 +262,60 @@ void main() {
       );
     });
   });
+
+  group('Feldtest-Korrekturen', () {
+    test('Hintergrund: gleichzeitige Apps zählen einmal, nie mehr als der Tag', () {
+      final r = report([
+        ev('chatgpt', UsageEventType.foregroundServiceStart, at(0, 0), 'Voice'),
+        ev('auto', UsageEventType.foregroundServiceStart, at(0, 0), 'Car'),
+        ev('blitzer', UsageEventType.foregroundServiceStart, at(6, 0), 'Gps'),
+        ev('x', UsageEventType.configurationChange, at(12, 0)),
+        ev('x', UsageEventType.configurationChange, at(18, 0)),
+      ]);
+      // Pro App bis zu 24 h, zusammen aber nur einmal
+      expect(r.apps['chatgpt']!.foregroundService, const Duration(hours: 24));
+      expect(r.apps['auto']!.foregroundService, const Duration(hours: 24));
+      expect(r.backgroundTime, const Duration(hours: 24));
+    });
+
+    test('Chrome-Tab aus der Google-App zählt für Google (wie Wellbeing)', () {
+      const tab = 'org.chromium.chrome.browser.customtabs.CustomTabActivity';
+      final r = report([
+        ev('google', resumed, at(9, 0)),
+        ev('google', paused, at(9, 10)),
+        ev('chrome', resumed, at(9, 10), tab),
+        ev('chrome', paused, at(9, 40), tab),
+        ev('google', resumed, at(9, 40)),
+        ev('google', paused, at(9, 45)),
+        // normales Chrome bleibt Chrome
+        ev('chrome', resumed, at(10, 0), 'ChromeTabbedActivity'),
+        ev('chrome', paused, at(10, 5), 'ChromeTabbedActivity'),
+      ]);
+      expect(r.apps['google']!.active, const Duration(minutes: 45));
+      expect(r.apps['chrome']!.active, const Duration(minutes: 5));
+    });
+
+    test('Android Auto bei ausgeschaltetem Handy-Display zählt nicht als aktiv', () {
+      final r = report([
+        ev('android', UsageEventType.screenNonInteractive, at(8, 0)),
+        ev('auto', resumed, at(8, 1), 'CarActivity'),
+        ev('auto', UsageEventType.foregroundServiceStart, at(8, 1), 'CarService'),
+        ev('auto', paused, at(9, 0), 'CarActivity'),
+        ev('auto', UsageEventType.foregroundServiceStop, at(9, 0), 'CarService'),
+        ev('android', UsageEventType.screenInteractive, at(9, 5)),
+        ev('a', resumed, at(9, 5)),
+        ev('a', paused, at(9, 10)),
+      ]);
+      expect(r.apps['auto']?.active ?? Duration.zero, Duration.zero);
+      expect(r.apps['auto']!.foregroundService, const Duration(minutes: 59));
+      expect(r.appTime, const Duration(minutes: 5));
+    });
+
+    test('ohne Bildschirm-Events bleibt aktive Zeit erhalten', () {
+      final r = report([ev('a', resumed, at(10, 0)), ev('a', paused, at(10, 30))]);
+      expect(r.apps['a']!.active, const Duration(minutes: 30));
+    });
+  });
 }
 
 final day2 = DateTime(2026, 12, 2);

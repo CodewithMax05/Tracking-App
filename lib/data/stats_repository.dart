@@ -23,6 +23,7 @@ class StatsRepository {
             appTime: Duration(milliseconds: s.appTimeMs),
             screenOn: Duration(milliseconds: s.screenOnMs),
             unlocks: s.unlocks,
+            background: Duration(milliseconds: s.backgroundMs),
             hasData: true,
           )
         else

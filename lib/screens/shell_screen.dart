@@ -13,6 +13,7 @@ import 'insights_screen.dart';
 import 'lock_screen.dart';
 import 'more_screen.dart';
 import 'onboarding_screen.dart';
+import 'tour_screen.dart';
 
 /// Grundgerüst: prüft die Berechtigung, sammelt beim Öffnen neue Daten und
 /// zeigt die vier Bereiche mit schwebender Glas-Navigationsleiste (hochkant
@@ -64,6 +65,8 @@ class _ShellScreenState extends State<ShellScreen> with WidgetsBindingObserver {
           return OnboardingScreen(state: state);
         }
         if (state.locked) return LockScreen(state: state);
+        // Kurzer Rundgang einmal nach der Einrichtung
+        if (!state.tourDone) return TourScreen(onDone: state.finishTour);
         final wide = isWide(context);
         const items = [
           (Icons.space_dashboard_outlined, Icons.space_dashboard_rounded, 'Übersicht'),

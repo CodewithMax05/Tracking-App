@@ -213,6 +213,13 @@ class _MoreScreenState extends State<MoreScreen> {
         children: [
           _tile(
             context,
+            Icons.replay_rounded,
+            'Rundgang ansehen',
+            'Kurz zeigen, wo was in der App ist',
+            state.replayTour,
+          ),
+          _tile(
+            context,
             Icons.privacy_tip_outlined,
             'Datenschutz',
             'Welche Daten die App nutzt und wie sie geschützt sind',

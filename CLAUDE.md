@@ -164,6 +164,15 @@ Aktueller Stand (02.12.2026): **M0 bis M5 erledigt, M6 vorbereitet** (Signierung
 - Einstellungen öffnen über `SystemChannel.openGuided('usage'|'media')` in der MainActivity: `startActivityForResult` mit `package:`-URI (direkt bei der App), Toast-Hinweis, Polling 1×/s; sobald erteilt → `finishActivity()` schließt die Einstellungsseite, App ist wieder vorn. Hinweis: `startActivity` aus dem Plugin zum Zurückholen wird von Android blockiert ("Background activity launch blocked"), deshalb in der Activity.
 - Test-APK für Freunde: `flutter build apk --release --split-per-abi`, arm64-Datei verschicken (Ordner `test-apk/` ist gitignored), Anleitung in docs/RELEASE.md Abschnitt 0.
 
+### Feldtest-Korrekturen (02.12.2026, erster Test auf echtem Handy eines Freundes)
+
+- "Hintergrund" > 24 h: Die Summe über alle Apps zählte gleichzeitige Dienste mehrfach. Jetzt `UsageReport.backgroundTime` = Vereinigung aller Dienst-Sitzungen, gespeichert in `daily_stats.background_ms` (Schema 8, engineVersion 6). Pro App bleibt die eigene Dienstzeit.
+- Chrome/Google anders aufgeteilt als Wellbeing: Custom Tabs (`…customtabs.CustomTabActivity`, Firefox `ExternalAppBrowser…`) werden der App zugerechnet, die direkt davor pausiert wurde (≤ 10 s).
+- Android Auto als aktive Zeit: Sitzungen werden um bekannte Display-aus-Zeiten (Bildschirm aus → an) gekürzt. Ohne Bildschirm-Events bleibt alles erhalten.
+- Gesamtzeit weicht von Wellbeing ab: Wellbeing nennt "Bildschirmzeit" ohne Android Auto und rechnet Custom Tabs anders; kleine Rest-Abweichungen (Startbildschirm, < 1 s Sitzungen) bleiben.
+- Verlauf nur ~1 Woche: Android hält Roh-Events nur ca. 10 Tage. Ab Installation bleibt alles. Ältere Werte gibt es nur grob (Wochen-/Monats-Summen von Android), noch nicht eingebaut.
+- Rundgang (`tour_screen.dart`, 6 Karten) einmal nach der Einrichtung, Meta `tourDone`, erneut unter Einstellungen → "Rundgang ansehen".
+
 ## Code-Struktur
 
 - `packages/usage_collector/` – lokales Flutter-Plugin (Kotlin `UsageCollector.kt` + `UsageCollectorPlugin.kt`, `DatabaseKeyStore.kt`, `Notifier.kt`, `MediaListenerService.kt` + `MediaLog.kt`, Dart-Klasse `UsageCollector`, Modelle in `lib/src/models.dart`). Kanal: `com.codewithmax.usage_collector`.

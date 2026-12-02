@@ -53,7 +53,12 @@ void main() {
     tester.view.physicalSize = landscape ? const Size(2400, 1080) : const Size(1080, 2400);
     tester.view.devicePixelRatio = 2.75;
     addTearDown(tester.view.reset);
-    if (!onboarding) await tester.runAsync(() => db.setMeta('onboardingDone', '1'));
+    if (!onboarding) {
+      await tester.runAsync(() async {
+        await db.setMeta('onboardingDone', '1');
+        await db.setMeta('tourDone', '1');
+      });
+    }
     final state = AppState(db, collector: android, system: FakeSystem());
     await tester.pumpWidget(TrackingApp(state: state));
     // Datenbankzugriffe laufen echt asynchron
@@ -265,8 +270,21 @@ void main() {
     await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 500)));
     await tester.pump();
     await tester.pump(const Duration(seconds: 1));
+    // Rundgang: durchblättern bis "Fertig"
+    expect(find.text('Rundgang 1/6'), findsOneWidget);
+    for (var i = 0; i < 5; i++) {
+      await tester.tap(find.text('Weiter'));
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+    }
+    expect(find.text('Tipp: Widget'), findsOneWidget);
+    await tester.tap(find.text('Fertig'));
+    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 300)));
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
     expect(find.text('Heute'), findsWidgets);
     expect(await tester.runAsync(() => db.getMeta('onboardingDone')), '1');
+    expect(await tester.runAsync(() => db.getMeta('tourDone')), '1');
     expect(tester.takeException(), isNull);
   });
 }

@@ -75,12 +75,17 @@ class UsageReport {
   /// (z. B. Startbildschirm).
   final Duration appTime;
 
+  /// Zeit, in der mindestens eine App im Hintergrund lief (Dienst). Laufen
+  /// mehrere Apps gleichzeitig, zählt die Zeit nur einmal, höchstens 24 h.
+  final Duration backgroundTime;
+
   const UsageReport({
     required this.sessions,
     required this.apps,
     required this.screenOn,
     required this.unlocks,
     required this.appTime,
+    this.backgroundTime = Duration.zero,
   });
 }
 
@@ -155,6 +160,19 @@ EngineResult runEngine(
   var screenSeen = false;
   DateTime? lastEventTime;
 
+  // Zeiten mit sicher ausgeschaltetem Display (zwischen "Bildschirm aus" und
+  // "Bildschirm an"). Aktive Sitzungen darin zählen nicht, z. B. Android Auto,
+  // das auf dem Auto-Display läuft, während das Handy aus ist.
+  final screenOff = <TimeSpan>[];
+  DateTime? screenOffSince;
+
+  // Custom Tabs: Öffnet eine App einen Link im Browser-Tab (z. B. Google-App
+  // → Chrome-Tab), gehört die Zeit zur öffnenden App, wie bei Digital
+  // Wellbeing. Schlüssel: Browser-Paket/Klasse → öffnende App.
+  final tabOwner = <String, String>{};
+  String? lastPausedPkg;
+  DateTime? lastPausedAt;
+
   void closeActive(String pkg, DateTime t) {
     final since = activeSince.remove(pkg);
     openActivities.remove(pkg);
@@ -189,8 +207,19 @@ EngineResult runEngine(
   }
 
   for (final e in ordered) {
-    final pkg = e.package;
     final cls = e.className ?? '';
+    var pkg = e.package;
+    if (_isCustomTab(cls)) {
+      final key = '$pkg/$cls';
+      if (e.type == UsageEventType.activityResumed) {
+        final owner = lastPausedPkg;
+        final pausedAt = lastPausedAt;
+        final recent =
+            pausedAt != null && e.time.difference(pausedAt) <= const Duration(seconds: 10);
+        if (owner != null && owner != pkg && recent) tabOwner[key] = owner;
+      }
+      pkg = tabOwner[key] ?? pkg;
+    }
 
     // Lange Funkstille: Gerät lief in der Zwischenzeit nicht
     final last = lastEventTime;
@@ -212,6 +241,10 @@ EngineResult runEngine(
 
       case UsageEventType.activityPaused:
       case UsageEventType.activityStopped:
+        if (e.type == UsageEventType.activityPaused) {
+          lastPausedPkg = pkg;
+          lastPausedAt = e.time;
+        }
         final open = openActivities[pkg];
         if (open != null && open.remove(cls)) {
           if (open.isEmpty) closeActive(pkg, e.time);
@@ -248,11 +281,15 @@ EngineResult runEngine(
       case UsageEventType.screenInteractive:
         screenOnSince ??= e.time;
         screenSeen = true;
+        final off = screenOffSince;
+        if (off != null && e.time.isAfter(off)) screenOff.add(TimeSpan(off, e.time));
+        screenOffSince = null;
 
       case UsageEventType.screenNonInteractive:
         if (screenOnSince == null && !screenSeen) screenOnSince = streamStart;
         closeScreen(e.time);
         screenSeen = true;
+        screenOffSince ??= e.time;
         // Sicherheitsnetz: Fehlt ein PAUSED, beendet "Bildschirm aus" alles
         closeAllActive(e.time);
 
@@ -260,6 +297,7 @@ EngineResult runEngine(
         closeAllActive(e.time);
         closeAllServices(e.time);
         closeScreen(e.time);
+        screenOffSince = null;
 
       case UsageEventType.deviceStartup:
         // Kam vorher kein "Gerät aus" (Absturz, Akku leer), wissen wir nur,
@@ -269,6 +307,9 @@ EngineResult runEngine(
         closeAllServices(t);
         closeScreen(t);
         openActivities.clear();
+        final off = screenOffSince;
+        if (off != null && t.isAfter(off)) screenOff.add(TimeSpan(off, t));
+        screenOffSince = null;
 
       case UsageEventType.keyguardHidden:
         unlocks.add(e.time);
@@ -283,13 +324,38 @@ EngineResult runEngine(
   closeAllActive(streamEnd);
   closeAllServices(streamEnd);
   closeScreen(streamEnd);
+  final offEnd = screenOffSince;
+  if (offEnd != null && streamEnd.isAfter(offEnd)) screenOff.add(TimeSpan(offEnd, streamEnd));
 
-  final sessions = _merge(
-    raw,
-    mergeGap,
-  ).where((s) => s.type != SessionType.active || s.duration >= minActive).toList();
+  final sessions = _merge([
+    for (final s in raw)
+      if (s.type == SessionType.active) ..._subtract(s, screenOff) else s,
+  ], mergeGap).where((s) => s.type != SessionType.active || s.duration >= minActive).toList();
 
   return EngineResult(sessions, screenOn, unlocks, notifications);
+}
+
+/// Browser-Tabs, die eine andere App öffnet (Chrome, Firefox, Samsung,
+/// Edge, Brave nutzen ähnliche Klassennamen).
+bool _isCustomTab(String className) {
+  final c = className.toLowerCase();
+  return c.contains('customtab') || c.contains('externalappbrowser');
+}
+
+/// Schneidet die Zeiten [cuts] aus einer Sitzung heraus.
+List<Session> _subtract(Session s, List<TimeSpan> cuts) {
+  var parts = [s];
+  for (final cut in cuts) {
+    if (!cut.end.isAfter(s.start) || !cut.start.isBefore(s.end)) continue;
+    parts = [
+      for (final p in parts) ...[
+        if (cut.start.isAfter(p.start) && cut.start.isBefore(p.end)) p.copyWith(end: cut.start),
+        if (cut.end.isAfter(p.start) && cut.end.isBefore(p.end)) p.copyWith(start: cut.end),
+        if (!cut.end.isAfter(p.start) || !cut.start.isBefore(p.end)) p,
+      ],
+    ];
+  }
+  return parts.where((p) => p.end.isAfter(p.start)).toList();
 }
 
 String _pkgOf(String serviceKey) => serviceKey.substring(0, serviceKey.indexOf('/'));
@@ -380,12 +446,19 @@ UsageReport summarize(
         .map((s) => TimeSpan(s.start, s.end)),
   );
 
+  final backgroundTime = unionDuration(
+    sessions
+        .where((s) => s.type == SessionType.foregroundService)
+        .map((s) => TimeSpan(s.start, s.end)),
+  );
+
   return UsageReport(
     sessions: sessions,
     apps: apps,
     screenOn: screenOn,
     unlocks: unlocks,
     appTime: appTime,
+    backgroundTime: backgroundTime,
   );
 }
 

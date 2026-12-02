@@ -85,6 +85,10 @@ class DailyStats extends Table {
   IntColumn get appTimeMs => integer()();
   IntColumn get unlocks => integer()();
 
+  /// Hintergrund-Zeit aller Apps, gleichzeitige Dienste einfach gezählt
+  /// (seit Schema 8)
+  IntColumn get backgroundMs => integer().withDefault(const Constant(0))();
+
   /// Wann berechnet (ms seit 1970)
   IntColumn get computedAt => integer()();
 
@@ -184,9 +188,9 @@ class AppDatabase extends _$AppDatabase {
   /// den Schritt ergänzen. 1 = M1, 2 = M2 (Sitzungen, Tageswerte, Launcher),
   /// 3 = M4 (Tageslimits), 4 = M5 (Medien, Datenvolumen),
   /// 5 = Benachrichtigungen und Erfolge, 6 = eigene Kategorien,
-  /// 7 = Rollen-Hinweis für Kategorien.
+  /// 7 = Rollen-Hinweis für Kategorien, 8 = Hintergrund-Zeit pro Tag.
   @override
-  int get schemaVersion => 7;
+  int get schemaVersion => 8;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -219,6 +223,9 @@ class AppDatabase extends _$AppDatabase {
         await m.addColumn(apps, apps.hint);
         // App-Infos neu holen, damit der Hinweis gefüllt wird
         await delete(apps).go();
+      }
+      if (from < 8) {
+        await m.addColumn(dailyStats, dailyStats.backgroundMs);
       }
     },
     beforeOpen: (details) async {

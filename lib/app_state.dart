@@ -60,6 +60,9 @@ class AppState extends ChangeNotifier {
   /// Einrichtung beim ersten Start abgeschlossen?
   bool onboardingDone = false;
 
+  /// Rundgang nach der Einrichtung gesehen?
+  bool tourDone = true;
+
   bool lockEnabled = false;
   bool locked = false;
   bool _lockLoaded = false;
@@ -129,6 +132,8 @@ class AppState extends ChangeNotifier {
     if (!_lockLoaded) {
       _lockLoaded = true;
       onboardingDone = await db.getMeta('onboardingDone') == '1';
+      // Wer die Einrichtung schon vor dem Rundgang-Update hatte, sieht ihn einmal
+      tourDone = await db.getMeta('tourDone') == '1';
       lockEnabled = await db.getMeta('appLock') == '1';
       final delay = int.tryParse(await db.getMeta('appLockDelay') ?? '');
       // Nur bekannte Werte übernehmen (früher gab es auch "Sofort")
@@ -317,8 +322,21 @@ class AppState extends ChangeNotifier {
   Future<void> finishOnboarding() async {
     await db.setMeta('onboardingDone', '1');
     onboardingDone = true;
+    tourDone = await db.getMeta('tourDone') == '1';
     notifyListeners();
     await refresh();
+  }
+
+  Future<void> finishTour() async {
+    await db.setMeta('tourDone', '1');
+    tourDone = true;
+    notifyListeners();
+  }
+
+  /// Rundgang erneut zeigen (Einstellungen).
+  void replayTour() {
+    tourDone = false;
+    notifyListeners();
   }
 
   /// Tageslimit setzen (null = entfernen). [totalLimitKey] = alle Apps.

@@ -1721,6 +1721,16 @@ class $DailyStatsTable extends DailyStats with TableInfo<$DailyStatsTable, Daily
     type: DriftSqlType.int,
     requiredDuringInsert: true,
   );
+  static const VerificationMeta _backgroundMsMeta = const VerificationMeta('backgroundMs');
+  @override
+  late final GeneratedColumn<int> backgroundMs = GeneratedColumn<int>(
+    'background_ms',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(0),
+  );
   static const VerificationMeta _computedAtMeta = const VerificationMeta('computedAt');
   @override
   late final GeneratedColumn<int> computedAt = GeneratedColumn<int>(
@@ -1731,7 +1741,14 @@ class $DailyStatsTable extends DailyStats with TableInfo<$DailyStatsTable, Daily
     requiredDuringInsert: true,
   );
   @override
-  List<GeneratedColumn> get $columns => [dayKey, screenOnMs, appTimeMs, unlocks, computedAt];
+  List<GeneratedColumn> get $columns => [
+    dayKey,
+    screenOnMs,
+    appTimeMs,
+    unlocks,
+    backgroundMs,
+    computedAt,
+  ];
   @override
   String get aliasedName => _alias ?? actualTableName;
   @override
@@ -1768,6 +1785,12 @@ class $DailyStatsTable extends DailyStats with TableInfo<$DailyStatsTable, Daily
     } else if (isInserting) {
       context.missing(_unlocksMeta);
     }
+    if (data.containsKey('background_ms')) {
+      context.handle(
+        _backgroundMsMeta,
+        backgroundMs.isAcceptableOrUnknown(data['background_ms']!, _backgroundMsMeta),
+      );
+    }
     if (data.containsKey('computed_at')) {
       context.handle(
         _computedAtMeta,
@@ -1801,6 +1824,10 @@ class $DailyStatsTable extends DailyStats with TableInfo<$DailyStatsTable, Daily
         DriftSqlType.int,
         data['${effectivePrefix}unlocks'],
       )!,
+      backgroundMs: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}background_ms'],
+      )!,
       computedAt: attachedDatabase.typeMapping.read(
         DriftSqlType.int,
         data['${effectivePrefix}computed_at'],
@@ -1822,6 +1849,10 @@ class DailyStat extends DataClass implements Insertable<DailyStat> {
   final int appTimeMs;
   final int unlocks;
 
+  /// Hintergrund-Zeit aller Apps, gleichzeitige Dienste einfach gezählt
+  /// (seit Schema 8)
+  final int backgroundMs;
+
   /// Wann berechnet (ms seit 1970)
   final int computedAt;
   const DailyStat({
@@ -1829,6 +1860,7 @@ class DailyStat extends DataClass implements Insertable<DailyStat> {
     required this.screenOnMs,
     required this.appTimeMs,
     required this.unlocks,
+    required this.backgroundMs,
     required this.computedAt,
   });
   @override
@@ -1838,6 +1870,7 @@ class DailyStat extends DataClass implements Insertable<DailyStat> {
     map['screen_on_ms'] = Variable<int>(screenOnMs);
     map['app_time_ms'] = Variable<int>(appTimeMs);
     map['unlocks'] = Variable<int>(unlocks);
+    map['background_ms'] = Variable<int>(backgroundMs);
     map['computed_at'] = Variable<int>(computedAt);
     return map;
   }
@@ -1848,6 +1881,7 @@ class DailyStat extends DataClass implements Insertable<DailyStat> {
       screenOnMs: Value(screenOnMs),
       appTimeMs: Value(appTimeMs),
       unlocks: Value(unlocks),
+      backgroundMs: Value(backgroundMs),
       computedAt: Value(computedAt),
     );
   }
@@ -1859,6 +1893,7 @@ class DailyStat extends DataClass implements Insertable<DailyStat> {
       screenOnMs: serializer.fromJson<int>(json['screenOnMs']),
       appTimeMs: serializer.fromJson<int>(json['appTimeMs']),
       unlocks: serializer.fromJson<int>(json['unlocks']),
+      backgroundMs: serializer.fromJson<int>(json['backgroundMs']),
       computedAt: serializer.fromJson<int>(json['computedAt']),
     );
   }
@@ -1870,6 +1905,7 @@ class DailyStat extends DataClass implements Insertable<DailyStat> {
       'screenOnMs': serializer.toJson<int>(screenOnMs),
       'appTimeMs': serializer.toJson<int>(appTimeMs),
       'unlocks': serializer.toJson<int>(unlocks),
+      'backgroundMs': serializer.toJson<int>(backgroundMs),
       'computedAt': serializer.toJson<int>(computedAt),
     };
   }
@@ -1879,12 +1915,14 @@ class DailyStat extends DataClass implements Insertable<DailyStat> {
     int? screenOnMs,
     int? appTimeMs,
     int? unlocks,
+    int? backgroundMs,
     int? computedAt,
   }) => DailyStat(
     dayKey: dayKey ?? this.dayKey,
     screenOnMs: screenOnMs ?? this.screenOnMs,
     appTimeMs: appTimeMs ?? this.appTimeMs,
     unlocks: unlocks ?? this.unlocks,
+    backgroundMs: backgroundMs ?? this.backgroundMs,
     computedAt: computedAt ?? this.computedAt,
   );
   DailyStat copyWithCompanion(DailyStatsCompanion data) {
@@ -1893,6 +1931,7 @@ class DailyStat extends DataClass implements Insertable<DailyStat> {
       screenOnMs: data.screenOnMs.present ? data.screenOnMs.value : this.screenOnMs,
       appTimeMs: data.appTimeMs.present ? data.appTimeMs.value : this.appTimeMs,
       unlocks: data.unlocks.present ? data.unlocks.value : this.unlocks,
+      backgroundMs: data.backgroundMs.present ? data.backgroundMs.value : this.backgroundMs,
       computedAt: data.computedAt.present ? data.computedAt.value : this.computedAt,
     );
   }
@@ -1904,13 +1943,14 @@ class DailyStat extends DataClass implements Insertable<DailyStat> {
           ..write('screenOnMs: $screenOnMs, ')
           ..write('appTimeMs: $appTimeMs, ')
           ..write('unlocks: $unlocks, ')
+          ..write('backgroundMs: $backgroundMs, ')
           ..write('computedAt: $computedAt')
           ..write(')'))
         .toString();
   }
 
   @override
-  int get hashCode => Object.hash(dayKey, screenOnMs, appTimeMs, unlocks, computedAt);
+  int get hashCode => Object.hash(dayKey, screenOnMs, appTimeMs, unlocks, backgroundMs, computedAt);
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
@@ -1919,6 +1959,7 @@ class DailyStat extends DataClass implements Insertable<DailyStat> {
           other.screenOnMs == this.screenOnMs &&
           other.appTimeMs == this.appTimeMs &&
           other.unlocks == this.unlocks &&
+          other.backgroundMs == this.backgroundMs &&
           other.computedAt == this.computedAt);
 }
 
@@ -1927,12 +1968,14 @@ class DailyStatsCompanion extends UpdateCompanion<DailyStat> {
   final Value<int> screenOnMs;
   final Value<int> appTimeMs;
   final Value<int> unlocks;
+  final Value<int> backgroundMs;
   final Value<int> computedAt;
   const DailyStatsCompanion({
     this.dayKey = const Value.absent(),
     this.screenOnMs = const Value.absent(),
     this.appTimeMs = const Value.absent(),
     this.unlocks = const Value.absent(),
+    this.backgroundMs = const Value.absent(),
     this.computedAt = const Value.absent(),
   });
   DailyStatsCompanion.insert({
@@ -1940,6 +1983,7 @@ class DailyStatsCompanion extends UpdateCompanion<DailyStat> {
     required int screenOnMs,
     required int appTimeMs,
     required int unlocks,
+    this.backgroundMs = const Value.absent(),
     required int computedAt,
   }) : screenOnMs = Value(screenOnMs),
        appTimeMs = Value(appTimeMs),
@@ -1950,6 +1994,7 @@ class DailyStatsCompanion extends UpdateCompanion<DailyStat> {
     Expression<int>? screenOnMs,
     Expression<int>? appTimeMs,
     Expression<int>? unlocks,
+    Expression<int>? backgroundMs,
     Expression<int>? computedAt,
   }) {
     return RawValuesInsertable({
@@ -1957,6 +2002,7 @@ class DailyStatsCompanion extends UpdateCompanion<DailyStat> {
       if (screenOnMs != null) 'screen_on_ms': screenOnMs,
       if (appTimeMs != null) 'app_time_ms': appTimeMs,
       if (unlocks != null) 'unlocks': unlocks,
+      if (backgroundMs != null) 'background_ms': backgroundMs,
       if (computedAt != null) 'computed_at': computedAt,
     });
   }
@@ -1966,6 +2012,7 @@ class DailyStatsCompanion extends UpdateCompanion<DailyStat> {
     Value<int>? screenOnMs,
     Value<int>? appTimeMs,
     Value<int>? unlocks,
+    Value<int>? backgroundMs,
     Value<int>? computedAt,
   }) {
     return DailyStatsCompanion(
@@ -1973,6 +2020,7 @@ class DailyStatsCompanion extends UpdateCompanion<DailyStat> {
       screenOnMs: screenOnMs ?? this.screenOnMs,
       appTimeMs: appTimeMs ?? this.appTimeMs,
       unlocks: unlocks ?? this.unlocks,
+      backgroundMs: backgroundMs ?? this.backgroundMs,
       computedAt: computedAt ?? this.computedAt,
     );
   }
@@ -1992,6 +2040,9 @@ class DailyStatsCompanion extends UpdateCompanion<DailyStat> {
     if (unlocks.present) {
       map['unlocks'] = Variable<int>(unlocks.value);
     }
+    if (backgroundMs.present) {
+      map['background_ms'] = Variable<int>(backgroundMs.value);
+    }
     if (computedAt.present) {
       map['computed_at'] = Variable<int>(computedAt.value);
     }
@@ -2005,6 +2056,7 @@ class DailyStatsCompanion extends UpdateCompanion<DailyStat> {
           ..write('screenOnMs: $screenOnMs, ')
           ..write('appTimeMs: $appTimeMs, ')
           ..write('unlocks: $unlocks, ')
+          ..write('backgroundMs: $backgroundMs, ')
           ..write('computedAt: $computedAt')
           ..write(')'))
         .toString();
@@ -3894,6 +3946,7 @@ typedef $$DailyStatsTableCreateCompanionBuilder = DailyStatsCompanion Function({
   required int screenOnMs,
   required int appTimeMs,
   required int unlocks,
+  Value<int> backgroundMs,
   required int computedAt,
 });
 typedef $$DailyStatsTableUpdateCompanionBuilder = DailyStatsCompanion Function({
@@ -3901,6 +3954,7 @@ typedef $$DailyStatsTableUpdateCompanionBuilder = DailyStatsCompanion Function({
   Value<int> screenOnMs,
   Value<int> appTimeMs,
   Value<int> unlocks,
+  Value<int> backgroundMs,
   Value<int> computedAt,
 });
 
@@ -3923,6 +3977,9 @@ class $$DailyStatsTableFilterComposer extends Composer<_$AppDatabase, $DailyStat
 
   ColumnFilters<int> get unlocks =>
       $composableBuilder(column: $table.unlocks, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<int> get backgroundMs =>
+      $composableBuilder(column: $table.backgroundMs, builder: (column) => ColumnFilters(column));
 
   ColumnFilters<int> get computedAt =>
       $composableBuilder(column: $table.computedAt, builder: (column) => ColumnFilters(column));
@@ -3948,6 +4005,9 @@ class $$DailyStatsTableOrderingComposer extends Composer<_$AppDatabase, $DailySt
   ColumnOrderings<int> get unlocks =>
       $composableBuilder(column: $table.unlocks, builder: (column) => ColumnOrderings(column));
 
+  ColumnOrderings<int> get backgroundMs =>
+      $composableBuilder(column: $table.backgroundMs, builder: (column) => ColumnOrderings(column));
+
   ColumnOrderings<int> get computedAt =>
       $composableBuilder(column: $table.computedAt, builder: (column) => ColumnOrderings(column));
 }
@@ -3971,6 +4031,9 @@ class $$DailyStatsTableAnnotationComposer extends Composer<_$AppDatabase, $Daily
 
   GeneratedColumn<int> get unlocks =>
       $composableBuilder(column: $table.unlocks, builder: (column) => column);
+
+  GeneratedColumn<int> get backgroundMs =>
+      $composableBuilder(column: $table.backgroundMs, builder: (column) => column);
 
   GeneratedColumn<int> get computedAt =>
       $composableBuilder(column: $table.computedAt, builder: (column) => column);
@@ -4006,12 +4069,14 @@ class $$DailyStatsTableTableManager
                 Value<int> screenOnMs = const Value.absent(),
                 Value<int> appTimeMs = const Value.absent(),
                 Value<int> unlocks = const Value.absent(),
+                Value<int> backgroundMs = const Value.absent(),
                 Value<int> computedAt = const Value.absent(),
               }) => DailyStatsCompanion(
                 dayKey: dayKey,
                 screenOnMs: screenOnMs,
                 appTimeMs: appTimeMs,
                 unlocks: unlocks,
+                backgroundMs: backgroundMs,
                 computedAt: computedAt,
               ),
           createCompanionCallback:
@@ -4020,12 +4085,14 @@ class $$DailyStatsTableTableManager
                 required int screenOnMs,
                 required int appTimeMs,
                 required int unlocks,
+                Value<int> backgroundMs = const Value.absent(),
                 required int computedAt,
               }) => DailyStatsCompanion.insert(
                 dayKey: dayKey,
                 screenOnMs: screenOnMs,
                 appTimeMs: appTimeMs,
                 unlocks: unlocks,
+                backgroundMs: backgroundMs,
                 computedAt: computedAt,
               ),
           withReferenceMapper: (p0) => p0

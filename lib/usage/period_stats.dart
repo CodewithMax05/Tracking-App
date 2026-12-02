@@ -8,6 +8,9 @@ class DayTotal {
   final Duration screenOn;
   final int unlocks;
 
+  /// Hintergrund-Zeit (gleichzeitige Apps einfach gezählt)
+  final Duration background;
+
   /// false = für diesen Tag gibt es (noch) keine Daten
   final bool hasData;
 
@@ -16,6 +19,7 @@ class DayTotal {
     this.appTime = Duration.zero,
     this.screenOn = Duration.zero,
     this.unlocks = 0,
+    this.background = Duration.zero,
     this.hasData = false,
   });
 }
@@ -120,6 +124,9 @@ class PeriodData {
 
   Duration get activeTotal => apps.fold(Duration.zero, (s, a) => s + a.active);
   Duration get serviceTotal => apps.fold(Duration.zero, (s, a) => s + a.service);
+
+  /// Hintergrund-Zeit ohne Doppelzählung gleichzeitiger Apps.
+  Duration get backgroundTotal => days.fold(Duration.zero, (s, d) => s + d.background);
 
   /// Kleinster Vergleichswert, ab dem eine Veränderung angezeigt wird.
   static const minCompare = Duration(minutes: 5);

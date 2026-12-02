@@ -18,7 +18,7 @@ class DailyAggregator {
 
   /// Bei jeder Änderung an der Rechenlogik (Session-Engine, Aggregation)
   /// erhöhen. Dann werden beim nächsten Lauf alle Tage neu berechnet.
-  static const engineVersion = 5;
+  static const engineVersion = 6;
 
   DailyAggregator(this.db);
 
@@ -61,6 +61,7 @@ class DailyAggregator {
         screenOnMs: report.screenOn.inMilliseconds,
         appTimeMs: report.appTime.inMilliseconds,
         unlocks: report.unlocks,
+        backgroundMs: Value(report.backgroundTime.inMilliseconds),
         computedAt: now.millisecondsSinceEpoch,
       ),
       perApp: [

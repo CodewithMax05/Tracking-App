@@ -822,7 +822,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
     final theme = Theme.of(context);
     final c = theme.colorScheme;
     final active = apps.fold(Duration.zero, (s, a) => s + a.active);
-    final service = apps.fold(Duration.zero, (s, a) => s + a.service);
+    // Gleichzeitig laufende Apps zählen einmal (sonst > 24 h am Tag)
+    final service = data.backgroundTotal;
     final total = active + service;
     final f = total == Duration.zero ? 0.5 : active.inSeconds / total.inSeconds;
     final media = apps.fold(Duration.zero, (s, a) => s + a.media);
@@ -924,7 +925,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
           Text(
             topService.isEmpty
                 ? 'Keine App lief mit Hintergrund-Dienst (z. B. Musik, Navigation).'
-                : 'Hintergrund vor allem: ${topService.take(3).map((a) => state.label(a.package)).join(', ')}',
+                : 'Hintergrund vor allem: ${topService.take(3).map((a) => '${state.label(a.package)} ${formatCompact(a.service)}').join(', ')}. '
+                      'Laufen mehrere Apps gleichzeitig, zählt die Zeit oben nur einmal.',
             style: theme.textTheme.bodySmall!.copyWith(color: c.onSurfaceVariant),
           ),
           const SizedBox(height: 10),
