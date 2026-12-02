@@ -55,8 +55,7 @@ class UsageCollector {
 
   /// Schlüssel für die verschlüsselte Datenbank (Hex, 64 Zeichen). Liegt
   /// geschützt durch den Android-Keystore, siehe DatabaseKeyStore.kt.
-  Future<String> databaseKey() async =>
-      (await _channel.invokeMethod<String>('databaseKey'))!;
+  Future<String> databaseKey() async => (await _channel.invokeMethod<String>('databaseKey'))!;
 
   /// Darf die App Benachrichtigungen zeigen?
   Future<bool> notificationsEnabled() async =>
@@ -68,10 +67,10 @@ class UsageCollector {
 
   /// Datenvolumen pro App und Netz im Zeitraum [start, end).
   Future<List<NetworkUsage>> networkUsage(DateTime start, DateTime end) async {
-    final raw = await _channel.invokeListMethod<Map<dynamic, dynamic>>(
-      'networkUsage',
-      {'start': start.millisecondsSinceEpoch, 'end': end.millisecondsSinceEpoch},
-    );
+    final raw = await _channel.invokeListMethod<Map<dynamic, dynamic>>('networkUsage', {
+      'start': start.millisecondsSinceEpoch,
+      'end': end.millisecondsSinceEpoch,
+    });
     return (raw ?? []).map(NetworkUsage.fromMap).toList();
   }
 
@@ -87,4 +86,19 @@ class UsageCollector {
       await _channel.invokeMethod<bool>('mediaAccessGranted') ?? false;
 
   Future<void> openMediaAccessSettings() => _channel.invokeMethod('openMediaAccessSettings');
+
+  /// Neuen Stand für das Homescreen-Widget (nur was es anzeigt).
+  Future<void> updateWidget({
+    required int dayKey,
+    required String time,
+    required int level,
+    required int progress,
+    String? sub,
+  }) => _channel.invokeMethod('updateWidget', {
+    'dayKey': dayKey,
+    'time': time,
+    'level': level,
+    'progress': progress,
+    'sub': sub,
+  });
 }

@@ -84,6 +84,16 @@ class UsageCollectorPlugin : FlutterPlugin, MethodChannel.MethodCallHandler {
                 collector.openMediaAccessSettings()
                 result.success(null)
             }
+            "updateWidget" -> {
+                collector.updateWidget(
+                    call.argument<Number>("dayKey")?.toInt() ?: 0,
+                    call.argument<String>("time") ?: "",
+                    call.argument<Number>("level")?.toInt() ?: 1,
+                    call.argument<Number>("progress")?.toInt() ?: 0,
+                    call.argument<String>("sub"),
+                )
+                result.success(null)
+            }
             "databaseKey" -> runInBackground(result) { keyStore.databaseKey() }
             "notificationsEnabled" -> result.success(notifier.enabled())
             "showNotification" -> {

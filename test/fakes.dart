@@ -58,6 +58,23 @@ class FakeCollector implements UsageCollector {
   @override
   Future<void> openMediaAccessSettings() async {}
 
+  final List<Map<String, Object?>> widgetUpdates = [];
+
+  @override
+  Future<void> updateWidget({
+    required int dayKey,
+    required String time,
+    required int level,
+    required int progress,
+    String? sub,
+  }) async => widgetUpdates.add({
+    'dayKey': dayKey,
+    'time': time,
+    'level': level,
+    'progress': progress,
+    'sub': sub,
+  });
+
   @override
   Future<bool> notificationsEnabled() async => notificationsOn;
 

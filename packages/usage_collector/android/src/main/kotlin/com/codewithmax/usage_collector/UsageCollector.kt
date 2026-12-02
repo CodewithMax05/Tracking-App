@@ -1,6 +1,7 @@
 package com.codewithmax.usage_collector
 
 import android.app.AppOpsManager
+import android.appwidget.AppWidgetManager
 import android.app.usage.NetworkStats
 import android.app.usage.NetworkStatsManager
 import android.app.usage.UsageEvents
@@ -273,5 +274,29 @@ class UsageCollector(private val context: Context) {
             Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)
         }
         context.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+    }
+
+    /**
+     * Neuen Stand für das Homescreen-Widget speichern und alle Widgets der
+     * App neu zeichnen lassen. Gespeichert wird nur, was das Widget ohnehin
+     * sichtbar anzeigt.
+     */
+    fun updateWidget(dayKey: Int, time: String, level: Int, progress: Int, sub: String?) {
+        context.getSharedPreferences("widget", Context.MODE_PRIVATE).edit()
+            .putInt("dayKey", dayKey)
+            .putString("time", time)
+            .putInt("level", level)
+            .putInt("progress", progress)
+            .putString("sub", sub)
+            .apply()
+        val awm = AppWidgetManager.getInstance(context)
+        for (provider in awm.getInstalledProvidersForPackage(context.packageName, null)) {
+            val ids = awm.getAppWidgetIds(provider.provider)
+            if (ids.isEmpty()) continue
+            val intent = Intent(AppWidgetManager.ACTION_APPWIDGET_UPDATE)
+                .setComponent(provider.provider)
+                .putExtra(AppWidgetManager.EXTRA_APPWIDGET_IDS, ids)
+            context.sendBroadcast(intent)
+        }
     }
 }

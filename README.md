@@ -18,6 +18,10 @@ Flutter-App, die belohnt und erfasst, wie viel Zeit man in welcher App verbringt
 |---|---|---|
 | ![Zeitleiste](docs/screenshots/zeitleiste.png) | ![Rückblick](docs/screenshots/rueckblick_nr1.png) | ![Ende](docs/screenshots/rueckblick_ende.png) |
 
+| Widget | Willkommen |
+|---|---|
+| ![Widget](docs/screenshots/widget.png) | ![Onboarding](docs/screenshots/onboarding.png) |
+
 ![Quermodus](docs/screenshots/m4_quermodus.png)
 
 ## Datenschutz und Sicherheit
@@ -28,6 +32,8 @@ Flutter-App, die belohnt und erfasst, wie viel Zeit man in welcher App verbringt
 - Medien und Benachrichtigungen: gespeichert wird nur App und Zeitpunkt, nie Inhalte
 
 ## Doku
+
+- [Release-Anleitung](docs/RELEASE.md), [Play-Store-Texte](docs/PLAY_STORE.md), [Datenschutz](docs/DATENSCHUTZ.md)
 
 - [Konzept (Markdown)](docs/KONZEPT.md)
 - [Konzept (PDF)](docs/Konzept_Tracking-App.pdf)

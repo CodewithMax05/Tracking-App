@@ -57,19 +57,14 @@ class UsageEvent {
   final int type;
   final DateTime time;
 
-  const UsageEvent({
-    required this.package,
-    required this.type,
-    required this.time,
-    this.className,
-  });
+  const UsageEvent({required this.package, required this.type, required this.time, this.className});
 
   factory UsageEvent.fromMap(Map<dynamic, dynamic> m) => UsageEvent(
-        package: m['package'] as String,
-        className: m['className'] as String?,
-        type: m['type'] as int,
-        time: DateTime.fromMillisecondsSinceEpoch((m['timestamp'] as num).toInt()),
-      );
+    package: m['package'] as String,
+    className: m['className'] as String?,
+    type: m['type'] as int,
+    time: DateTime.fromMillisecondsSinceEpoch((m['timestamp'] as num).toInt()),
+  );
 
   @override
   String toString() => '${time.toIso8601String()} $package ${UsageEventType.name(type)}';
@@ -89,15 +84,14 @@ class AggregatedUsage {
     this.foregroundService,
   });
 
-  static Duration? _ms(Object? v) =>
-      v == null ? null : Duration(milliseconds: (v as num).toInt());
+  static Duration? _ms(Object? v) => v == null ? null : Duration(milliseconds: (v as num).toInt());
 
   factory AggregatedUsage.fromMap(Map<dynamic, dynamic> m) => AggregatedUsage(
-        package: m['package'] as String,
-        foreground: _ms(m['foregroundMs'])!,
-        visible: _ms(m['visibleMs']),
-        foregroundService: _ms(m['foregroundServiceMs']),
-      );
+    package: m['package'] as String,
+    foreground: _ms(m['foregroundMs'])!,
+    visible: _ms(m['visibleMs']),
+    foregroundService: _ms(m['foregroundServiceMs']),
+  );
 }
 
 class AppInfo {
@@ -121,12 +115,12 @@ class AppInfo {
   });
 
   factory AppInfo.fromMap(Map<dynamic, dynamic> m) => AppInfo(
-        label: m['label'] as String,
-        category: (m['category'] as num?)?.toInt() ?? -1,
-        isSystem: m['isSystem'] as bool? ?? false,
-        isLauncher: m['isLauncher'] as bool? ?? false,
-        hint: m['hint'] as String?,
-      );
+    label: m['label'] as String,
+    category: (m['category'] as num?)?.toInt() ?? -1,
+    isSystem: m['isSystem'] as bool? ?? false,
+    isLauncher: m['isLauncher'] as bool? ?? false,
+    hint: m['hint'] as String?,
+  );
 }
 
 /// Datenvolumen einer App in einem Netz (Bytes).
@@ -147,13 +141,13 @@ class NetworkUsage {
   });
 
   factory NetworkUsage.fromMap(Map<dynamic, dynamic> m) => NetworkUsage(
-        package: m['package'] as String,
-        network: m['network'] as String,
-        fgRx: (m['fgRx'] as num?)?.toInt() ?? 0,
-        fgTx: (m['fgTx'] as num?)?.toInt() ?? 0,
-        bgRx: (m['bgRx'] as num?)?.toInt() ?? 0,
-        bgTx: (m['bgTx'] as num?)?.toInt() ?? 0,
-      );
+    package: m['package'] as String,
+    network: m['network'] as String,
+    fgRx: (m['fgRx'] as num?)?.toInt() ?? 0,
+    fgTx: (m['fgTx'] as num?)?.toInt() ?? 0,
+    bgRx: (m['bgRx'] as num?)?.toInt() ?? 0,
+    bgTx: (m['bgTx'] as num?)?.toInt() ?? 0,
+  );
 
   int get total => fgRx + fgTx + bgRx + bgTx;
 }

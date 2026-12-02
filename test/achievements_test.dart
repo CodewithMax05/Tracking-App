@@ -133,6 +133,14 @@ void main() {
       expect(data.unlockedTiers, first);
       expect(data.recent, isNotEmpty);
       expect(data.xp, 270 + 50 * first);
+
+      // Widget bekommt App-Zeit des Tages, Level und Nr. 1
+      await updateHomeWidget(db, android, t(2, 20));
+      final w = android.widgetUpdates.single;
+      expect(w['dayKey'], 20261202);
+      expect(w['time'], '1 h');
+      expect(w['sub'], 'Nr. 1: Label a');
+      expect(w['level'], data.level.$1);
     });
   });
 }

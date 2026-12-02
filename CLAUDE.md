@@ -40,7 +40,7 @@ Kurzfassung für Claude. Ausführliches Konzept: `docs/KONZEPT.md` (PDF: `docs/K
 
 M0 Machbarkeitstest → M1 Erfassung → M2 Session-Engine → M3 Dashboard → M4 Auswertungen → M5 Hintergrund erweitert → M6 Release → (M7 iOS, M8 Sync-Backend optional)
 
-Aktueller Stand (01.12.2026): **M0 bis M5 erledigt**, dazu Erfolge/Level, Benachrichtigungen pro App, Tagesfakten, Jahresansicht, Jahresrückblick (Story-Format) und eigene Kategorie-Erkennung. Nächster Schritt: M6 (Release). Der Nutzer testet auf dem echten Handy erst später, bis dahin im Emulator optimieren.
+Aktueller Stand (02.12.2026): **M0 bis M5 erledigt, M6 vorbereitet** (Signierung über key.properties, Datenschutz, Store-Texte, Onboarding, Widget). Offen für M6: Paketname final entscheiden, Upload-Schlüssel anlegen (macht der Nutzer selbst, siehe docs/RELEASE.md), Test auf echtem Handy, Play Console. Limits sollen Apps ausdrücklich NICHT sperren (Nutzer-Entscheidung).
 
 **Ausrichtung (vom Nutzer festgelegt): Die App belohnt MEHR Bildschirmzeit.** Mehr Nutzung = positive Farben (Tertiär), weniger = neutral, nie rot. Erfolge, Rekorde und Level zielen auf mehr Nutzung. Limits bleiben als optionales Werkzeug.
 
@@ -151,6 +151,12 @@ Aktueller Stand (01.12.2026): **M0 bis M5 erledigt**, dazu Erfolge/Level, Benach
 - Tagestitel: Wochentag ("Montag"), Unterzeile nur Datum (`Period.subtitleFor(now)`); "Heute"/"Gestern" bleiben mit "Mi, 2.12.2026".
 - Limits: `CupertinoTimerPicker` (Stunden/Minuten-Räder, 0:01–23:59) mit Schnellauswahl, "Speichern" und "Limit entfernen". Limits sind nur Hinweise (Benachrichtigung), sie sperren keine Apps. Zählung pro Kalendertag (`usedToday`), Meldung einmal pro Tag.
 - Speicherpflege: `Harvester.prune()` (max. wöchentlich) löscht Roh-Events älter als 90 Tage + VACUUM. Sitzungen, Tageswerte, Erfolge bleiben dauerhaft. Aggregator rechnet nur Tage mit Rohdaten neu (ab ältestem Event), ältere Werte bleiben unangetastet (Test in retention_test.dart). Einstellungen zeigen Dateigröße (`databaseSize()`).
+
+### Widget und M6 (02.12.2026)
+
+- Homescreen-Widget "Heute" (`TodayWidget.kt` im App-Modul, Layout `res/layout/widget_today.xml`, 2×2, skalierbar): App-Zeit, Level + Fortschritt, Nr. 1. Daten: `updateHomeWidget()` (achievement_repository.dart) nach jeder Sammlung → Plugin `updateWidget` → SharedPreferences "widget" + Update-Broadcast an alle Provider des Pakets. Widget öffnet nie die verschlüsselte DB; vom Vortag → "0 min". Ohne geöffnete App aktualisiert es nur mit dem Stundenjob.
+- Release-Signierung: `android/key.properties` (gitignored) → signingConfig "release", sonst Debug-Schlüssel. `flutter build appbundle --release` geprüft. Anleitung: docs/RELEASE.md, Store-Texte/Data-Safety: docs/PLAY_STORE.md, Datenschutz: docs/DATENSCHUTZ.md + Kurzfassung in der App (Einstellungen → Datenschutz, `privacy_screen.dart`). Version in `lib/version.dart` (mit pubspec synchron halten).
+- Limit-Picker: nur Räder (CupertinoTimerPicker hm) + breiter "… speichern"-Knopf.
 
 ## Code-Struktur
 

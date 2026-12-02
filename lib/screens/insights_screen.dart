@@ -402,7 +402,6 @@ class _LimitsCard extends StatelessWidget {
                   context,
                   title: 'Gesamtlimit für alle Apps',
                   current: state.limits[totalLimitKey],
-                  options: totalLimitOptions,
                 );
                 if (picked == null) return;
                 await state.setLimit(totalLimitKey, picked == 0 ? null : picked);

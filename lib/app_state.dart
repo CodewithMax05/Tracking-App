@@ -165,6 +165,7 @@ class AppState extends ChangeNotifier {
       if (result != null) {
         await checkLimits(db, collector, DateTime.now());
         await checkAchievements(db, collector, DateTime.now());
+        await updateHomeWidget(db, collector, DateTime.now());
       }
       revision++;
       await _load();

@@ -42,10 +42,7 @@ void main() {
     final now = DateTime(2026, 12, 2, 10);
     expect(Period.containing(PeriodKind.day, now).title(now), 'Heute');
     expect(Period.containing(PeriodKind.day, now).shift(-1).title(now), 'Gestern');
-    expect(
-      Period.containing(PeriodKind.day, DateTime(2026, 11, 28)).title(now),
-      'Samstag',
-    );
+    expect(Period.containing(PeriodKind.day, DateTime(2026, 11, 28)).title(now), 'Samstag');
     expect(Period.containing(PeriodKind.week, now).title(now), 'Diese Woche');
     expect(Period.containing(PeriodKind.week, now).shift(-1).title(now), 'Letzte Woche');
     expect(Period.containing(PeriodKind.week, now).shift(-2).title(now), 'KW 47');

@@ -55,6 +55,19 @@
                 <category android:name="android.intent.category.LAUNCHER"/>
             </intent-filter>
         </activity>
+        <!-- Homescreen-Widget "Heute". Updates schickt nur das System
+             (nicht exportiert, die App aktualisiert es direkt). -->
+        <receiver
+            android:name=".TodayWidget"
+            android:exported="false"
+            android:label="GetAddicted heute">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_today_info" />
+        </receiver>
         <!-- Don't delete the meta-data below.
              This is used by the Flutter tool to generate GeneratedPluginRegistrant.java -->
         <meta-data

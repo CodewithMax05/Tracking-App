@@ -3,35 +3,23 @@ import 'package:material_ui/material_ui.dart';
 
 import '../util/format.dart';
 
-/// Schnellauswahl für Tageslimits pro App.
-const appLimitOptions = [15, 30, 60, 120];
-
-/// Schnellauswahl für das Gesamtlimit aller Apps.
-const totalLimitOptions = [60, 120, 240, 480];
-
 /// Zeigt die Limit-Auswahl mit Stunden-/Minuten-Rädern (wie beim Wecker).
 /// Erlaubt 0:01 bis 23:59. Ergebnis: Minuten, 0 = Limit entfernen,
 /// null = abgebrochen.
-Future<int?> pickLimit(
-  BuildContext context, {
-  required String title,
-  required int? current,
-  List<int> options = appLimitOptions,
-}) {
+Future<int?> pickLimit(BuildContext context, {required String title, required int? current}) {
   return showModalBottomSheet<int>(
     context: context,
     showDragHandle: true,
     isScrollControlled: true,
-    builder: (context) => _LimitSheet(title: title, current: current, options: options),
+    builder: (context) => _LimitSheet(title: title, current: current),
   );
 }
 
 class _LimitSheet extends StatefulWidget {
   final String title;
   final int? current;
-  final List<int> options;
 
-  const _LimitSheet({required this.title, required this.current, required this.options});
+  const _LimitSheet({required this.title, required this.current});
 
   @override
   State<_LimitSheet> createState() => _LimitSheetState();
@@ -39,9 +27,6 @@ class _LimitSheet extends StatefulWidget {
 
 class _LimitSheetState extends State<_LimitSheet> {
   late Duration _value = Duration(minutes: widget.current ?? 60);
-
-  /// Erhöht sich bei Schnellauswahl, damit die Räder neu aufgebaut werden.
-  int _wheelKey = 0;
 
   static const _max = Duration(hours: 23, minutes: 59);
 
@@ -72,44 +57,31 @@ class _LimitSheetState extends State<_LimitSheet> {
             SizedBox(
               height: 200,
               child: CupertinoTimerPicker(
-                key: ValueKey(_wheelKey),
                 mode: CupertinoTimerPickerMode.hm,
                 initialTimerDuration: _value,
                 onTimerDurationChanged: (d) => setState(() => _value = d),
               ),
             ),
-            const SizedBox(height: 8),
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: [
-                for (final m in widget.options)
-                  ActionChip(
-                    label: Text(formatCompact(Duration(minutes: m))),
-                    shape: const StadiumBorder(),
-                    onPressed: () => setState(() {
-                      _value = Duration(minutes: m);
-                      _wheelKey++;
-                    }),
-                  ),
-              ],
-            ),
             const SizedBox(height: 20),
-            Row(
-              children: [
-                if (widget.current != null)
-                  TextButton.icon(
-                    onPressed: () => Navigator.pop(context, 0),
-                    icon: const Icon(Icons.delete_outline_rounded),
-                    label: const Text('Limit entfernen'),
-                  ),
-                const Spacer(),
-                FilledButton(
-                  onPressed: valid ? () => Navigator.pop(context, _value.inMinutes) : null,
-                  child: const Text('Speichern'),
-                ),
-              ],
+            SizedBox(
+              width: double.infinity,
+              child: FilledButton.icon(
+                onPressed: valid ? () => Navigator.pop(context, _value.inMinutes) : null,
+                icon: const Icon(Icons.check_rounded),
+                label: Text(valid ? '${formatCompact(_value)} speichern' : 'Speichern'),
+              ),
             ),
+            if (widget.current != null) ...[
+              const SizedBox(height: 8),
+              SizedBox(
+                width: double.infinity,
+                child: TextButton.icon(
+                  onPressed: () => Navigator.pop(context, 0),
+                  icon: const Icon(Icons.delete_outline_rounded),
+                  label: const Text('Limit entfernen'),
+                ),
+              ),
+            ],
           ],
         ),
       ),

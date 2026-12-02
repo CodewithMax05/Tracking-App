@@ -59,7 +59,11 @@ void main() {
     await DailyAggregator(db).update(now: DateTime(2026, 6, 2, 12));
     await db.setLimit('a', 30);
     expect(await checkLimits(db, android, DateTime(2026, 6, 1, 23)), 1, reason: '60 von 30 min');
-    expect(await checkLimits(db, android, DateTime(2026, 6, 2, 12)), 0, reason: 'neuer Tag: erst 10 min');
+    expect(
+      await checkLimits(db, android, DateTime(2026, 6, 2, 12)),
+      0,
+      reason: 'neuer Tag: erst 10 min',
+    );
     await db.close();
   });
 }

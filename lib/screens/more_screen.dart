@@ -9,7 +9,9 @@ import '../ui/shapes.dart';
 import '../data/secure_db.dart';
 import '../util/days.dart';
 import '../util/format.dart';
+import '../version.dart';
 import 'diagnose_screen.dart';
+import 'privacy_screen.dart';
 
 /// Datenstand, Diagnose und Infos.
 class MoreScreen extends StatefulWidget {
@@ -194,9 +196,46 @@ class _MoreScreenState extends State<MoreScreen> {
             ),
             const SizedBox(height: 12),
             _securityCard(context),
+            const SizedBox(height: 12),
+            _aboutCard(context),
           ],
         );
       },
+    );
+  }
+
+  Widget _aboutCard(BuildContext context) {
+    final theme = Theme.of(context);
+    final c = theme.colorScheme;
+    return GlassPanel(
+      padding: const EdgeInsets.symmetric(vertical: 8),
+      child: Column(
+        children: [
+          _tile(
+            context,
+            Icons.privacy_tip_outlined,
+            'Datenschutz',
+            'Welche Daten die App nutzt und wie sie geschützt sind',
+            () =>
+                Navigator.of(context)
+                    .push(MaterialPageRoute(builder: (_) => const PrivacyScreen())),
+          ),
+          ListTile(
+            contentPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 2),
+            leading: Container(
+              width: 40,
+              height: 40,
+              decoration: BoxDecoration(
+                color: c.secondaryContainer,
+                borderRadius: BorderRadius.circular(14),
+              ),
+              child: Icon(Icons.info_outline_rounded, color: c.onSecondaryContainer, size: 22),
+            ),
+            title: const Text('GetAddicted'),
+            subtitle: const Text('Version $appVersion'),
+          ),
+        ],
+      ),
     );
   }
 

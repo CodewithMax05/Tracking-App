@@ -5,6 +5,7 @@ import '../usage/insights.dart';
 import '../usage/session_builder.dart';
 import '../util/categories.dart';
 import '../util/days.dart';
+import '../util/format.dart';
 import 'database.dart';
 
 /// Alles für die Seite "Erfolge".
@@ -179,4 +180,30 @@ Future<int> checkAchievements(AppDatabase db, UsageCollector collector, DateTime
         );
   await collector.showNotification(0x41434831, title, text);
   return fresh.length;
+}
+
+/// Aktualisiert das Homescreen-Widget: App-Zeit heute, Level, Nr. 1.
+Future<void> updateHomeWidget(AppDatabase db, UsageCollector collector, DateTime now) async {
+  final key = dayKey(now);
+  final stat = await db.dailyStat(key);
+  final launchers = await db.launcherPackages();
+  final apps = [
+    for (final a in await db.dailyAppStatsOf(key))
+      if (!launchers.contains(a.packageName) && a.activeMs > 0) a,
+  ]..sort((a, b) => b.activeMs.compareTo(a.activeMs));
+  final infos = await db.appInfos();
+  final ach = await AchievementRepository(db).load();
+  final (level, inLevel, needed) = ach.level;
+  final top = apps.firstOrNull;
+  try {
+    await collector.updateWidget(
+      dayKey: key,
+      time: formatCompact(Duration(milliseconds: stat?.appTimeMs ?? 0)),
+      level: level,
+      progress: needed == 0 ? 0 : (inLevel * 100 ~/ needed),
+      sub: top == null ? null : 'Nr. 1: ${infos[top.packageName]?.label ?? top.packageName}',
+    );
+  } catch (_) {
+    // Widget ist optional (z. B. Tests, andere Plattformen)
+  }
 }
