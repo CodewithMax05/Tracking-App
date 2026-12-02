@@ -3,6 +3,7 @@ import 'package:usage_collector/usage_collector.dart';
 import '../usage/achievements.dart';
 import '../usage/insights.dart';
 import '../usage/session_builder.dart';
+import '../util/categories.dart';
 import '../util/days.dart';
 import 'database.dart';
 
@@ -24,7 +25,7 @@ class AchievementsData {
   /// Zuletzt freigeschaltete Erfolge (je Erfolg nur die höchste Stufe),
   /// neueste zuerst.
   List<(AchievementDef, int, DateTime)> get recent {
-    final byId = {for (final d in achievementDefs) d.id: d};
+    final byId = {for (final d in allAchievementDefs) d.id: d};
     final best = <String, (AchievementDef, int, DateTime)>{};
     for (final MapEntry(:key, :value) in unlockedAt.entries) {
       final [id, tierText] = key.split('#');
@@ -66,10 +67,20 @@ class AchievementRepository {
     final launchesPerDay = <int, int>{};
     final daysPerApp = <String, List<int>>{};
     var media = Duration.zero;
+    final infos = await db.appInfos();
+    final choices = await db.categoryChoicesMap();
+    final categoryTime = <int, Duration>{};
     for (final r in appRows) {
       notifPerDay[r.dayKey] = (notifPerDay[r.dayKey] ?? 0) + r.notifications;
       media += Duration(milliseconds: r.mediaMs);
       if (launchers.contains(r.packageName)) continue;
+      final cat = resolveCategory(
+        r.packageName,
+        infos[r.packageName],
+        userChoice: choices[r.packageName],
+      );
+      categoryTime[cat] =
+          (categoryTime[cat] ?? Duration.zero) + Duration(milliseconds: r.activeMs + r.mediaMs);
       launchesPerDay[r.dayKey] = (launchesPerDay[r.dayKey] ?? 0) + r.launches;
       if (r.activeMs >= const Duration(minutes: 1).inMilliseconds) {
         appsPerDay[r.dayKey] = (appsPerDay[r.dayKey] ?? 0) + 1;
@@ -122,6 +133,7 @@ class AchievementRepository {
       maxBytesPerDay: maxOf(bytesPerDay.values),
       bestAppStreak: maxOf(daysPerApp.values.map(longestRun)),
       maxLaunchesPerDay: maxOf(launchesPerDay.values),
+      categoryTime: categoryTime,
     );
   }
 

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:usage_collector/usage_collector.dart';
 
@@ -25,8 +27,14 @@ class AppState extends ChangeNotifier {
   final AppLock lock;
   final SystemChannel system;
 
+  /// Solange die App offen ist, so oft neu sammeln (null = aus, z. B. in
+  /// Tests). Dadurch laufen Zeiten, XP und Erfolge live mit.
+  final Duration? autoRefresh;
+  Timer? _autoTimer;
+
   AppState(
     this.db, {
+    this.autoRefresh,
     this.collector = const UsageCollector(),
     AppLock? lock,
     this.system = const SystemChannel(),
@@ -107,6 +115,8 @@ class AppState extends ChangeNotifier {
   /// App geht in den Hintergrund (für die App-Sperre).
   void paused() {
     if (_authenticating) return;
+    _autoTimer?.cancel();
+    _autoTimer = null;
     _backgroundSince ??= DateTime.now();
   }
 
@@ -130,6 +140,13 @@ class AppState extends ChangeNotifier {
     }
     _backgroundSince = null;
     final ok = await collector.hasPermission();
+    final every = autoRefresh;
+    if (ok && every != null) {
+      _autoTimer?.cancel();
+      _autoTimer = Timer.periodic(every, (_) {
+        if (!locked) refresh();
+      });
+    }
     hasPermission = ok;
     notifyListeners();
     if (!ok) return;

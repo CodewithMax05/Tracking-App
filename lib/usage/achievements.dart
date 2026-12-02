@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart' show IconData, Icons;
 
+import '../util/categories.dart';
 import '../util/days.dart';
 import '../util/format.dart';
 
@@ -24,6 +25,9 @@ class AchievementInput {
   final int bestAppStreak;
   final int maxLaunchesPerDay;
 
+  /// Gesamtzeit pro Kategorie (aktiv + Medien), siehe AppCategory.
+  final Map<int, Duration> categoryTime;
+
   const AchievementInput({
     this.totalAppTime = Duration.zero,
     this.bestDay = Duration.zero,
@@ -38,6 +42,7 @@ class AchievementInput {
     this.maxBytesPerDay = 0,
     this.bestAppStreak = 0,
     this.maxLaunchesPerDay = 0,
+    this.categoryTime = const {},
   });
 }
 
@@ -57,6 +62,9 @@ class AchievementDef {
   final List<int> tiers;
   final num Function(AchievementInput) value;
 
+  /// Abschnitt auf der Erfolge-Seite.
+  final String group;
+
   const AchievementDef({
     required this.id,
     required this.title,
@@ -65,6 +73,7 @@ class AchievementDef {
     required this.unit,
     required this.tiers,
     required this.value,
+    this.group = 'Allgemein',
   });
 
   String format(num v) => switch (unit) {
@@ -203,6 +212,38 @@ final achievementDefs = <AchievementDef>[
   ),
 ];
 
+/// Erfolge pro Kategorie: Gesamtzeit in Apps dieser Kategorie.
+const _categoryTiers = [60, 300, 1200, 3000, 12000]; // 1 h, 5 h, 20 h, 50 h, 200 h
+
+AchievementDef _categoryDef(String id, String title, int category, IconData icon) => AchievementDef(
+  id: id,
+  title: title,
+  description: '{} ${categoryName(category)}',
+  icon: icon,
+  unit: AchievementUnit.duration,
+  tiers: _categoryTiers,
+  value: (i) => _min(i.categoryTime[category] ?? Duration.zero),
+  group: 'Kategorien',
+);
+
+final categoryAchievementDefs = <AchievementDef>[
+  _categoryDef('cat_game', 'Gamer', AppCategory.game, Icons.sports_esports_rounded),
+  _categoryDef('cat_video', 'Serienjunkie', AppCategory.video, Icons.movie_rounded),
+  _categoryDef('cat_social', 'Influencer', AppCategory.social, Icons.groups_rounded),
+  _categoryDef('cat_comm', 'Plaudertasche', AppCategory.communication, Icons.forum_rounded),
+  _categoryDef('cat_audio', 'DJ', AppCategory.audio, Icons.headphones_rounded),
+  _categoryDef('cat_browser', 'Surfer', AppCategory.browser, Icons.public_rounded),
+  _categoryDef('cat_shopping', 'Shopaholic', AppCategory.shopping, Icons.shopping_bag_rounded),
+  _categoryDef('cat_news', 'Nachrichten-Fuchs', AppCategory.news, Icons.newspaper_rounded),
+  _categoryDef('cat_maps', 'Weltenbummler', AppCategory.maps, Icons.map_rounded),
+  _categoryDef('cat_image', 'Fotograf', AppCategory.image, Icons.photo_camera_rounded),
+  _categoryDef('cat_learn', 'Streber', AppCategory.education, Icons.school_rounded),
+  _categoryDef('cat_health', 'Sportskanone', AppCategory.health, Icons.fitness_center_rounded),
+];
+
+/// Alle Erfolge (allgemeine und Kategorien).
+List<AchievementDef> get allAchievementDefs => [...achievementDefs, ...categoryAchievementDefs];
+
 /// Stand eines Erfolgs.
 class AchievementProgress {
   final AchievementDef def;
@@ -225,7 +266,7 @@ class AchievementProgress {
 }
 
 List<AchievementProgress> evaluateAchievements(AchievementInput input) => [
-  for (final d in achievementDefs)
+  for (final d in allAchievementDefs)
     () {
       final v = d.value(input);
       return AchievementProgress(d, v, d.tiers.where((t) => v >= t).length);

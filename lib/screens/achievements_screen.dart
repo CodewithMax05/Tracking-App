@@ -83,23 +83,32 @@ class AchievementsScreen extends StatelessWidget {
                   _RecentCard(data: data),
                 ],
                 const SizedBox(height: 12),
-                LayoutBuilder(
-                  builder: (context, box) {
-                    final cols = (box.maxWidth / 200).floor().clamp(2, 5);
-                    final w = (box.maxWidth - (cols - 1) * 12) / cols;
-                    return Wrap(
-                      spacing: 12,
-                      runSpacing: 12,
-                      children: [
-                        for (final p in data.progress)
-                          SizedBox(
-                            width: w,
-                            child: _AchievementCard(progress: p, data: data),
-                          ),
-                      ],
-                    );
-                  },
-                ),
+                for (final group in ['Allgemein', 'Kategorien']) ...[
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(4, 12, 4, 10),
+                    child: Text(
+                      group == 'Kategorien' ? 'Kategorie-Erfolge' : 'Allgemeine Erfolge',
+                      style: theme.textTheme.titleLarge,
+                    ),
+                  ),
+                  LayoutBuilder(
+                    builder: (context, box) {
+                      final cols = (box.maxWidth / 200).floor().clamp(2, 5);
+                      final w = (box.maxWidth - (cols - 1) * 12) / cols;
+                      return Wrap(
+                        spacing: 12,
+                        runSpacing: 12,
+                        children: [
+                          for (final p in data.progress.where((p) => p.def.group == group))
+                            SizedBox(
+                              width: w,
+                              child: _AchievementCard(progress: p, data: data),
+                            ),
+                        ],
+                      );
+                    },
+                  ),
+                ],
               ],
             ],
           ),

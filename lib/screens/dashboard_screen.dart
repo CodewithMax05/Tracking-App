@@ -204,10 +204,90 @@ class _DashboardScreenState extends State<DashboardScreen> {
               _miniStat(context, Icons.touch_app_rounded, '$launches', 'App-Öffnungen'),
             ],
           ),
+          ..._screenWithoutApp(context, data),
           ..._totalLimit(context, data),
         ],
       ),
     );
+  }
+
+  /// Erklärt den Unterschied zwischen "Bildschirm an" und App-Zeit.
+  List<Widget> _screenWithoutApp(BuildContext context, PeriodData data) {
+    final rest = data.screenOn - data.appTime;
+    if (rest < const Duration(minutes: 5)) return const [];
+    final theme = Theme.of(context);
+    final c = theme.colorScheme;
+    final launcher = data.apps
+        .where((a) => state.isLauncher(a.package))
+        .fold(Duration.zero, (s, a) => s + a.active);
+    final other = rest - launcher;
+    return [
+      const SizedBox(height: 12),
+      InkWell(
+        borderRadius: BorderRadius.circular(12),
+        onTap: () => showModalBottomSheet<void>(
+          context: context,
+          showDragHandle: true,
+          builder: (context) => SafeArea(
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(24, 0, 24, 24),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text('Bildschirm an, aber keine App', style: theme.textTheme.titleLarge),
+                  const SizedBox(height: 8),
+                  Text(
+                    '"Bildschirm an" zählt jede Sekunde, in der das Display leuchtet. '
+                    '"App-Zeit" zählt nur, wenn eine App im Vordergrund ist. Der Rest ist:',
+                    style: theme.textTheme.bodyMedium,
+                  ),
+                  const SizedBox(height: 12),
+                  ListTile(
+                    contentPadding: EdgeInsets.zero,
+                    leading: const Icon(Icons.home_rounded),
+                    title: const Text('Startbildschirm'),
+                    trailing: Text(formatCompact(launcher), style: theme.textTheme.titleSmall),
+                  ),
+                  ListTile(
+                    contentPadding: EdgeInsets.zero,
+                    leading: const Icon(Icons.lock_clock_rounded),
+                    title: const Text(
+                      'Sperrbildschirm, Benachrichtigungsleiste, App-Wechsel, Leerlauf',
+                    ),
+                    trailing: Text(
+                      formatCompact(other.isNegative ? Duration.zero : other),
+                      style: theme.textTheme.titleSmall,
+                    ),
+                  ),
+                  Text(
+                    'Im Emulator ist der Anteil meist hoch, weil sich das Display dort nie von selbst ausschaltet.',
+                    style: theme.textTheme.bodySmall!.copyWith(color: c.onSurfaceVariant),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 4),
+          child: Row(
+            children: [
+              Icon(Icons.info_outline_rounded, size: 18, color: c.onSurfaceVariant),
+              const SizedBox(width: 6),
+              Expanded(
+                child: Text(
+                  '${formatCompact(rest)} Bildschirm an ohne App'
+                  '${launcher > Duration.zero ? ' (davon ${formatCompact(launcher)} Startbildschirm)' : ''}',
+                  style: theme.textTheme.bodySmall!.copyWith(color: c.onSurfaceVariant),
+                ),
+              ),
+              Icon(Icons.chevron_right_rounded, size: 18, color: c.onSurfaceVariant),
+            ],
+          ),
+        ),
+      ),
+    ];
   }
 
   /// Fortschritt zum Gesamtlimit (nur in der Tagesansicht von heute).

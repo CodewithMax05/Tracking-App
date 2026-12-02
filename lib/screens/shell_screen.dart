@@ -103,6 +103,7 @@ class _ShellScreenState extends State<ShellScreen> with WidgetsBindingObserver {
                     // Quermodus: Leiste links, Inhalt rechts daneben (mit
                     // Abstand zur Kamera-Aussparung)
                     Row(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
                         nav,
                         Expanded(

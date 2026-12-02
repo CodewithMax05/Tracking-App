@@ -97,12 +97,42 @@ void main() {
     expect(find.text('Heute'), findsOneWidget);
     expect(tester.takeException(), isNull);
 
+    // Kalender: Monat wählen
+    await tester.tap(find.text('Monat'));
+    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 200)));
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+    await tester.tap(find.byTooltip('Im Kalender wählen'));
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.text('Monat wählen'), findsOneWidget);
+    await tester.tap(find.text('Jan'));
+    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 200)));
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+    final now = DateTime.now();
+    expect(find.text(now.month == 1 ? 'Dieser Monat' : 'Januar ${now.year}'), findsWidgets);
+    expect(tester.takeException(), isNull);
+
     for (final k in ['Woche', 'Monat', 'Jahr']) {
       await tester.tap(find.text(k));
       await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 200)));
       await tester.pump(const Duration(seconds: 1));
       expect(tester.takeException(), isNull);
     }
+
+    // Zurück auf heute (der Kalender hatte Januar gewählt)
+    await tester.tap(find.text('Tag'));
+    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 300)));
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+    if (find.text('Aktuell').evaluate().isNotEmpty) {
+      await tester.tap(find.text('Aktuell'));
+      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 300)));
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+    }
+    expect(find.text('Heute'), findsOneWidget);
 
     await tester.tap(find.byIcon(Icons.apps_outlined));
     await tester.pump(const Duration(seconds: 1));
@@ -115,7 +145,8 @@ void main() {
     await tester.pump(const Duration(seconds: 1));
     expect(find.text('Aktiv genutzt'), findsOneWidget);
     expect(tester.takeException(), isNull);
-    await tester.pageBack();
+    // Deutsche Oberfläche: der Zurück-Knopf heißt "Zurück", nicht "Back"
+    await tester.tap(find.byType(BackButton));
     await tester.pump(const Duration(seconds: 1));
 
     await tester.tap(find.byIcon(Icons.insights_outlined));

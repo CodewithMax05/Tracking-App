@@ -130,6 +130,14 @@ Aktueller Stand (01.12.2026): **M0 bis M5 erledigt**, dazu Erfolge/Level, Benach
 - Kategorie-Rückfall für unbekannte Apps: Kotlin `roleHints()` fragt das System nach Rollen (CATEGORY_APP_BROWSER/MUSIC/MESSAGING/EMAIL/MAPS/GALLERY/CALENDAR/CALCULATOR/FILES/WEATHER, MediaBrowserService, SMS/Mail/Telefon/Kamera/geo-Intents, FLAG_IS_GAME) → `AppInfo.hint`, Spalte `apps.hint` (Schema 7, App-Cache wird dabei geleert). Danach Wörter im Paket- und App-Namen. Kein Play-Store-Abgleich (bräuchte Internet).
 - App-Icon: Adaptive Icon aus Vektoren (`res/drawable/ic_launcher_foreground|background|monochrome.xml`, `mipmap-anydpi-v26/ic_launcher.xml`): weißer Expressive-Keks, Handy mit Herz, Verlauf #2F5D8A → #6A4FB0, Monochrom für Themen-Icons. Die alten Flutter-PNGs in `mipmap-*dpi` sind ungenutzt (minSdk 29 nimmt das Adaptive Icon). XML-Dateien immer als UTF-8 schreiben (Umlaute in Kommentaren!), sonst bricht `aapt` ab.
 
+### Ergebnisse Kalender, Leiste, Live-Aktualisierung, Kategorie-Erfolge
+
+- "Bildschirm an" > App-Zeit ist normal: Startbildschirm, Sperrbildschirm, Benachrichtigungsleiste, App-Wechsel, Leerlauf (Emulator: Display geht nie aus). Hero zeigt "X Bildschirm an ohne App (davon Y Startbildschirm)" mit Erklärung zum Antippen.
+- Kalender-Knopf im Kopf (`ui/period_picker.dart`): Tag/Woche → CalendarDatePicker, Monat → 4×3-Raster mit Jahr blättern, Jahr → Chips. App ist fest auf Deutsch (`locale: de`, Material/Widgets/Cupertino-Delegates; Cupertino aus `cupertino_ui`, weil die Version in flutter_localizations veraltet ist). Folge für Tests: Zurück-Knopf per `find.byType(BackButton)` statt `pageBack()`.
+- Navigation: durchgehende farbige Leiste (Verlauf primary → tertiary), unten bzw. im Quermodus links, aktives Ziel = helle Pille.
+- Live: `AppState(autoRefresh: 1 min)` sammelt jede Minute, solange die App offen und entsperrt ist (Timer stoppt bei `paused()`). Vorher änderten sich Erfolge/XP nur beim Öffnen oder Ziehen. In Tests aus (null).
+- Kategorie-Erfolge: 12 Stück (Gamer, Serienjunkie, Influencer, Plaudertasche, DJ, Surfer, Shopaholic, Nachrichten-Fuchs, Weltenbummler, Fotograf, Streber, Sportskanone), Stufen 1/5/20/50/200 h Zeit (aktiv + Medien) je Kategorie, `AchievementDef.group`, eigener Abschnitt auf der Erfolge-Seite. `allAchievementDefs` = allgemein + Kategorien.
+
 ## Code-Struktur
 
 - `packages/usage_collector/` – lokales Flutter-Plugin (Kotlin `UsageCollector.kt` + `UsageCollectorPlugin.kt`, `DatabaseKeyStore.kt`, `Notifier.kt`, `MediaListenerService.kt` + `MediaLog.kt`, Dart-Klasse `UsageCollector`, Modelle in `lib/src/models.dart`). Kanal: `com.codewithmax.usage_collector`.

@@ -109,8 +109,9 @@ class _SpringSelectorState extends State<SpringSelector> with SingleTickerProvid
   }
 }
 
-/// Schwebende Navigationsleiste aus Glas. Das aktive Ziel wird zur Pille mit
-/// Beschriftung (wie die Expressive-Navigationsleiste auf Android 16).
+/// Navigationsleiste als farbige Leiste über die ganze Breite. Das aktive
+/// Ziel wird zur hellen Pille mit Beschriftung (wie die Expressive-
+/// Navigationsleiste auf Android 16).
 ///
 /// [vertical]: als Leiste am linken Rand (Quermodus, Tablets).
 class GlassNavBar extends StatelessWidget {
@@ -148,31 +149,56 @@ class GlassNavBar extends StatelessWidget {
           ),
         ),
     ];
-    final panel = GlassPanel(
-      padding: const EdgeInsets.all(6),
-      borderRadius: BorderRadius.circular(vertical ? 36 : 100),
-      opacity: 0.6,
-      child: vertical
-          ? Column(mainAxisSize: MainAxisSize.min, children: children)
-          : Row(mainAxisSize: MainAxisSize.min, children: children),
+    final row = vertical
+        ? Column(mainAxisSize: MainAxisSize.min, children: children)
+        : Row(mainAxisSize: MainAxisSize.min, children: children);
+    // Durchgehende farbige Leiste (Verlauf in den App-Farben), damit die
+    // Navigation klar vom Inhalt abgesetzt ist
+    final decoration = BoxDecoration(
+      gradient: LinearGradient(
+        begin: vertical ? Alignment.topCenter : Alignment.centerLeft,
+        end: vertical ? Alignment.bottomCenter : Alignment.centerRight,
+        colors: [c.primary, Color.lerp(c.primary, c.tertiary, 0.6)!],
+      ),
+      borderRadius: vertical
+          ? const BorderRadius.horizontal(right: Radius.circular(28))
+          : const BorderRadius.vertical(top: Radius.circular(28)),
+      boxShadow: [
+        BoxShadow(
+          color: c.shadow.withValues(alpha: 0.18),
+          blurRadius: 16,
+          offset: const Offset(0, -2),
+        ),
+      ],
     );
     if (vertical) {
-      return SafeArea(
-        right: false,
-        minimum: const EdgeInsets.only(left: 12),
-        // Auf sehr niedrigen Bildschirmen verkleinern statt abschneiden
-        child: Center(
-          widthFactor: 1,
-          child: FittedBox(fit: BoxFit.scaleDown, child: panel),
+      return DecoratedBox(
+        decoration: decoration,
+        child: SafeArea(
+          right: false,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 8),
+            // Auf sehr niedrigen Bildschirmen verkleinern statt abschneiden
+            child: Center(
+              widthFactor: 1,
+              child: FittedBox(fit: BoxFit.scaleDown, child: row),
+            ),
+          ),
         ),
       );
     }
-    return SafeArea(
-      minimum: const EdgeInsets.fromLTRB(8, 0, 8, 12),
-      // Fünf Ziele passen nicht auf jedes schmale Handy: dann verkleinern
-      child: Center(
-        heightFactor: 1,
-        child: FittedBox(fit: BoxFit.scaleDown, child: panel),
+    return DecoratedBox(
+      decoration: decoration,
+      child: SafeArea(
+        top: false,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(8, 10, 8, 10),
+          // Fünf Ziele passen nicht auf jedes schmale Handy: dann verkleinern
+          child: Center(
+            heightFactor: 1,
+            child: FittedBox(fit: BoxFit.scaleDown, child: row),
+          ),
+        ),
       ),
     );
   }
@@ -199,13 +225,14 @@ class _NavItem extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final fg = selected ? colors.onPrimary : colors.onSurfaceVariant;
+    // Auf der farbigen Leiste: gewählt = helle Pille mit farbiger Schrift
+    final fg = selected ? colors.primary : colors.onPrimary.withValues(alpha: 0.85);
     return Semantics(
       button: true,
       selected: selected,
       label: label,
       child: Material(
-        color: selected ? colors.primary : Colors.transparent,
+        color: selected ? colors.onPrimary : Colors.transparent,
         shape: const StadiumBorder(),
         clipBehavior: Clip.antiAlias,
         child: InkWell(

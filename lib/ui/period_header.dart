@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../app_state.dart';
 import '../usage/period.dart';
+import 'period_picker.dart';
 import 'period_strip.dart';
 import 'spring_selector.dart';
 
@@ -69,6 +70,12 @@ class PeriodHeader extends StatelessWidget {
                 icon: const Icon(Icons.today_rounded, size: 18),
                 label: const Text('Aktuell'),
               ),
+      ),
+      const SizedBox(width: 4),
+      IconButton.filledTonal(
+        tooltip: 'Im Kalender wählen',
+        onPressed: () => showPeriodPicker(context, state),
+        icon: const Icon(Icons.calendar_month_rounded),
       ),
       const SizedBox(width: 4),
       IconButton.filledTonal(
