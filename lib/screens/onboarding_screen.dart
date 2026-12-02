@@ -375,7 +375,7 @@ class _SettingsDemoState extends State<_SettingsDemo> with SingleTickerProviderS
   }
 
   /// Paketname dieser App (für das eigene Icon in der Vorschau).
-  static const _ownPackage = 'com.codewithmax.tracking_app';
+  static const _ownPackage = 'com.getaddicted.app';
 
   @override
   void dispose() {

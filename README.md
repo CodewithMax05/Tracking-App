@@ -1,6 +1,6 @@
 # GetAddicted
 
-(Projektordner und Paket heißen noch `tracking_app` / `com.codewithmax.tracking_app`.)
+(Paketname `com.getaddicted.app`; Projektordner und Dart-Paket heißen intern weiter `tracking_app`.)
 
 Flutter-App, die belohnt und erfasst, wie viel Zeit man in welcher App verbringt, und das grafisch auswertet. Unterscheidet zwischen aktiver Nutzung und Hintergrund-Nutzung (Musik, Navigation usw.). Alle Daten bleiben lokal auf dem Gerät.
 
@@ -56,5 +56,5 @@ flutter run
 Im Emulator die Berechtigung "Nutzungszugriff" per adb freigeben (App muss vorher installiert sein; adb liegt unter `C:\Android\Sdk\platform-tools`):
 
 ```powershell
-adb shell appops set com.codewithmax.tracking_app GET_USAGE_STATS allow
+adb shell appops set com.getaddicted.app GET_USAGE_STATS allow
 ```

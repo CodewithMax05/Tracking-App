@@ -83,7 +83,7 @@ Die Daten bleiben lokal auf dem Gerät. Ein Server ist für die Kernfunktion nic
 **Android-Emulator funktioniert** für die Entwicklung:
 
 - UsageStatsManager liefert auch im Emulator echte Events, sobald man dort Apps öffnet.
-- Die Berechtigung lässt sich per adb setzen, statt sie jedes Mal in den Einstellungen anzuklicken: `adb shell appops set com.codewithmax.tracking_app GET_USAGE_STATS allow`
+- Die Berechtigung lässt sich per adb setzen, statt sie jedes Mal in den Einstellungen anzuklicken: `adb shell appops set com.getaddicted.app GET_USAGE_STATS allow`
 - Für realistische Apps (Spotify, YouTube, ...) ein Emulator-Image **mit Google Play** verwenden.
 - Mehrere Emulatoren mit verschiedenen Android-Versionen (z. B. 10, 13, 15) decken API-Unterschiede ab.
 

@@ -18,7 +18,7 @@ Kurzfassung für Claude. Ausführliches Konzept: `docs/KONZEPT.md` (PDF: `docs/K
 - Libraries: drift + drift_flutter (SQLite **verschlüsselt** über sqlite3mc), workmanager, fl_chart, local_auth (App-Sperre). Kein Riverpod: ein `ChangeNotifier` (`AppState`) reicht bisher.
 - Design: an **Material 3 Expressive** angelehnt, mit **Glas-Effekt** (Wunsch des Nutzers).
 - App-Name: **GetAddicted** (vom Nutzer gewählt; Label im Manifest, `MaterialApp.title`). Projektordner/Paket bleiben `tracking_app`.
-- Package-ID: `com.codewithmax.tracking_app`, **minSdk 29** (FGS-Events gibt es erst ab Android 10).
+- Package-ID: `com.getaddicted.app` (seit 02.12.2026, vorher `com.codewithmax.tracking_app`; Kotlin der App unter `android/app/src/main/kotlin/com/getaddicted/app/`, Plugin-Namespace bleibt `com.codewithmax.usage_collector`), **minSdk 29** (FGS-Events gibt es erst ab Android 10).
 - **Sicherheit ist Pflicht** (Wunsch des Nutzers): keine Klartext-Daten, keine Internet-Berechtigung, kein Backup. Neue Features dürfen das nicht aufweichen.
 - Layout muss hochkant **und** quer funktionieren (Quermodus/Tablets: Navigation links, Karten zweispaltig).
 
@@ -33,7 +33,7 @@ Kurzfassung für Claude. Ausführliches Konzept: `docs/KONZEPT.md` (PDF: `docs/K
 ## Testen
 
 - Android-Emulator (mit Google-Play-Image) für die Entwicklung.
-- Berechtigung per adb: `adb shell appops set com.codewithmax.tracking_app GET_USAGE_STATS allow`
+- Berechtigung per adb: `adb shell appops set com.getaddicted.app GET_USAGE_STATS allow`
 - Echtes Handy als Referenz vor jedem Meilenstein-Abschluss (Hersteller-Akkuoptimierung gibt es nur dort).
 
 ## Meilensteine
@@ -86,7 +86,7 @@ Aktueller Stand (02.12.2026): **M0 bis M5 erledigt, M6 vorbereitet** (Signierung
 
 - Seite "Auswertung": Vorwochenvergleich (Mo bis heute gegen dieselben Tage der Vorwoche, App-Veränderungen nur wenn Vorwoche ≥ 5 min), Trend (8 Wochen Ø/Tag, lineare Regression, laufende Woche zählt nicht, mind. 3 Wochen), Entsperrungen (14 Tage), Nachtnutzung (22–6 Uhr, pro Kalendertag), Tageslimits.
 - Tageslimits: Tabelle `app_limits` (Schema 3). `checkLimits()` läuft nach jeder Sammlung (App + Hintergrund-Job), Benachrichtigung einmal pro App und Tag (Meta `limitNotified:<pkg>`), Kanal "limits", auf dem Sperrbildschirm ohne App-Namen. Genauigkeit = Sammel-Intervall (ca. stündlich).
-- Benachrichtigungs-Berechtigung (Android 13+): Dialog über MainActivity-Kanal `com.codewithmax.tracking_app/system` (`requestNotificationPermission`), wird beim ersten Limit gefragt.
+- Benachrichtigungs-Berechtigung (Android 13+): Dialog über MainActivity-Kanal `com.getaddicted.app/system` (`requestNotificationPermission`), wird beim ersten Limit gefragt.
 - **Verschlüsselung:** `hooks: user_defines: sqlite3: source: sqlite3mc` in pubspec.yaml (SQLite3MultipleCiphers, ChaCha20-Poly1305, auch WAL verschlüsselt). Schlüssel: 32 Zufallsbytes, AES-GCM-verpackt mit Keystore-Schlüssel (`DatabaseKeyStore.kt`, ohne User-Auth, damit der Hintergrund-Job ihn nutzen kann), in SharedPreferences `secure_db`. Öffnen nur über `openSecureDatabase()` (secure_db.dart); `AppDatabase` hat keinen Standard-Konstruktor mehr. Alte Klartext-DB wird beim Start per `PRAGMA rekey` verschlüsselt (im Emulator geprüft, Daten blieben).
 - Folge für Debugging: `adb ... cat app_flutter/tracking.sqlite` liefert nur noch verschlüsselte Bytes. Zum Ansehen "Mehr → Rohdaten ansehen" nutzen.
 - Manifest: `allowBackup=false`, `fullBackupContent=false`, `dataExtractionRules` (nichts sichern/übertragen), keine INTERNET-Berechtigung (nur Debug-Manifest hat sie für Flutter-Tools), `PRAGMA secure_delete=ON`.
@@ -101,7 +101,7 @@ Aktueller Stand (02.12.2026): **M0 bis M5 erledigt, M6 vorbereitet** (Signierung
 - App-Sperre: Sperrzeit wählbar (Sofort, 30 s, 1/5/15 min, 1 h), Meta `appLockDelay` (Sekunden).
 - Datenvolumen: `UsageCollector.networkUsage` (NetworkStatsManager.querySummary, WLAN/Mobil, Bucket-State Vordergrund/Hintergrund, uid → Paket; Pseudo-Pakete `android`, `uid:removed`, `uid:tethering`). Tabelle `network_usages` (Schema 4), Harvester holt pro Tag ab letztem Tag − 1 (max. 30 Tage). Android-Buckets ≈ 2 h, Werte sind ungefähr.
 - Medien: `MediaListenerService` (NotificationListenerService, nur für MediaSessionManager; liest keine Benachrichtigungen) schreibt Übergänge spielt/gestoppt verschlüsselt (AES-GCM, Keystore) in `files/media_events.log`; `drainMediaEvents()` holt sie, Typen 1001/1002 landen in `raw_events`. Engine: `SessionType.media`, `daily_app_stats.media_ms`, `engineVersion` 4. Medien zählen nicht zur App-Zeit.
-- Freigabe im Emulator: `adb shell cmd notification allow_listener com.codewithmax.tracking_app/com.codewithmax.usage_collector.MediaListenerService`. **Nicht end-to-end getestet:** Im Emulator gibt es ohne Anmeldung/AGB-Zustimmung keine App mit echter Mediensitzung (YouTube-Music-Vorschau meldet keine). Auf echtem Handy mit Spotify o. ä. prüfen.
+- Freigabe im Emulator: `adb shell cmd notification allow_listener com.getaddicted.app/com.codewithmax.usage_collector.MediaListenerService`. **Nicht end-to-end getestet:** Im Emulator gibt es ohne Anmeldung/AGB-Zustimmung keine App mit echter Mediensitzung (YouTube-Music-Vorschau meldet keine). Auf echtem Handy mit Spotify o. ä. prüfen.
 - Release-APK geprüft (aapt2): keine INTERNET-Berechtigung, nicht debuggable, alle exportierten Komponenten außer MainActivity durch System-Berechtigungen geschützt.
 - Debug-APK ist ~180–200 MB und passt oft nicht mehr in den Emulator-Speicher → zum Testen `flutter build apk --release --target-platform android-x64` (22 MB) und `adb install -r`.
 - Fallstrick drift: Nichts zwischen `@DriftDatabase(...)` und `class AppDatabase` schreiben, sonst gehört die Annotation zum falschen Element und `database.g.dart` wird still nicht erzeugt.

@@ -16,7 +16,7 @@ val keyProperties = Properties().apply {
 val hasReleaseKey = keyProperties.getProperty("storeFile") != null
 
 android {
-    namespace = "com.codewithmax.tracking_app"
+    namespace = "com.getaddicted.app"
     compileSdk = flutter.compileSdkVersion
     ndkVersion = flutter.ndkVersion
 
@@ -28,7 +28,7 @@ android {
     defaultConfig {
         // Paketname im Play Store. Nach der ersten Veröffentlichung nicht
         // mehr änderbar (siehe docs/RELEASE.md).
-        applicationId = "com.codewithmax.tracking_app"
+        applicationId = "com.getaddicted.app"
         // You can update the following values to match your application needs.
         // For more information, see: https://flutter.dev/to/review-gradle-config.
         // Android 10+: Hintergrund-Dienst-Events (FOREGROUND_SERVICE_START/STOP)

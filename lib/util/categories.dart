@@ -214,7 +214,7 @@ const knownApps = <String, int>{
   'com.sec.android.app.shealth': AppCategory.health,
   'com.runtastic.android': AppCategory.health,
   // Werkzeuge
-  'com.codewithmax.tracking_app': AppCategory.tools, // diese App
+  'com.getaddicted.app': AppCategory.tools, // diese App
   'com.google.android.googlequicksearchbox': AppCategory.tools,
   'com.google.android.deskclock': AppCategory.tools,
   'com.google.android.calculator': AppCategory.tools,

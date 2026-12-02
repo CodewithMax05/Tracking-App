@@ -1,4 +1,4 @@
-package com.codewithmax.tracking_app
+package com.getaddicted.app
 
 import android.app.PendingIntent
 import android.appwidget.AppWidgetManager

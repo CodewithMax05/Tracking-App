@@ -1,4 +1,4 @@
-package com.codewithmax.tracking_app
+package com.getaddicted.app
 
 import android.Manifest
 import android.app.AppOpsManager
@@ -29,7 +29,7 @@ class MainActivity : FlutterFragmentActivity() {
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
-        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "com.codewithmax.tracking_app/system")
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "com.getaddicted.app/system")
             .setMethodCallHandler { call, result ->
                 when (call.method) {
                     // Inhalt nicht in Screenshots / der App-Übersicht zeigen

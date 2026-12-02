@@ -8,10 +8,11 @@
 3. Voraussetzung: Android 10 oder neuer.
 4. Updates: neue APK mit **gleichem Schlüssel** und höherer Versionsnummer installiert sich drüber, die Daten bleiben. Mit dem Debug-Schlüssel gebaute Test-APKs lassen sich später **nicht** durch die Play-Store-Version ersetzen (vorher deinstallieren).
 5. Daten bleiben auf dem Handy der Testperson; zum Auswerten Screenshots schicken lassen.
+6. Deinstallieren: App-Symbol lange drücken → „Deinstallieren“ (oder Einstellungen → Apps → GetAddicted → Deinstallieren). Dabei werden alle Daten der App gelöscht; der erteilte Nutzungszugriff verschwindet mit. Das Widget verschwindet ebenfalls.
 
 ## 1. Entscheidungen vor der ersten Veröffentlichung
 
-- **Paketname** (`applicationId` in `android/app/build.gradle.kts`): aktuell `com.codewithmax.tracking_app`. Nach der ersten Veröffentlichung im Play Store **nicht mehr änderbar**. Vorschlag: `com.codewithmax.getaddicted`. Achtung: Eine Änderung installiert die App neu (alte Daten auf Testgeräten sind dann in der alten App).
+- **Paketname**: festgelegt auf `com.getaddicted.app` (`applicationId` in `android/app/build.gradle.kts`). Nach der ersten Veröffentlichung im Play Store **nicht mehr änderbar**.
 - **Version**: `version: 1.0.0+1` in `pubspec.yaml`. Vor jedem Update die Zahl nach dem `+` erhöhen (z. B. `1.0.1+2`).
 - **Kontakt-E-Mail** in `docs/DATENSCHUTZ.md` eintragen.
 

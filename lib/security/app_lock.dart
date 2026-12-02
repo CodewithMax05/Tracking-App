@@ -4,7 +4,7 @@ import 'package:local_auth/local_auth.dart';
 /// Kanal zur MainActivity (nur in der sichtbaren App vorhanden, nicht im
 /// Hintergrund-Job).
 class SystemChannel {
-  static const _channel = MethodChannel('com.codewithmax.tracking_app/system');
+  static const _channel = MethodChannel('com.getaddicted.app/system');
 
   const SystemChannel();
 
