@@ -109,6 +109,13 @@ class YearReview {
   final int achievementTiers;
   final int level;
 
+  /// App-Namen zum Zeitpunkt des Speicherns (falls eine App später
+  /// deinstalliert wird)
+  final Map<String, String> labels;
+
+  /// Wann der Rückblick dauerhaft gespeichert wurde (null = live berechnet)
+  final DateTime? savedAt;
+
   const YearReview({
     required this.year,
     this.firstDay,
@@ -133,7 +140,93 @@ class YearReview {
     this.mostOpened,
     this.achievementTiers = 0,
     this.level = 1,
+    this.labels = const {},
+    this.savedAt,
   });
+
+  /// Als JSON zum dauerhaften Speichern (Meta `yearReview:<jahr>`).
+  Map<String, Object?> toJson({required DateTime savedAt}) {
+    String? day(DateTime? d) => d == null
+        ? null
+        : '${d.year}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
+    List<int> ms(List<Duration> l) => [for (final d in l) d.inMilliseconds];
+    return {
+      'v': 1,
+      'year': year,
+      'firstDay': day(firstDay),
+      'lastDay': day(lastDay),
+      'daysWithData': daysWithData,
+      'total': total.inMilliseconds,
+      'screenOn': screenOn.inMilliseconds,
+      'unlocks': unlocks,
+      'launches': launches,
+      'notifications': notifications,
+      'media': media.inMilliseconds,
+      'bytes': bytes,
+      'distinctApps': distinctApps,
+      'topApps': [for (final (p, d) in topApps) [p, d.inMilliseconds]],
+      'categories': [for (final (c, d) in categories) [c, d.inMilliseconds]],
+      'bestDay': bestDay == null ? null : [day(bestDay!.$1), bestDay!.$2.inMilliseconds],
+      'months': ms(months),
+      'weekdays': ms(weekdays),
+      'hourly': ms(hourly),
+      'longestSession': longestSession == null
+          ? null
+          : [longestSession!.$1, longestSession!.$2.inMilliseconds],
+      'topNotifier': topNotifier == null ? null : [topNotifier!.$1, topNotifier!.$2],
+      'mostOpened': mostOpened == null ? null : [mostOpened!.$1, mostOpened!.$2],
+      'achievementTiers': achievementTiers,
+      'level': level,
+      'labels': labels,
+      'savedAt': savedAt.millisecondsSinceEpoch,
+    };
+  }
+
+  factory YearReview.fromJson(Map<String, Object?> j) {
+    DateTime? day(Object? s) => s == null ? null : DateTime.parse(s as String);
+    Duration ms(Object? v) => Duration(milliseconds: (v as num?)?.toInt() ?? 0);
+    List<Duration> list(Object? l) => [for (final v in (l as List? ?? const [])) ms(v)];
+    List<Object?>? pair(Object? v) => v as List<Object?>?;
+    final best = pair(j['bestDay']);
+    final longest = pair(j['longestSession']);
+    final notifier = pair(j['topNotifier']);
+    final opened = pair(j['mostOpened']);
+    return YearReview(
+      year: j['year'] as int,
+      firstDay: day(j['firstDay']),
+      lastDay: day(j['lastDay']),
+      daysWithData: j['daysWithData'] as int? ?? 0,
+      total: ms(j['total']),
+      screenOn: ms(j['screenOn']),
+      unlocks: j['unlocks'] as int? ?? 0,
+      launches: j['launches'] as int? ?? 0,
+      notifications: j['notifications'] as int? ?? 0,
+      media: ms(j['media']),
+      bytes: j['bytes'] as int? ?? 0,
+      distinctApps: j['distinctApps'] as int? ?? 0,
+      topApps: [
+        for (final e in (j['topApps'] as List? ?? const []).cast<List<Object?>>())
+          (e[0] as String, ms(e[1])),
+      ],
+      categories: [
+        for (final e in (j['categories'] as List? ?? const []).cast<List<Object?>>())
+          (e[0] as int, ms(e[1])),
+      ],
+      bestDay: best == null ? null : (day(best[0])!, ms(best[1])),
+      months: list(j['months']),
+      weekdays: list(j['weekdays']),
+      hourly: list(j['hourly']),
+      longestSession: longest == null ? null : (longest[0] as String, ms(longest[1])),
+      topNotifier: notifier == null ? null : (notifier[0] as String, notifier[1] as int),
+      mostOpened: opened == null ? null : (opened[0] as String, opened[1] as int),
+      achievementTiers: j['achievementTiers'] as int? ?? 0,
+      level: j['level'] as int? ?? 1,
+      labels: (j['labels'] as Map? ?? const {}).cast<String, String>(),
+      savedAt: j['savedAt'] == null
+          ? null
+          : DateTime.fromMillisecondsSinceEpoch((j['savedAt'] as num).toInt()),
+    );
+  }
 
   bool get isEmpty => total == Duration.zero;
   Duration get avgPerDay => daysWithData == 0 ? Duration.zero : total ~/ daysWithData;

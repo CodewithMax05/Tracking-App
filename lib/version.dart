@@ -3,6 +3,7 @@
 const appVersion = '1.0.0';
 
 /// Testmodus in den Einstellungen anbieten (10.000 Test-Cookies, alles
-/// freigeschaltet, beim Ausschalten wird alles wieder entfernt). Vor dem
-/// Play-Store-Release auf false setzen (siehe docs/RELEASE.md).
-const testModeAvailable = true;
+/// freigeschaltet, beim Ausschalten wird alles wieder entfernt). Im Release
+/// immer false (siehe docs/RELEASE.md). Steht er auf false und war der
+/// Testmodus noch an, räumt die App die Testdaten beim Start selbst auf.
+const testModeAvailable = false;

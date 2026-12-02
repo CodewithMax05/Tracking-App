@@ -1,5 +1,6 @@
 import 'dart:ui' show ImageFilter;
 
+import 'package:flutter/foundation.dart' show listEquals;
 import 'package:material_ui/material_ui.dart';
 
 import 'snowfall.dart';
@@ -15,30 +16,56 @@ class GlassBackground extends StatelessWidget {
   /// Schneefall hinter den Karten (Thema "Winterzauber")
   final bool snow;
 
-  const GlassBackground({super.key, required this.child, this.snow = false});
+  /// Weicher Regenbogen statt der Themenfarben (Thema "Regenbogen")
+  final bool rainbow;
+
+  const GlassBackground({super.key, required this.child, this.snow = false, this.rainbow = false});
+
+  /// Regenbogenfarben für den Hintergrund: hell und weich, damit die
+  /// Schrift auf den Glas-Karten gut lesbar bleibt
+  static const _rainbow = [
+    Color(0xFFFF5A5F), // Rot
+    Color(0xFFFF9F43), // Orange
+    Color(0xFFFFD43B), // Gelb
+    Color(0xFF38D98A), // Grün
+    Color(0xFF3DB8FF), // Blau
+    Color(0xFF8C7CFF), // Violett
+  ];
 
   @override
   Widget build(BuildContext context) {
     final c = Theme.of(context).colorScheme;
     final dark = Theme.of(context).brightness == Brightness.dark;
     final a = dark ? 0.30 : 0.22;
+    final blobs = rainbow
+        ? _rainbowBlobs(dark)
+        : [
+            (const Alignment(-1.1, -0.95), 0.75, c.primary.withValues(alpha: a)),
+            (const Alignment(1.2, -0.35), 0.6, c.tertiary.withValues(alpha: a)),
+            (const Alignment(-0.9, 0.55), 0.6, c.secondary.withValues(alpha: a * 0.8)),
+            (const Alignment(1.0, 1.1), 0.7, c.primary.withValues(alpha: a * 0.8)),
+          ];
     return ColoredBox(
       color: c.surface,
       child: Stack(
         children: [
+          // Regenbogen: zarter Verlauf von oben links nach unten rechts
+          if (rainbow)
+            Positioned.fill(
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                    colors: [for (final r in _rainbow) r.withValues(alpha: dark ? 0.14 : 0.12)],
+                  ),
+                ),
+              ),
+            ),
           // Farbflecken, bleiben beim Scrollen stehen
           Positioned.fill(
             child: IgnorePointer(
-              child: RepaintBoundary(
-                child: CustomPaint(
-                  painter: _BlobPainter([
-                    (const Alignment(-1.1, -0.95), 0.75, c.primary.withValues(alpha: a)),
-                    (const Alignment(1.2, -0.35), 0.6, c.tertiary.withValues(alpha: a)),
-                    (const Alignment(-0.9, 0.55), 0.6, c.secondary.withValues(alpha: a * 0.8)),
-                    (const Alignment(1.0, 1.1), 0.7, c.primary.withValues(alpha: a * 0.8)),
-                  ]),
-                ),
-              ),
+              child: RepaintBoundary(child: CustomPaint(painter: _BlobPainter(blobs))),
             ),
           ),
           if (snow) const Positioned.fill(child: Snowfall()),
@@ -51,6 +78,24 @@ class GlassBackground extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Je ein weicher Farbfleck pro Regenbogenfarbe, im Zickzack von oben
+/// (Rot) nach unten (Violett).
+List<(Alignment, double, Color)> _rainbowBlobs(bool dark) {
+  final a = dark ? 0.28 : 0.30;
+  const spots = [
+    (Alignment(-1.05, -1.0), 0.7, 1.0),
+    (Alignment(1.05, -0.75), 0.6, 1.0),
+    (Alignment(-1.0, -0.2), 0.6, 1.25), // Gelb braucht mehr Kraft
+    (Alignment(1.05, 0.3), 0.6, 0.9),
+    (Alignment(-0.95, 0.8), 0.62, 0.9),
+    (Alignment(0.95, 1.12), 0.62, 0.8),
+  ];
+  return [
+    for (final (i, (align, r, k)) in spots.indexed)
+      (align, r, GlassBackground._rainbow[i].withValues(alpha: (a * k).clamp(0, 1))),
+  ];
 }
 
 class _BlobPainter extends CustomPainter {
@@ -71,7 +116,7 @@ class _BlobPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_BlobPainter old) => old.blobs != blobs;
+  bool shouldRepaint(_BlobPainter old) => !listEquals(old.blobs, blobs);
 }
 
 /// Fläche aus "Milchglas": verschwimmt den Inhalt dahinter, halbtransparent,

@@ -232,7 +232,7 @@ void main() {
     expect(find.text('Vorwochenvergleich'), findsOneWidget);
     expect(tester.takeException(), isNull);
 
-    // Jahresansicht: Rückblick erst ab 30.12., dann öffnen und durchtippen
+    // Jahresansicht: Rückblick erst ab 1.12., dann öffnen und durchtippen
     await tester.tap(find.byIcon(Icons.space_dashboard_outlined));
     await tester.pump(const Duration(seconds: 1));
     await tester.tap(find.text('Jahr'));
@@ -240,13 +240,13 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(seconds: 1));
     final year = DateTime.now().year;
-    reviewClock = () => DateTime(year, 12, 1);
+    reviewClock = () => DateTime(year, 11, 2);
     await tester.tap(find.byTooltip('Aktualisieren'));
     await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 300)));
     await tester.pump();
     await tester.pump(const Duration(seconds: 1));
     expect(find.textContaining('noch 29 Tage'), findsOneWidget);
-    reviewClock = () => DateTime(year, 12, 30);
+    reviewClock = () => DateTime(year, 12, 2);
     await tester.tap(find.byTooltip('Aktualisieren'));
     await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 300)));
     await tester.pump();
@@ -256,6 +256,7 @@ void main() {
     await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 300)));
     await tester.pump(const Duration(seconds: 1));
     expect(find.text('Dein Jahr auf dem Bildschirm'), findsOneWidget);
+    expect(find.textContaining('Stand: 2. Dezember'), findsOneWidget);
     for (var i = 0; i < 14; i++) {
       await tester.tapAt(const Offset(350, 400));
       // Erstes pump startet die Blätter-Animation, das zweite lässt sie laufen

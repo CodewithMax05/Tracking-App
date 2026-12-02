@@ -16,6 +16,67 @@ const rainbowColors = [
   Color(0xFFFF5252),
 ];
 
+/// Fortschrittsbalken mit Regenbogen-Verlauf (Regenbogen-Thema). Der
+/// Verlauf geht über die volle Breite, der Balken zeigt beim Füllen also
+/// nach und nach alle Farben.
+class RainbowProgressBar extends StatelessWidget {
+  final double value;
+  final double height;
+  final Color background;
+
+  const RainbowProgressBar({
+    super.key,
+    required this.value,
+    required this.background,
+    this.height = 12,
+  });
+
+  static const _barColors = [
+    Color(0xFFE53935),
+    Color(0xFFF4511E),
+    Color(0xFFF29E0C),
+    Color(0xFF2EA052),
+    Color(0xFF1E88E5),
+    Color(0xFF5E4BD8),
+  ];
+
+  @override
+  Widget build(BuildContext context) {
+    final v = value.clamp(0.0, 1.0);
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(height / 2),
+      child: SizedBox(
+        height: height,
+        child: LayoutBuilder(
+          builder: (context, box) => Stack(
+            children: [
+              Positioned.fill(child: ColoredBox(color: background)),
+              Positioned(
+                left: 0,
+                top: 0,
+                bottom: 0,
+                width: box.maxWidth * v,
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(height / 2),
+                  child: OverflowBox(
+                    alignment: Alignment.centerLeft,
+                    minWidth: box.maxWidth,
+                    maxWidth: box.maxWidth,
+                    child: const DecoratedBox(
+                      decoration: BoxDecoration(gradient: LinearGradient(colors: _barColors)),
+                      child: SizedBox.expand(),
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 /// Abzeichen mit optionalem Rahmen aus dem Shop. Der Rahmen folgt der
 /// Form des Abzeichens. Holo und Flammen sind animiert.
 class FramedBadge extends StatefulWidget {

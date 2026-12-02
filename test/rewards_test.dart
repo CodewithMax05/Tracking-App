@@ -228,14 +228,22 @@ void main() {
       final owned = (await loadRewards(db, t(2, 20))).owned;
 
       final start = t(2, 21).millisecondsSinceEpoch;
+      await db.setMeta('testMode', '$start');
       await db.addCookiesOnce('test:cookies', 10000, 'Testmodus', t(2, 21));
       await grantSpecials(db, 30, 30, t(2, 21), all: true);
       expect(await buyItem(db, shopItem('theme:neon')!, 30, t(2, 21, 5)), isNull);
       expect((await loadRewards(db, t(2, 21, 5))).theme, 'theme:neon');
       // Echte Nutzung während des Tests
       await db.raiseCookies('usage:test', 40, 'Nutzung', t(2, 21, 10));
+      // Level, das nur durch Test-Käufe erreicht wurde
+      await db.addCookiesOnce('level:9', levelCookies(9), 'Level 9', t(2, 21, 12));
+      await db.setMeta('levelCredited', '9');
+      await db.setMeta('levelSeen', '9');
 
-      await db.deleteTestData(start);
+      await endTestMode(db, t(2, 22));
+      expect(await db.getMeta('testMode'), isNull);
+      expect(await db.hasCookieRef('level:9'), isFalse, reason: 'Test-Level zurückgenommen');
+      expect(int.parse((await db.getMeta('levelSeen'))!), lessThan(9));
       final r = await loadRewards(db, t(2, 22));
       expect(r.balance, before + 40, reason: 'nur die echte Gutschrift bleibt');
       expect(r.owned, owned, reason: 'Käufe und Freischaltungen aus dem Test sind weg');

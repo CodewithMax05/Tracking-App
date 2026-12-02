@@ -76,4 +76,4 @@ Texte und Antworten für die Formulare: `docs/PLAY_STORE.md`.
 
 ## Vor dem Store-Release: Testmodus abschalten
 
-In `lib/version.dart` `testModeAvailable = false` setzen. Sonst kann jeder in den Einstellungen den Testmodus (10.000 Cookies, alles freigeschaltet) einschalten.
+In `lib/version.dart` muss `testModeAvailable = false` stehen (Stand 02.12.2026: ist aus). Sonst kann jeder in den Einstellungen den Testmodus (10.000 Cookies, alles freigeschaltet) einschalten. War der Testmodus auf einem Gerät noch an, räumt die App die Testdaten beim nächsten Start selbst auf.

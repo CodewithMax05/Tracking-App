@@ -743,6 +743,27 @@ class AppDatabase extends _$AppDatabase {
         .go();
   });
 
+  /// Level-Aufstiege seit [startMs] zurücknehmen, die über [level] liegen
+  /// (nur durch den Testmodus erreicht): Level-Cookies löschen und die
+  /// Merker zurücksetzen, damit es beim echten Aufstieg wieder eine Feier
+  /// und Cookies gibt.
+  Future<void> rollbackLevelsAbove(int level, int startMs) => transaction(() async {
+    final rows = await (select(cookieLedger)..where(
+          (t) => t.ref.like('level:%') & t.at.isBiggerOrEqualValue(startMs),
+        ))
+        .get();
+    for (final r in rows) {
+      final n = int.tryParse(r.ref!.substring('level:'.length));
+      if (n != null && n > level) {
+        await (delete(cookieLedger)..where((t) => t.id.equals(r.id))).go();
+      }
+    }
+    for (final key in ['levelCredited', 'levelSeen']) {
+      final v = int.tryParse(await getMeta(key) ?? '');
+      if (v != null && v > level) await setMeta(key, '$level');
+    }
+  });
+
   /// Schon abgeholte Tagesaufgaben eines Tages (IDs, "all" = Bonus).
   Future<Set<String>> questRefs(int dayKey) async => {
     for (final r in await (select(cookieLedger)..where((t) => t.ref.like('quest:$dayKey:%'))).get())

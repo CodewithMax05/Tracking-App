@@ -281,6 +281,19 @@ Future<bool> notifyGoldenHour(AppDatabase db, UsageCollector collector, DateTime
   return true;
 }
 
+/// Testmodus beenden: Test-Cookies, Käufe und Freischaltungen seit dem
+/// Start löschen und Level zurücknehmen, die nur durch Test-Käufe
+/// ("Sammlerstück"-Stufen) erreicht wurden.
+Future<void> endTestMode(AppDatabase db, DateTime now) async {
+  final start = int.tryParse(await db.getMeta('testMode') ?? '');
+  if (start != null) {
+    await db.deleteTestData(start);
+    final level = (await AchievementRepository(db).load(now: now)).level.$1;
+    await db.rollbackLevelsAbove(level, start);
+  }
+  await db.customStatement("DELETE FROM meta WHERE key = 'testMode'");
+}
+
 /// Spezialbelohnungen freischalten, deren Bedingung erfüllt ist
 /// ([all] = Testmodus: alle).
 Future<List<ShopItem>> grantSpecials(

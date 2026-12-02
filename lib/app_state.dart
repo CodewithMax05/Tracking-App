@@ -18,6 +18,7 @@ import 'util/days.dart';
 import 'usage/period.dart';
 import 'usage/period_stats.dart';
 import 'usage/shop.dart';
+import 'version.dart';
 
 /// Zentraler Zustand der App: Berechtigung, Datensammlung und der gewählte
 /// Zeitraum. Die Bildschirme hören per [ListenableBuilder] darauf.
@@ -162,6 +163,11 @@ class AppState extends ChangeNotifier {
       }
       locked = lockEnabled;
       await system.setSecureScreen(lockEnabled);
+      // Testmodus wird nicht (mehr) angeboten: übrig gebliebene Testdaten
+      // entfernen, sonst bliebe er ohne Schalter für immer an
+      if (!testModeAvailable && await db.getMeta('testMode') != null) {
+        await setTestMode(false);
+      }
     } else if (lockEnabled &&
         _backgroundSince != null &&
         DateTime.now().difference(_backgroundSince!) >= lockDelay) {
@@ -437,9 +443,7 @@ class AppState extends ChangeNotifier {
       await db.addCookiesOnce('test:cookies', 10000, 'Testmodus', now);
       await grantSpecials(db, 30, 30, now, all: true);
     } else {
-      final start = int.tryParse(await db.getMeta('testMode') ?? '');
-      if (start != null) await db.deleteTestData(start);
-      await db.customStatement("DELETE FROM meta WHERE key = 'testMode'");
+      await endTestMode(db, now);
     }
     await _afterRewardChange();
     // Gekauftes App-Icon ist evtl. weg: auf das (wieder) gültige umstellen

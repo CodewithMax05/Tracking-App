@@ -7,12 +7,19 @@ const seedColor = Color(0xFF2F5D8A);
 /// Theme im Stil von Material 3 Expressive: kräftige Farben, große runde
 /// Formen, fette Überschriften und die Expressive-Varianten der Buttons, die
 /// Flutter schon mitbringt.
-ThemeData buildTheme(Brightness brightness, {Color seed = seedColor, bool amoled = false}) {
-  var scheme = ColorScheme.fromSeed(
-    seedColor: seed,
-    brightness: brightness,
-    dynamicSchemeVariant: DynamicSchemeVariant.vibrant,
-  );
+ThemeData buildTheme(
+  Brightness brightness, {
+  Color seed = seedColor,
+  bool amoled = false,
+  bool rainbow = false,
+}) {
+  var scheme = rainbow
+      ? rainbowScheme(brightness)
+      : ColorScheme.fromSeed(
+          seedColor: seed,
+          brightness: brightness,
+          dynamicSchemeVariant: DynamicSchemeVariant.vibrant,
+        );
   if (amoled && brightness == Brightness.dark) {
     // Mitternacht: echtes Schwarz spart Akku auf OLED-Displays
     scheme = scheme.copyWith(
@@ -62,6 +69,37 @@ ThemeData buildTheme(Brightness brightness, {Color seed = seedColor, bool amoled
       behavior: SnackBarBehavior.floating,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
     ),
+  );
+}
+
+/// Regenbogen-Thema: neutrale Flächen ohne Farbstich (sonst wirkt alles
+/// lila) und je eine eigene Farbe für Primär (Blau), Sekundär (Grün) und
+/// Tertiär (Pink). Den Regenbogen selbst zeigen Hintergrund und Leiste.
+ColorScheme rainbowScheme(Brightness brightness) {
+  ColorScheme from(Color seed, DynamicSchemeVariant variant) => ColorScheme.fromSeed(
+    seedColor: seed,
+    brightness: brightness,
+    dynamicSchemeVariant: variant,
+  );
+  final grey = from(const Color(0xFF2962FF), DynamicSchemeVariant.monochrome);
+  final blue = from(const Color(0xFF2962FF), DynamicSchemeVariant.vibrant);
+  final green = from(const Color(0xFF00C853), DynamicSchemeVariant.tonalSpot);
+  final pink = from(const Color(0xFFFF4081), DynamicSchemeVariant.vibrant);
+  return grey.copyWith(
+    primary: blue.primary,
+    onPrimary: blue.onPrimary,
+    primaryContainer: blue.primaryContainer,
+    onPrimaryContainer: blue.onPrimaryContainer,
+    inversePrimary: blue.inversePrimary,
+    surfaceTint: blue.primary,
+    secondary: green.primary,
+    onSecondary: green.onPrimary,
+    secondaryContainer: green.primaryContainer,
+    onSecondaryContainer: green.onPrimaryContainer,
+    tertiary: pink.primary,
+    onTertiary: pink.onPrimary,
+    tertiaryContainer: pink.primaryContainer,
+    onTertiaryContainer: pink.onPrimaryContainer,
   );
 }
 

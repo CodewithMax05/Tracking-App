@@ -163,6 +163,7 @@ class _YearReviewScreenState extends State<YearReviewScreen> with TickerProvider
 
   List<Widget> _slides(BuildContext context, YearReview r) {
     final state = widget.state;
+    String name(String pkg) => r.labels[pkg] ?? state.label(pkg);
     if (r.isEmpty) {
       return [
         _Slide(
@@ -174,6 +175,9 @@ class _YearReviewScreenState extends State<YearReviewScreen> with TickerProvider
       ];
     }
     final partial = r.firstDay != null && r.firstDay!.isAfter(DateTime(r.year, 1, 7));
+    final now = reviewClock();
+    // Laufendes Jahr: live berechnet, wächst bis Silvester mit
+    final live = r.savedAt == null && r.year == now.year;
     final top = r.topApps.firstOrNull;
     final cat = r.categories.firstOrNull;
     final catShare = cat == null || r.total == Duration.zero
@@ -187,9 +191,11 @@ class _YearReviewScreenState extends State<YearReviewScreen> with TickerProvider
         eyebrow: 'JAHRESRÜCKBLICK',
         big: '${r.year}',
         title: 'Dein Jahr auf dem Bildschirm',
-        body: partial
-            ? 'Seit dem ${day(r.firstDay!)} zählen wir mit. Tippe, um weiterzublättern.'
-            : 'Tippe rechts für weiter, links für zurück.',
+        body: [
+          if (live) 'Stand: ${day(now)}. Bis Silvester kommt noch was dazu.',
+          if (partial) 'Seit dem ${day(r.firstDay!)} zählen wir mit.',
+          'Tippe rechts für weiter, links für zurück.',
+        ].join(' '),
         icon: Icons.auto_awesome_rounded,
       ),
       _Slide(
@@ -212,11 +218,11 @@ class _YearReviewScreenState extends State<YearReviewScreen> with TickerProvider
             child: AppIcon(
               cache: state.icons,
               package: top.$1,
-              label: state.label(top.$1),
+              label: name(top.$1),
               size: 88,
             ),
           ),
-          title: state.label(top.$1),
+          title: name(top.$1),
           body:
               '${formatCompact(top.$2)} zusammen. '
               'Das sind ${(top.$2.inSeconds * 100 / r.total.inSeconds).round()} % deiner App-Zeit.',
@@ -232,6 +238,7 @@ class _YearReviewScreenState extends State<YearReviewScreen> with TickerProvider
                   rank: i + 1,
                   state: state,
                   package: pkg,
+                  label: name(pkg),
                   value: formatCompact(d),
                   delay: i,
                 ),
@@ -301,10 +308,10 @@ class _YearReviewScreenState extends State<YearReviewScreen> with TickerProvider
           unit: 'Benachrichtigungen',
           title: r.topNotifier == null
               ? 'Dein Handy hatte dir einiges zu sagen.'
-              : 'Am meisten von ${state.label(r.topNotifier!.$1)} (${r.topNotifier!.$2}).',
+              : 'Am meisten von ${name(r.topNotifier!.$1)} (${r.topNotifier!.$2}).',
           body: r.mostOpened == null
               ? null
-              : '${r.launches}× Apps geöffnet, am häufigsten ${state.label(r.mostOpened!.$1)} (${r.mostOpened!.$2}×).',
+              : '${r.launches}× Apps geöffnet, am häufigsten ${name(r.mostOpened!.$1)} (${r.mostOpened!.$2}×).',
           icon: Icons.forum_rounded,
         ),
       _Slide(
@@ -317,7 +324,7 @@ class _YearReviewScreenState extends State<YearReviewScreen> with TickerProvider
               _Fact(
                 icon: Icons.directions_run_rounded,
                 value: formatCompact(r.longestSession!.$2),
-                label: 'am Stück in ${state.label(r.longestSession!.$1)}',
+                label: 'am Stück in ${name(r.longestSession!.$1)}',
               ),
             _Fact(icon: Icons.lock_open_rounded, value: '${r.unlocks}', label: 'Mal entsperrt'),
             _Fact(icon: Icons.apps_rounded, value: '${r.distinctApps}', label: 'verschiedene Apps'),
@@ -599,6 +606,7 @@ class _RankRow extends StatelessWidget {
   final int rank;
   final AppState state;
   final String package;
+  final String label;
   final String value;
   final int delay;
 
@@ -606,6 +614,7 @@ class _RankRow extends StatelessWidget {
     required this.rank,
     required this.state,
     required this.package,
+    required this.label,
     required this.value,
     required this.delay,
   });
@@ -630,11 +639,11 @@ class _RankRow extends StatelessWidget {
               width: 36,
               child: Text('$rank', style: t.headlineMedium!.copyWith(color: Colors.white)),
             ),
-            AppIcon(cache: state.icons, package: package, label: state.label(package), size: 40),
+            AppIcon(cache: state.icons, package: package, label: label, size: 40),
             const SizedBox(width: 12),
             Expanded(
               child: Text(
-                state.label(package),
+                label,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: t.titleMedium!.copyWith(color: Colors.white, fontWeight: FontWeight.w700),
@@ -726,7 +735,10 @@ class _Summary extends StatelessWidget {
     );
     final cells = [
       cell(formatCompact(r.total), 'App-Zeit'),
-      cell(r.topApps.isEmpty ? '–' : state.label(r.topApps.first.$1), 'Nr. 1'),
+      cell(
+        r.topApps.isEmpty ? '–' : r.labels[r.topApps.first.$1] ?? state.label(r.topApps.first.$1),
+        'Nr. 1',
+      ),
       cell(r.categories.isEmpty ? '–' : categoryName(r.categories.first.$1), 'Kategorie'),
       cell(r.type.name, 'Typ'),
       cell('${r.notifications}', 'Benachrichtigungen'),
@@ -748,11 +760,9 @@ class _Summary extends StatelessWidget {
 /// Uhr für die Freischaltung des Rückblicks (in Tests ersetzbar).
 DateTime Function() reviewClock = DateTime.now;
 
-/// Ab wann der Rückblick eines Jahres verfügbar ist: 30. Dezember.
-DateTime reviewAvailableFrom(int year) => DateTime(year, 12, 30);
-
-/// Karte in der Jahresansicht. Vor dem 30.12. ein Vorgeschmack mit
-/// Countdown, danach öffnet sie den Jahresrückblick.
+/// Karte in der Jahresansicht. Vor dem 1.12. ein Vorgeschmack mit
+/// Countdown, im Dezember live ("Stand heute"), für vergangene Jahre der
+/// dauerhaft gespeicherte Rückblick.
 class YearReviewTeaser extends StatelessWidget {
   final AppState state;
   final int year;
@@ -766,6 +776,7 @@ class YearReviewTeaser extends StatelessWidget {
     final now = reviewClock();
     final from = reviewAvailableFrom(year);
     final available = !now.isBefore(from);
+    final finished = now.year > year;
     final daysLeft = DateTime(
       from.year,
       from.month,
@@ -817,9 +828,11 @@ class YearReviewTeaser extends StatelessWidget {
                           ),
                         ),
                         Text(
-                          available
-                              ? 'Deine Top-Apps, Rekorde und dein Nutzungstyp'
-                              : 'Ab 30. Dezember verfügbar, noch $daysLeft ${daysLeft == 1 ? 'Tag' : 'Tage'}',
+                          !available
+                              ? 'Ab 1. Dezember verfügbar, noch $daysLeft ${daysLeft == 1 ? 'Tag' : 'Tage'}'
+                              : finished
+                              ? 'Top-Apps, Rekorde, Nutzungstyp. Dauerhaft gespeichert.'
+                              : 'Stand heute. Wächst bis Silvester mit.',
                           style: theme.textTheme.bodyMedium!.copyWith(color: fg),
                         ),
                       ],

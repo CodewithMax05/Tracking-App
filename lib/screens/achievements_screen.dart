@@ -325,15 +325,21 @@ class _LevelCard extends StatelessWidget {
               children: [
                 Text('${data.xp} XP', style: theme.textTheme.headlineSmall),
                 const SizedBox(height: 8),
-                ClipRRect(
-                  borderRadius: BorderRadius.circular(8),
-                  child: LinearProgressIndicator(
+                if (state.themeItem.id == 'theme:rainbow')
+                  RainbowProgressBar(
                     value: needed == 0 ? 0 : inLevel / needed,
-                    minHeight: 12,
-                    color: c.primary,
-                    backgroundColor: c.surfaceContainerHighest.withValues(alpha: 0.6),
+                    background: c.surfaceContainerHighest.withValues(alpha: 0.6),
+                  )
+                else
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(8),
+                    child: LinearProgressIndicator(
+                      value: needed == 0 ? 0 : inLevel / needed,
+                      minHeight: 12,
+                      color: c.primary,
+                      backgroundColor: c.surfaceContainerHighest.withValues(alpha: 0.6),
+                    ),
                   ),
-                ),
                 const SizedBox(height: 8),
                 Text('Noch $missing XP bis Level ${level + 1}', style: theme.textTheme.bodyMedium),
                 Text(

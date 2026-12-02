@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:drift/drift.dart' show driftRuntimeOptions;
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -169,6 +171,50 @@ void main() {
 
     final empty = await YearReviewRepository(db).load(2025);
     expect(empty.isEmpty, isTrue);
+
+    // Dauerhaft speichern: JSON hin und zurück ergibt denselben Rückblick
+    final copy = YearReview.fromJson(
+      jsonDecode(jsonEncode(r.toJson(savedAt: t(12, 2, 12)))) as Map<String, Object?>,
+    );
+    expect(copy.total, r.total);
+    expect(copy.topApps, r.topApps);
+    expect(copy.categories, r.categories);
+    expect(copy.bestDay, r.bestDay);
+    expect(copy.firstDay, r.firstDay);
+    expect(copy.hourly, r.hourly);
+    expect(copy.months, r.months);
+    expect(copy.weekdays, r.weekdays);
+    expect(copy.longestSession, r.longestSession);
+    expect(copy.topNotifier, r.topNotifier);
+    expect(copy.type.name, r.type.name);
+    expect(copy.labels['com.whatsapp'], 'Label com.whatsapp');
+    expect(copy.savedAt, t(12, 2, 12));
+
+    // Ab 1. Dezember verfügbar, im Dezember einmal Bescheid geben
+    expect(reviewAvailableFrom(2026), DateTime(2026, 12));
+    await yearReviewTasks(db, android, t(12, 2, 13));
+    expect(android.notifications.last.$2, contains('Jahresrückblick 2026 ist da'));
+    expect(android.notifications.last.$1, isNot(0));
+    final count = android.notifications.length;
+    await yearReviewTasks(db, android, t(12, 2, 14));
+    expect(android.notifications, hasLength(count), reason: 'nur einmal');
+    expect(await db.getMeta(yearReviewKey(2026)), isNull, reason: 'Dezember: noch live');
+
+    // Neujahr: Rückblick 2026 wird dauerhaft gespeichert
+    final newYear = DateTime(2027, 1, 1, 0, 30);
+    await yearReviewTasks(db, android, newYear);
+    expect(android.notifications.last.$2, contains('2026 ist komplett'));
+    // Spätere Änderungen an den Daten ändern den gespeicherten Rückblick nicht
+    await db.customStatement('DELETE FROM daily_stats');
+    await db.customStatement('DELETE FROM sessions');
+    final saved = await YearReviewRepository(db).load(2026);
+    expect(saved.total, r.total);
+    expect(saved.topApps, r.topApps);
+    expect(saved.savedAt, newYear);
+    await yearReviewTasks(db, android, DateTime(2027, 1, 2));
+    expect(android.notifications, hasLength(count + 1), reason: 'nur einmal speichern');
+    // Jahr ohne Daten: nichts speichern, keine Benachrichtigung
+    expect(await YearReviewRepository(db).saveYear(2025, newYear), isNull);
     await db.close();
   });
 }

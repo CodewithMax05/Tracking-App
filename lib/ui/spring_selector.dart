@@ -152,6 +152,7 @@ class GlassNavBar extends StatelessWidget {
             selected: i == selected,
             vertical: vertical,
             badge: badges.contains(i),
+            shadow: rainbow,
             onTap: () => onSelected(i),
             colors: c,
             style: vertical ? theme.textTheme.labelSmall! : theme.textTheme.labelLarge!,
@@ -244,14 +245,15 @@ class _RainbowBarState extends State<_RainbowBar> with SingleTickerProviderState
   late final _anim = AnimationController(vsync: this, duration: const Duration(seconds: 12))
     ..repeat();
 
+  // Kräftig genug für weiße Symbole (mit Schatten auch auf Gelb lesbar)
   static const _colors = [
     Color(0xFFE53935),
-    Color(0xFFFB8C00),
-    Color(0xFFC0A000),
-    Color(0xFF2E9E5B),
+    Color(0xFFF4511E),
+    Color(0xFFF29E0C),
+    Color(0xFF2EA052),
     Color(0xFF1E88E5),
-    Color(0xFF6A3DD8),
-    Color(0xFFC2185B),
+    Color(0xFF5E4BD8),
+    Color(0xFFD81B60),
     Color(0xFFE53935),
   ];
 
@@ -284,6 +286,9 @@ class _NavItem extends StatelessWidget {
   final bool selected;
   final bool vertical;
   final bool badge;
+
+  /// Leichter Schatten unter den Symbolen (bunte Regenbogen-Leiste)
+  final bool shadow;
   final VoidCallback onTap;
   final ColorScheme colors;
   final TextStyle style;
@@ -294,6 +299,7 @@ class _NavItem extends StatelessWidget {
     required this.selected,
     required this.vertical,
     this.badge = false,
+    this.shadow = false,
     required this.onTap,
     required this.colors,
     required this.style,
@@ -302,7 +308,14 @@ class _NavItem extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     // Auf der farbigen Leiste: gewählt = helle Pille mit farbiger Schrift
-    final fg = selected ? colors.primary : colors.onPrimary.withValues(alpha: 0.85);
+    final fg = selected
+        ? colors.primary
+        : shadow
+        ? Colors.white
+        : colors.onPrimary.withValues(alpha: 0.85);
+    final shadows = shadow && !selected
+        ? const [Shadow(color: Color(0x66000000), blurRadius: 6, offset: Offset(0, 1))]
+        : null;
     return Semantics(
       button: true,
       selected: selected,
@@ -330,7 +343,7 @@ class _NavItem extends StatelessWidget {
                     isLabelVisible: badge,
                     smallSize: 9,
                     backgroundColor: const Color(0xFFF2C14E),
-                    child: Icon(icon, color: fg),
+                    child: Icon(icon, color: fg, shadows: shadows),
                   ),
                   if (selected) ...[
                     SizedBox(width: vertical ? 0 : 8, height: vertical ? 2 : 0),

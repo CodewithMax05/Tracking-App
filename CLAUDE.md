@@ -143,7 +143,7 @@ Aktueller Stand (02.12.2026): **M0 bis M5 erledigt, M6 vorbereitet** (Signierung
 - Keine Überschrift-Zeile ("BILDSCHIRMZEIT" usw.) mehr über den Seitentiteln. Tab "Mehr" heißt jetzt "Einstellungen" (Zahnrad).
 - Zeitstrahl: Sitzungen mit ≤ 5 px Abstand werden zu einem Balken verbunden, Verlauf, Farbe pro App aus `chartPalette`, Hilfslinien bei 6/12/18 Uhr.
 - App-Liste sortiert über `SpringSelector` (Nutzung / Hintergrund / Öffnungen).
-- Jahresrückblick nur noch in der Jahresansicht und erst ab 30.12. des Jahres (`reviewAvailableFrom`), vorher gesperrte Karte mit Countdown. `reviewClock` ist in Tests ersetzbar.
+- Jahresrückblick nur in der Jahresansicht, gesperrte Karte mit Countdown bis zur Freischaltung (`reviewAvailableFrom`, seit 02.12.2026 der 1.12., siehe unten). `reviewClock` ist in Tests ersetzbar.
 
 ### Graph, Limit-Räder, Speicherpflege (02.12.2026)
 
@@ -202,9 +202,17 @@ Aktueller Stand (02.12.2026): **M0 bis M5 erledigt, M6 vorbereitet** (Signierung
 
 ### Testmodus, Winterzauber, Emulator-Fenster (02.12.2026)
 
-- **Testmodus** (Einstellungen, nur wenn `testModeAvailable` in lib/version.dart; vor dem Store-Release auf false): Meta `testMode` = Startzeit, Ledger `test:cookies` (+10.000), alle Spezialbelohnungen, Shop-Level mind. 30 (`AppState.level`). Ausschalten (`deleteTestData`): Test-Cookies, alle Käufe/Freischaltungen und ungeschlüsselte Buchungen seit Start sowie im Test erreichte "Sammlerstück"-Stufen werden gelöscht; echte Gutschriften (Nutzung, Erfolge, Aufgaben) bleiben. Ausrüstung, die man nicht mehr besitzt, fällt auf Standard zurück (`loadRewards`).
+- **Testmodus** (Einstellungen, nur wenn `testModeAvailable` in lib/version.dart; **derzeit false**, auf Wunsch des Nutzers wieder ausgeblendet; steht der Merker noch in der DB, räumt `AppState.resume()` per `endTestMode` auf): Meta `testMode` = Startzeit, Ledger `test:cookies` (+10.000), alle Spezialbelohnungen, Shop-Level mind. 30 (`AppState.level`). Ausschalten (`deleteTestData`): Test-Cookies, alle Käufe/Freischaltungen und ungeschlüsselte Buchungen seit Start sowie im Test erreichte "Sammlerstück"-Stufen werden gelöscht; echte Gutschriften (Nutzung, Erfolge, Aufgaben) bleiben. Ausrüstung, die man nicht mehr besitzt, fällt auf Standard zurück (`loadRewards`).
 - **Winterzauber**: immer dunkel (Winternacht, wie "Mitternacht" erzwungen in main.dart), Seed #00BCD4, Schneefall hinter den Glas-Karten (`ui/snowfall.dart`, `GlassBackground(snow:)`).
 - **Emulator-Fenster**: Bildschirm des Nutzers 1920×1200 bei 150 % (Arbeitsfläche 1280×752 logisch). `window.scale = 0.22` in emulator-user.ini (Skalierung gilt in logischen Pixeln) → Fenster ca. 485×1025 physisch, Seitenleiste rechts daneben; x ≈ 860. Der Emulator schreibt die Datei beim Beenden neu (vorher stand dort -1 = zu groß).
+
+### Jahresrückblick dauerhaft, Regenbogen neu (02.12.2026)
+
+- **Jahresrückblick ab 1. Dezember** (Nutzer-Entscheidung): bis Silvester live berechnet ("Stand: 2. Dezember", Karte "Stand heute. Wächst bis Silvester mit."). Spotify/YouTube werten nur bis Mitte November aus und frieren dann ein; wir rechnen bei jedem Öffnen neu.
+- **Dauerhaft gespeichert:** `yearReviewTasks()` (year_review_repository.dart, nach jeder Sammlung in `afterHarvest`) speichert nach Silvester den Rückblick des alten Jahres einmalig als JSON in Meta `yearReview:<jahr>` (`YearReview.toJson/fromJson`, mit App-Namen `labels` und `savedAt`; Jahr ohne Daten → `none`). Die erste Sammlung im neuen Jahr hat den 31.12. komplett. `load()` nimmt den gespeicherten Stand, sonst live. Über die Jahresansicht (Leiste mit allen Jahren) bleibt jeder Rückblick abrufbar.
+- Benachrichtigungen: "🎁 Dein Jahresrückblick <jahr> ist da" (einmal im Dezember, Meta `yearReviewOpen:<jahr>`) und "🎉 Dein Jahr <jahr> ist komplett" (beim Speichern). Antippen: Extra `getaddicted.tab = review:<jahr>` → Shell springt in die Jahresansicht und öffnet den Rückblick, erst nach dem Entsperren (`_maybeOpenReview`). Test im Emulator: `adb shell am start -n com.getaddicted.app/.MainActivity --es getaddicted.tab review:2026`.
+- **Regenbogen-Thema** (vorher alles lila, weil Seed Magenta): eigenes Farbschema `rainbowScheme()` in theme.dart: Flächen aus `DynamicSchemeVariant.monochrome` (kein Farbstich), Primär Blau (vibrant), Sekundär Grün (tonalSpot, sonst Neon-Container), Tertiär Pink (vibrant). Hintergrund `GlassBackground(rainbow:)`: zarter diagonaler Regenbogen-Verlauf + sechs Farbflecken Rot→Violett. Leiste: kräftigere Farben, weiße Symbole mit Schatten. XP-Balken als `RainbowProgressBar` (level_badge.dart). Hell und dunkel im Emulator geprüft.
+- Testmodus-Ende nimmt jetzt auch Level zurück, die nur durch Test-Käufe ("Sammlerstück"-Stufen) erreicht wurden (`rollbackLevelsAbove`: Level-Cookies + Merker `levelCredited`/`levelSeen`). Im Emulator des Nutzers sind davon noch 350 Cookies für Level 7 übrig (wurde vor dem Fix aufgeräumt).
 
 ## Code-Struktur
 

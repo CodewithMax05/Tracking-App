@@ -1,3 +1,7 @@
+import 'dart:convert';
+
+import 'package:usage_collector/usage_collector.dart';
+
 import '../usage/achievements.dart';
 import '../usage/period_stats.dart';
 import '../usage/session_builder.dart';
@@ -7,13 +11,49 @@ import '../util/days.dart';
 import 'achievement_repository.dart';
 import 'database.dart';
 
+/// Meta-Schlüssel für den dauerhaft gespeicherten Rückblick eines Jahres.
+String yearReviewKey(int year) => 'yearReview:$year';
+
+/// Ab wann der Rückblick eines Jahres verfügbar ist: 1. Dezember. Bis
+/// Silvester wird er live berechnet und wächst mit, danach bleibt er
+/// dauerhaft gespeichert.
+DateTime reviewAvailableFrom(int year) => DateTime(year, 12);
+
 /// Sammelt die Daten für den Jahresrückblick eines Jahres.
 class YearReviewRepository {
   final AppDatabase db;
 
   YearReviewRepository(this.db);
 
+  /// Gespeicherter Rückblick (abgeschlossenes Jahr) oder live berechnet.
   Future<YearReview> load(int year) async {
+    final saved = await db.getMeta(yearReviewKey(year));
+    if (saved != null && saved != 'none') {
+      try {
+        return YearReview.fromJson(jsonDecode(saved) as Map<String, Object?>);
+      } catch (_) {
+        // Beschädigt: live berechnen
+      }
+    }
+    return compute(year);
+  }
+
+  /// Rückblick eines abgeschlossenen Jahres einmalig dauerhaft speichern.
+  /// Gibt den gespeicherten Rückblick zurück (null = schon gespeichert
+  /// oder keine Daten).
+  Future<YearReview?> saveYear(int year, DateTime now) async {
+    if (await db.getMeta(yearReviewKey(year)) != null) return null;
+    final review = await compute(year);
+    if (review.isEmpty) {
+      await db.setMeta(yearReviewKey(year), 'none');
+      return null;
+    }
+    await db.setMeta(yearReviewKey(year), jsonEncode(review.toJson(savedAt: now)));
+    return review;
+  }
+
+  /// Aus den gespeicherten Tages- und Sitzungsdaten berechnen.
+  Future<YearReview> compute(int year) async {
     final from = DateTime(year);
     final to = DateTime(year + 1);
     final fromKey = dayKey(from), toKey = dayKey(to);
@@ -89,6 +129,17 @@ class YearReviewRepository {
     final ach = await AchievementRepository(db).load();
     final tiersThisYear = ach.unlockedAt.values.where((t) => t.year == year).length;
 
+    // App-Namen merken (falls eine App später deinstalliert wird)
+    final labels = <String, String>{
+      for (final pkg in [
+        ...topApps.take(5).map((a) => a.$1),
+        ?longest?.$1,
+        ?topNotifier?.$1,
+        ?mostOpened?.$1,
+      ])
+        pkg: ?infos[pkg]?.label,
+    };
+
     return YearReview(
       year: year,
       firstDay: dayValues.isEmpty ? null : dayValues.first.$1,
@@ -113,6 +164,54 @@ class YearReviewRepository {
       mostOpened: (mostOpened?.$2 ?? 0) > 0 ? mostOpened : null,
       achievementTiers: tiersThisYear,
       level: levelFor(ach.xp).$1,
+      labels: labels,
     );
+  }
+}
+
+/// Nach jeder Sammlung: Am 1. Dezember Bescheid geben, dass der Rückblick
+/// da ist. Nach Silvester den Rückblick des alten Jahres dauerhaft
+/// speichern (die erste Sammlung im neuen Jahr hat den 31.12. komplett).
+Future<void> yearReviewTasks(AppDatabase db, UsageCollector collector, DateTime now) async {
+  final repo = YearReviewRepository(db);
+  final finished = await repo.saveYear(now.year - 1, now);
+  if (finished != null) {
+    await _notify(
+      collector,
+      0x4a524231,
+      '🎉 Dein Jahr ${finished.year} ist komplett',
+      'Dein Jahresrückblick ist fertig und bleibt dauerhaft gespeichert.',
+      finished.year,
+    );
+  }
+  if (!now.isBefore(reviewAvailableFrom(now.year))) {
+    final key = 'yearReviewOpen:${now.year}';
+    if (await db.getMeta(key) != null) return;
+    final days = await db.dailyStatsBetween(dayKey(DateTime(now.year)), dayKey(now) + 1);
+    if (!days.any((d) => d.appTimeMs > 0)) return;
+    await db.setMeta(key, '1');
+    await _notify(
+      collector,
+      0x4a524230,
+      '🎁 Dein Jahresrückblick ${now.year} ist da',
+      'Top-Apps, Rekordtag und dein Nutzungstyp. Er wächst bis Silvester mit.',
+      now.year,
+    );
+  }
+}
+
+Future<void> _notify(UsageCollector c, int id, String title, String text, int year) async {
+  try {
+    await c.showNotification(
+      id,
+      title,
+      text,
+      channel: 'rewards',
+      color: 0xFF2F5D8A,
+      badge: '🎁',
+      tab: 'review:$year',
+    );
+  } catch (_) {
+    // Benachrichtigungen sind optional
   }
 }

@@ -7,6 +7,7 @@ import '../ui/level_up.dart';
 import '../ui/responsive.dart';
 import '../ui/spring_selector.dart';
 import '../ui/theme.dart';
+import '../usage/period.dart';
 import 'achievements_screen.dart';
 import 'apps_screen.dart';
 import 'dashboard_screen.dart';
@@ -15,6 +16,7 @@ import 'lock_screen.dart';
 import 'more_screen.dart';
 import 'onboarding_screen.dart';
 import 'tour_screen.dart';
+import 'year_review_screen.dart';
 
 /// Grundgerüst: prüft die Berechtigung, sammelt beim Öffnen neue Daten und
 /// zeigt die vier Bereiche mit schwebender Glas-Navigationsleiste (hochkant
@@ -31,6 +33,10 @@ class ShellScreen extends StatefulWidget {
 class _ShellScreenState extends State<ShellScreen> with WidgetsBindingObserver {
   int _tab = 0;
   bool _celebrating = false;
+
+  /// Jahresrückblick, der über eine Benachrichtigung geöffnet werden soll
+  /// (erst nach dem Entsperren)
+  int? _pendingReview;
 
   static const _tabNames = {
     'overview': 0,
@@ -53,11 +59,35 @@ class _ShellScreenState extends State<ShellScreen> with WidgetsBindingObserver {
   /// Wurde die App über eine Benachrichtigung geöffnet? Dann gleich in den
   /// passenden Bereich springen (z. B. Erfolge).
   Future<void> _openLaunchTab() async {
-    final tab = _tabNames[await state.system.takeLaunchTab()];
-    if (tab == null || !mounted) return;
+    final name = await state.system.takeLaunchTab();
+    if (name == null || !mounted) return;
+    final review = name.startsWith('review:') ? int.tryParse(name.substring(7)) : null;
+    final tab = review != null ? 0 : _tabNames[name];
+    if (tab == null) return;
     // Offene Unterseiten (z. B. Shop, App-Details) schließen
     Navigator.of(context).popUntil((route) => route.isFirst);
-    setState(() => _tab = tab);
+    setState(() {
+      _tab = tab;
+      _pendingReview = review;
+    });
+  }
+
+  /// Rückblick aus einer Benachrichtigung: Jahresansicht zeigen und den
+  /// Rückblick darüber öffnen. Läuft erst, wenn die App entsperrt ist.
+  void _maybeOpenReview() {
+    final year = _pendingReview;
+    if (year == null) return;
+    _pendingReview = null;
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      await state.jumpTo(Period.containing(PeriodKind.year, DateTime(year, 6)));
+      if (!mounted) return;
+      await Navigator.of(context).push(
+        MaterialPageRoute<void>(
+          fullscreenDialog: true,
+          builder: (_) => YearReviewScreen(state: state, year: year),
+        ),
+      );
+    });
   }
 
   /// Level-Feier zeigen, sobald es etwas zu feiern gibt
@@ -104,6 +134,7 @@ class _ShellScreenState extends State<ShellScreen> with WidgetsBindingObserver {
         // Kurzer Rundgang einmal nach der Einrichtung
         if (!state.tourDone) return TourScreen(onDone: state.finishTour);
         _maybeCelebrate();
+        _maybeOpenReview();
         final wide = isWide(context);
         const items = [
           (Icons.space_dashboard_outlined, Icons.space_dashboard_rounded, 'Übersicht'),
@@ -142,6 +173,7 @@ class _ShellScreenState extends State<ShellScreen> with WidgetsBindingObserver {
             extendBody: true,
             body: GlassBackground(
               snow: state.themeItem.id == 'theme:winter',
+              rainbow: state.themeItem.id == 'theme:rainbow',
               child: Stack(
                 children: [
                   if (wide)
