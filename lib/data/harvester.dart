@@ -30,6 +30,15 @@ class Harvester {
   /// was es noch hat (meist wenige Tage).
   static const initialLookback = Duration(days: 30);
 
+  /// Roh-Events so lange behalten. Ältere Tage sind fertig berechnet
+  /// (Sitzungen, Tageswerte, Erfolge bleiben dauerhaft); die Rohdaten
+  /// braucht man nur, um Tage neu zu berechnen (z. B. nach einem Update der
+  /// Rechenlogik).
+  static const rawRetention = Duration(days: 90);
+
+  /// So oft wird aufgeräumt.
+  static const pruneEvery = Duration(days: 7);
+
   /// Überlappung mit der letzten Sammlung, damit an der Grenze nichts fehlt.
   static const overlap = Duration(minutes: 5);
 
@@ -69,7 +78,31 @@ class Harvester {
     await _harvestNetwork(now, last == null);
 
     await db.setLastHarvest(now, source, inserted);
+    await prune(now);
     return HarvestResult(from, now, events.length + media.length, inserted, days);
+  }
+
+  /// Alte Roh-Events löschen (höchstens einmal pro Woche) und die Datei
+  /// verkleinern. Gibt die Zahl der gelöschten Events zurück.
+  Future<int> prune(DateTime now, {bool force = false}) async {
+    final last = int.tryParse(await db.getMeta('lastPrune') ?? '');
+    if (!force &&
+        last != null &&
+        now.difference(DateTime.fromMillisecondsSinceEpoch(last)) < pruneEvery) {
+      return 0;
+    }
+    final cutoff = dayStart(now.subtract(rawRetention));
+    final deleted = await db.deleteEventsBefore(cutoff);
+    await db.setMeta('lastPrune', '${now.millisecondsSinceEpoch}');
+    if (deleted > 0) {
+      try {
+        // Freien Platz an das System zurückgeben
+        await db.customStatement('VACUUM');
+      } catch (_) {
+        // z. B. gerade gesperrt: beim nächsten Mal
+      }
+    }
+    return deleted;
   }
 
   /// Datenvolumen pro Tag. Gestern wird immer mit neu geholt, weil Android

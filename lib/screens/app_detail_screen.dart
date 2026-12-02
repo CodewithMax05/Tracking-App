@@ -184,7 +184,7 @@ class _AppDetailScreenState extends State<AppDetailScreen> {
         ? monthlySums([for (var i = 0; i < perDay.length; i++) (days[i], perDay[i].active)])
         : [for (final d in perDay) d.active];
 
-    Widget tile(String label, String value, IconData icon) => Expanded(
+    Widget tile(String label, String value) => Expanded(
       child: Container(
         padding: const EdgeInsets.all(14),
         decoration: BoxDecoration(
@@ -194,8 +194,6 @@ class _AppDetailScreenState extends State<AppDetailScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Icon(icon, size: 20, color: c.onSecondaryContainer),
-            const SizedBox(height: 8),
             Text(
               value,
               maxLines: 1,
@@ -227,41 +225,29 @@ class _AppDetailScreenState extends State<AppDetailScreen> {
           const SizedBox(height: 18),
           Row(
             children: [
-              tile('Öffnungen', '$launches×', Icons.touch_app_rounded),
+              tile('Öffnungen', '$launches×'),
               const SizedBox(width: 8),
-              tile('Hintergrund', formatCompact(service), Icons.headphones_rounded),
+              tile('Hintergrund', formatCompact(service)),
             ],
           ),
           const SizedBox(height: 8),
           Row(
             children: [
-              tile(
-                'Ø pro Öffnung',
-                avgSession == null ? '–' : formatCompact(avgSession),
-                Icons.timelapse_rounded,
-              ),
+              tile('Ø pro Öffnung', avgSession == null ? '–' : formatCompact(avgSession)),
               const SizedBox(width: 8),
               if (isDay)
-                tile(
-                  'Längste Sitzung',
-                  longest == null ? '–' : formatCompact(longest),
-                  Icons.trending_up_rounded,
-                )
+                tile('Längste Sitzung', longest == null ? '–' : formatCompact(longest))
               else
-                tile(
-                  'Tage genutzt',
-                  '${perDay.where((d) => d.active > Duration.zero).length}',
-                  Icons.calendar_month_rounded,
-                ),
+                tile('Tage genutzt', '${perDay.where((d) => d.active > Duration.zero).length}'),
             ],
           ),
           if (notifications > 0 || media > Duration.zero) ...[
             const SizedBox(height: 8),
             Row(
               children: [
-                tile('Benachrichtigungen', '$notifications', Icons.notifications_active_outlined),
+                tile('Benachrichtigungen', '$notifications'),
                 const SizedBox(width: 8),
-                tile('Medien abgespielt', formatCompact(media), Icons.music_note_rounded),
+                tile('Medien abgespielt', formatCompact(media)),
               ],
             ),
           ],
@@ -274,17 +260,26 @@ class _AppDetailScreenState extends State<AppDetailScreen> {
         children: [
           Text(isDay ? 'Über den Tag' : 'Verlauf', style: theme.textTheme.titleLarge),
           const SizedBox(height: 12),
-          UsageBarChart(
-            values: chartValues,
-            height: 160,
-            labelOf: isDay
-                ? (i) => i % 6 == 0 ? '$i' : null
-                : _period.kind == PeriodKind.year
-                ? (i) => monthLetter(i + 1)
-                : _period.kind == PeriodKind.week
-                ? (i) => weekdayShort(days[i])
-                : (i) => i % 7 == 0 ? '${i + 1}.' : null,
-          ),
+          if (isDay)
+            CumulativeDayChart(
+              hourly: chartValues,
+              height: 170,
+              until: _period.contains(DateTime.now())
+                  ? DateTime.now().hour + DateTime.now().minute / 60
+                  : null,
+            )
+          else
+            UsageBarChart(
+              values: chartValues,
+              height: 160,
+              labelOf: isDay
+                  ? (i) => i % 6 == 0 ? '$i' : null
+                  : _period.kind == PeriodKind.year
+                  ? (i) => monthLetter(i + 1)
+                  : _period.kind == PeriodKind.week
+                  ? (i) => weekdayShort(days[i])
+                  : (i) => i % 7 == 0 ? '${i + 1}.' : null,
+            ),
         ],
       ),
     );

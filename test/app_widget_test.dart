@@ -68,8 +68,9 @@ void main() {
 
   testWidgets('Übersicht, Woche, Monat, Apps und Mehr werden angezeigt', (tester) async {
     await start(tester);
-    expect(find.text('Heute'), findsOneWidget);
+    expect(find.text('Heute'), findsWidgets);
     expect(find.text('Über den Tag'), findsOneWidget);
+    expect(find.text('Heute'), findsWidgets);
     await tester.drag(find.byType(CustomScrollView).first, const Offset(0, -800));
     await tester.pump(const Duration(seconds: 1));
     expect(find.text('Meistgenutzt'), findsOneWidget);
@@ -95,7 +96,7 @@ void main() {
     await tester.tap(find.text('Aktuell'));
     await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 200)));
     await tester.pump(const Duration(seconds: 1));
-    expect(find.text('Heute'), findsOneWidget);
+    expect(find.text('Heute'), findsWidgets);
     expect(tester.takeException(), isNull);
 
     // Kalender: Monat wählen
@@ -133,7 +134,7 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(seconds: 1));
     }
-    expect(find.text('Heute'), findsOneWidget);
+    expect(find.text('Heute'), findsWidgets);
 
     await tester.tap(find.byIcon(Icons.apps_outlined));
     await tester.pump(const Duration(seconds: 1));

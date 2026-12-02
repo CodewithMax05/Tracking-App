@@ -80,6 +80,10 @@ class PeriodData {
   /// Zeitstrahl.
   final List<Session>? sessions;
 
+  /// Nur bei Tagesansicht: Ø App-Zeit pro Stunde der 7 Tage davor (nur Tage
+  /// mit Nutzung), für die Vergleichslinie im kumulierten Diagramm.
+  final List<Duration>? compareHourly;
+
   /// Durchschnittliche App-Zeit pro Tag im Vergleichszeitraum (null = keine
   /// Daten). Tag: die 7 Tage davor, Woche/Monat: der Zeitraum davor.
   final Duration? compareAvgPerDay;
@@ -90,6 +94,7 @@ class PeriodData {
     required this.apps,
     this.hourly,
     this.sessions,
+    this.compareHourly,
     this.compareAvgPerDay,
     this.network = const [],
   });

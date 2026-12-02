@@ -145,6 +145,13 @@ Aktueller Stand (01.12.2026): **M0 bis M5 erledigt**, dazu Erfolge/Level, Benach
 - App-Liste sortiert über `SpringSelector` (Nutzung / Hintergrund / Öffnungen).
 - Jahresrückblick nur noch in der Jahresansicht und erst ab 30.12. des Jahres (`reviewAvailableFrom`), vorher gesperrte Karte mit Countdown. `reviewClock` ist in Tests ersetzbar.
 
+### Graph, Limit-Räder, Speicherpflege (02.12.2026)
+
+- Tagesansicht: `CumulativeDayChart` (charts.dart) statt Stundenbalken, kumulierte App-Zeit, gestrichelt Ø der 7 Tage davor (`PeriodData.compareHourly`), Satz "X mehr/weniger als sonst um diese Zeit". Auch in App-Details.
+- Tagestitel: Wochentag ("Montag"), Unterzeile nur Datum (`Period.subtitleFor(now)`); "Heute"/"Gestern" bleiben mit "Mi, 2.12.2026".
+- Limits: `CupertinoTimerPicker` (Stunden/Minuten-Räder, 0:01–23:59) mit Schnellauswahl, "Speichern" und "Limit entfernen". Limits sind nur Hinweise (Benachrichtigung), sie sperren keine Apps. Zählung pro Kalendertag (`usedToday`), Meldung einmal pro Tag.
+- Speicherpflege: `Harvester.prune()` (max. wöchentlich) löscht Roh-Events älter als 90 Tage + VACUUM. Sitzungen, Tageswerte, Erfolge bleiben dauerhaft. Aggregator rechnet nur Tage mit Rohdaten neu (ab ältestem Event), ältere Werte bleiben unangetastet (Test in retention_test.dart). Einstellungen zeigen Dateigröße (`databaseSize()`).
+
 ## Code-Struktur
 
 - `packages/usage_collector/` – lokales Flutter-Plugin (Kotlin `UsageCollector.kt` + `UsageCollectorPlugin.kt`, `DatabaseKeyStore.kt`, `Notifier.kt`, `MediaListenerService.kt` + `MediaLog.kt`, Dart-Klasse `UsageCollector`, Modelle in `lib/src/models.dart`). Kanal: `com.codewithmax.usage_collector`.

@@ -6,6 +6,8 @@ import '../data/database.dart';
 import '../ui/glass.dart';
 import '../ui/responsive.dart';
 import '../ui/shapes.dart';
+import '../data/secure_db.dart';
+import '../util/days.dart';
 import '../util/format.dart';
 import 'diagnose_screen.dart';
 
@@ -24,6 +26,8 @@ class _MoreScreenState extends State<MoreScreen> {
   HarvestInfo? _last;
   DateTime? _lastBackground;
   int _loadedRevision = -1;
+  int? _size;
+  int? _firstStats;
 
   AppState get state => widget.state;
 
@@ -33,11 +37,20 @@ class _MoreScreenState extends State<MoreScreen> {
     final events = await db.eventCount();
     final last = await db.lastHarvest();
     final bg = await db.lastHarvestBy('Hintergrund');
+    final days = await db.computedDays();
+    int? size;
+    try {
+      size = await databaseSize();
+    } catch (_) {
+      size = null; // z. B. in Tests ohne Dateisystem-Plugin
+    }
     if (!mounted) return;
     setState(() {
       _events = events;
       _last = last;
       _lastBackground = bg;
+      _size = size;
+      _firstStats = days.isEmpty ? null : days.reduce((a, b) => a < b ? a : b);
     });
   }
 
@@ -81,14 +94,23 @@ class _MoreScreenState extends State<MoreScreen> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          '${_events ?? '…'} Events gespeichert',
+                          _size == null ? 'Speicher' : '${formatBytes(_size!)} belegt',
                           style: theme.textTheme.titleMedium,
                         ),
-                        if (state.oldest != null)
+                        Text(
+                          '${_events ?? '…'} Rohdaten-Events'
+                          '${state.oldest != null ? ' seit ${formatDate(state.oldest!)}' : ''}',
+                          style: theme.textTheme.bodyMedium!.copyWith(color: c.onSurfaceVariant),
+                        ),
+                        if (_firstStats != null)
                           Text(
-                            'seit ${formatDate(state.oldest!)}',
+                            'Statistiken seit ${formatDate(fromDayKey(_firstStats!))}',
                             style: theme.textTheme.bodyMedium!.copyWith(color: c.onSurfaceVariant),
                           ),
+                        Text(
+                          'Rohdaten werden nach 90 Tagen gelöscht, Statistiken und Erfolge bleiben.',
+                          style: theme.textTheme.bodySmall!.copyWith(color: c.onSurfaceVariant),
+                        ),
                         const SizedBox(height: 8),
                         Text(
                           'Letzte Sammlung: ${_when(_last?.time)}'

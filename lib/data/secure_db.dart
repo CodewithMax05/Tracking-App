@@ -41,6 +41,17 @@ Future<AppDatabase> openSecureDatabase({UsageCollector collector = const UsageCo
   );
 }
 
+/// Größe der Datenbank auf dem Gerät in Bytes (inkl. WAL-Datei).
+Future<int> databaseSize() async {
+  final dir = await getApplicationDocumentsDirectory();
+  var total = 0;
+  for (final suffix in ['', '-wal', '-shm']) {
+    final f = File('${dir.path}${Platform.pathSeparator}$databaseName.sqlite$suffix');
+    if (f.existsSync()) total += f.lengthSync();
+  }
+  return total;
+}
+
 /// Für Tests: verschlüsselte Datenbank in einer bestimmten Datei.
 AppDatabase openEncryptedFile(File file, String key) =>
     AppDatabase(NativeDatabase(file, setup: (db) => applyKey(db, key)));

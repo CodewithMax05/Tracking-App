@@ -427,3 +427,177 @@ class BigDuration extends StatelessWidget {
     );
   }
 }
+
+/// Kumulierter Tagesverlauf: Wie viel App-Zeit bis zu jeder Uhrzeit
+/// zusammengekommen ist. Optional gestrichelt der Durchschnitt der Vortage
+/// zum Vergleich.
+class CumulativeDayChart extends StatelessWidget {
+  /// App-Zeit pro Stunde (24 Werte).
+  final List<Duration> hourly;
+
+  /// Durchschnitt pro Stunde zum Vergleich (24 Werte) oder null.
+  final List<Duration>? compare;
+
+  /// Bis zu dieser Stunde (Kommazahl) zeichnen, z. B. 14.5 für heute 14:30.
+  /// null = ganzer Tag.
+  final double? until;
+  final double height;
+
+  const CumulativeDayChart({
+    super.key,
+    required this.hourly,
+    this.compare,
+    this.until,
+    this.height = 190,
+  });
+
+  static List<FlSpot> _spots(List<Duration> hourly, double end) {
+    final spots = <FlSpot>[const FlSpot(0, 0)];
+    var sum = 0.0;
+    for (var h = 0; h < 24; h++) {
+      final minutes = hourly[h].inSeconds / 60;
+      if (h + 1 > end) {
+        // Laufende Stunde: Linie endet bei "jetzt"
+        sum += minutes;
+        spots.add(FlSpot(end, sum));
+        break;
+      }
+      sum += minutes;
+      spots.add(FlSpot(h + 1.0, sum));
+    }
+    return spots;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final c = theme.colorScheme;
+    final small = theme.textTheme.labelSmall!.copyWith(color: c.onSurfaceVariant);
+    final end = (until ?? 24).clamp(0.0, 24.0);
+    final main = _spots(hourly, end);
+    final cmp = compare == null ? null : _spots(compare!, 24);
+    final maxV = [
+      ...main.map((s) => s.y),
+      ...?cmp?.map((s) => s.y),
+    ].fold<double>(1, (m, v) => v > m ? v : m);
+    final step = UsageBarChart._step(maxV);
+    final maxY = (maxV / step).ceil() * step;
+
+    return SizedBox(
+      height: height,
+      child: LineChart(
+        LineChartData(
+          minX: 0,
+          maxX: 24,
+          minY: 0,
+          maxY: maxY,
+          borderData: FlBorderData(show: false),
+          gridData: FlGridData(
+            drawVerticalLine: true,
+            verticalInterval: 6,
+            horizontalInterval: step,
+            getDrawingHorizontalLine: (_) => FlLine(
+              color: c.outlineVariant.withValues(alpha: 0.6),
+              strokeWidth: 1,
+              dashArray: [4, 4],
+            ),
+            getDrawingVerticalLine: (_) =>
+                FlLine(color: c.outlineVariant.withValues(alpha: 0.4), strokeWidth: 1),
+          ),
+          titlesData: FlTitlesData(
+            topTitles: const AxisTitles(),
+            leftTitles: const AxisTitles(),
+            rightTitles: AxisTitles(
+              sideTitles: SideTitles(
+                showTitles: true,
+                reservedSize: 56,
+                interval: step,
+                getTitlesWidget: (v, meta) => SideTitleWidget(
+                  meta: meta,
+                  child: Text(
+                    v == 0 ? '' : formatCompact(Duration(minutes: v.round())),
+                    maxLines: 1,
+                    softWrap: false,
+                    style: small,
+                  ),
+                ),
+              ),
+            ),
+            bottomTitles: AxisTitles(
+              sideTitles: SideTitles(
+                showTitles: true,
+                reservedSize: 24,
+                interval: 6,
+                getTitlesWidget: (v, meta) => SideTitleWidget(
+                  meta: meta,
+                  child: Text('${v.round()}', style: small),
+                ),
+              ),
+            ),
+          ),
+          lineTouchData: LineTouchData(
+            touchTooltipData: LineTouchTooltipData(
+              getTooltipColor: (_) => c.inverseSurface,
+              getTooltipItems: (spots) => [
+                for (final s in spots)
+                  LineTooltipItem(
+                    '${s.barIndex == 0 ? 'Bis' : 'Ø bis'} ${_clock(s.x)} Uhr\n'
+                    '${formatCompact(Duration(minutes: s.y.round()))}',
+                    TextStyle(
+                      color: c.onInverseSurface,
+                      fontWeight: s.barIndex == 0 ? FontWeight.w800 : FontWeight.w500,
+                    ),
+                  ),
+              ],
+            ),
+          ),
+          lineBarsData: [
+            LineChartBarData(
+              spots: main,
+              isCurved: true,
+              preventCurveOverShooting: true,
+              color: c.primary,
+              barWidth: 4,
+              isStrokeCapRound: true,
+              dotData: FlDotData(
+                show: true,
+                checkToShowDot: (s, _) => s == main.last,
+                getDotPainter: (s, p, b, i) => FlDotCirclePainter(
+                  radius: 6,
+                  color: c.primary,
+                  strokeWidth: 3,
+                  strokeColor: c.surface,
+                ),
+              ),
+              belowBarData: BarAreaData(
+                show: true,
+                gradient: LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  colors: [c.primary.withValues(alpha: 0.35), c.primary.withValues(alpha: 0.02)],
+                ),
+              ),
+            ),
+            if (cmp != null)
+              LineChartBarData(
+                spots: cmp,
+                isCurved: true,
+                preventCurveOverShooting: true,
+                color: c.tertiary,
+                barWidth: 2,
+                dashArray: [4, 5],
+                dotData: const FlDotData(show: false),
+              ),
+          ],
+        ),
+        duration: const Duration(milliseconds: 400),
+      ),
+    );
+  }
+
+  static String _clock(double x) {
+    final h = x.floor();
+    final m = ((x - h) * 60).round();
+    return '$h:${m.toString().padLeft(2, '0')}';
+  }
+}

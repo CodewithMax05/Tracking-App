@@ -43,6 +43,7 @@ class StatsRepository {
     ]..sort((x, y) => y.active.compareTo(x.active));
 
     List<Duration>? hourly;
+    List<Duration>? compareHourly;
     List<Session>? sessions;
     if (period.kind == PeriodKind.day) {
       final launchers = await db.launcherPackages();
@@ -57,6 +58,31 @@ class StatsRepository {
             ),
       ];
       hourly = hourlyTotals(sessions.map((s) => TimeSpan(s.start, s.end)), period.start);
+
+      // Vergleich: Ø pro Stunde der 7 Tage davor (nur Tage mit Nutzung)
+      final from = addDays(period.start, -7);
+      final byDay = <int, List<TimeSpan>>{};
+      for (final s in await db.sessionsBetween(dayKey(from), period.startKey)) {
+        if (s.type != SessionType.active.index || launchers.contains(s.packageName)) continue;
+        byDay
+            .putIfAbsent(s.dayKey, () => [])
+            .add(
+              TimeSpan(
+                DateTime.fromMillisecondsSinceEpoch(s.start),
+                DateTime.fromMillisecondsSinceEpoch(s.end),
+              ),
+            );
+      }
+      if (byDay.isNotEmpty) {
+        final sum = List.filled(24, Duration.zero);
+        for (final MapEntry(key: k, value: spans) in byDay.entries) {
+          final h = hourlyTotals(spans, fromDayKey(k));
+          for (var i = 0; i < 24; i++) {
+            sum[i] += h[i];
+          }
+        }
+        compareHourly = [for (final d in sum) d ~/ byDay.length];
+      }
     }
 
     final network = [
@@ -73,6 +99,7 @@ class StatsRepository {
       days: days,
       apps: apps,
       hourly: hourly,
+      compareHourly: compareHourly,
       sessions: sessions,
       compareAvgPerDay: await _compareAvg(period),
     );

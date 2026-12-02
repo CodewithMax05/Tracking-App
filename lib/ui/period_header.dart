@@ -41,7 +41,10 @@ class PeriodHeader extends StatelessWidget {
             style: theme.textTheme.headlineLarge,
           ),
         ),
-        Text(p.subtitle, style: theme.textTheme.bodyMedium!.copyWith(color: c.onSurfaceVariant)),
+        Text(
+          p.subtitleFor(DateTime.now()),
+          style: theme.textTheme.bodyMedium!.copyWith(color: c.onSurfaceVariant),
+        ),
       ],
     );
 

@@ -298,6 +298,11 @@ class AppDatabase extends _$AppDatabase {
         .toList();
   }
 
+  /// Löscht Roh-Events vor [before]. Sitzungen und Tageswerte bleiben.
+  Future<int> deleteEventsBefore(DateTime before) => (delete(
+    rawEvents,
+  )..where((t) => t.timestamp.isSmallerThanValue(before.millisecondsSinceEpoch))).go();
+
   Future<int> eventCount() async {
     final count = rawEvents.id.count();
     final row = await (selectOnly(rawEvents)..addColumns([count])).getSingle();

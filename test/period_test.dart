@@ -44,12 +44,20 @@ void main() {
     expect(Period.containing(PeriodKind.day, now).shift(-1).title(now), 'Gestern');
     expect(
       Period.containing(PeriodKind.day, DateTime(2026, 11, 28)).title(now),
-      'Sa, 28. November',
+      'Samstag',
     );
     expect(Period.containing(PeriodKind.week, now).title(now), 'Diese Woche');
     expect(Period.containing(PeriodKind.week, now).shift(-1).title(now), 'Letzte Woche');
     expect(Period.containing(PeriodKind.week, now).shift(-2).title(now), 'KW 47');
     expect(Period.containing(PeriodKind.month, now).shift(-2).title(now), 'Oktober 2026');
+  });
+
+  test('Tag: Titel Wochentag, Unterzeile nur Datum', () {
+    final now = DateTime(2026, 12, 2, 10);
+    final d = Period.containing(PeriodKind.day, DateTime(2026, 11, 30));
+    expect(d.title(now), 'Montag');
+    expect(d.subtitleFor(now), '30.11.2026');
+    expect(Period.containing(PeriodKind.day, now).subtitleFor(now), 'Mi, 2.12.2026');
   });
 
   test('contains und Schlüssel', () {

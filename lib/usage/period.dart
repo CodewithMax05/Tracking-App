@@ -20,6 +20,17 @@ const _months = [
 ];
 
 String weekdayShort(DateTime d) => _weekdays[d.weekday - 1];
+
+const _weekdaysLong = [
+  'Montag',
+  'Dienstag',
+  'Mittwoch',
+  'Donnerstag',
+  'Freitag',
+  'Samstag',
+  'Sonntag',
+];
+String weekdayLong(DateTime d) => _weekdaysLong[d.weekday - 1];
 String monthName(DateTime d) => _months[d.month - 1];
 
 /// J, F, M, ... für Achsenbeschriftungen.
@@ -90,11 +101,20 @@ class Period {
       }[kind]!;
     }
     return switch (kind) {
-      PeriodKind.day => '${weekdayShort(start)}, ${start.day}. ${monthName(start)}',
+      PeriodKind.day => weekdayLong(start),
       PeriodKind.week => 'KW ${isoWeek(start)}',
       PeriodKind.month => '${monthName(start)} ${start.year}',
       PeriodKind.year => '${start.year}',
     };
+  }
+
+  /// Unterzeile passend zu [title]: Steht der Wochentag schon im Titel,
+  /// nur das Datum (keine doppelte Information).
+  String subtitleFor(DateTime now) {
+    if (kind == PeriodKind.day && title(now) == weekdayLong(start)) {
+      return '${start.day}.${start.month}.${start.year}';
+    }
+    return subtitle;
   }
 
   /// Unterzeile mit dem genauen Datum.

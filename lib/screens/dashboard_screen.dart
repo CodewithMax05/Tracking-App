@@ -367,7 +367,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
           ),
           const SizedBox(height: 4),
           Text(
-            isDay ? 'vs. Ø 7 Tage' : 'vs. davor',
+            isDay ? 'Ø 7 Tage' : 'Zeitraum davor',
             style: theme.textTheme.labelSmall!.copyWith(color: c.onSurfaceVariant),
           ),
         ],
@@ -407,7 +407,73 @@ class _DashboardScreenState extends State<DashboardScreen> {
     );
   }
 
+  /// Tagesansicht: kumulierter Verlauf mit Ø-Linie der 7 Tage davor.
+  Widget _dayChartCard(BuildContext context, PeriodData data) {
+    final theme = Theme.of(context);
+    final c = theme.colorScheme;
+    final now = DateTime.now();
+    final p = data.period;
+    final isToday = p.contains(now);
+    final until = isToday ? now.hour + now.minute / 60 : null;
+    final hourly = data.hourly ?? List.filled(24, Duration.zero);
+    final cmp = data.compareHourly;
+
+    // Vergleich bis zur gleichen Uhrzeit (laufende Stunde anteilig)
+    String? status;
+    if (cmp != null) {
+      final end = until ?? 24;
+      var ref = Duration.zero;
+      for (var h = 0; h < 24 && h < end; h++) {
+        final part = (end - h).clamp(0.0, 1.0);
+        ref += cmp[h] * part;
+      }
+      final diff = data.appTime - ref;
+      if (ref >= const Duration(minutes: 5)) {
+        status = diff >= Duration.zero
+            ? '${formatCompact(diff)} mehr als sonst ${isToday ? 'um diese Zeit' : 'an einem Tag'}'
+            : '${formatCompact(-diff)} weniger als sonst ${isToday ? 'um diese Zeit' : 'an einem Tag'}';
+      }
+    }
+
+    Widget legend(Color color, String label, {bool dashed = false}) => Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Container(
+          width: 18,
+          height: dashed ? 2 : 4,
+          decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(2)),
+        ),
+        const SizedBox(width: 6),
+        Text(label, style: theme.textTheme.labelMedium),
+      ],
+    );
+
+    return GlassPanel(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          _title(context, 'Über den Tag'),
+          CumulativeDayChart(hourly: hourly, compare: cmp, until: until),
+          const SizedBox(height: 10),
+          Wrap(
+            spacing: 16,
+            runSpacing: 4,
+            children: [
+              legend(c.primary, isToday ? 'Heute' : 'Dieser Tag'),
+              if (cmp != null) legend(c.tertiary, 'Ø 7 Tage davor', dashed: true),
+            ],
+          ),
+          if (status != null) ...[
+            const SizedBox(height: 6),
+            Text(status, style: theme.textTheme.bodyMedium!.copyWith(fontWeight: FontWeight.w700)),
+          ],
+        ],
+      ),
+    );
+  }
+
   Widget _chartCard(BuildContext context, PeriodData data) {
+    if (data.period.kind == PeriodKind.day) return _dayChartCard(context, data);
     final theme = Theme.of(context);
     final c = theme.colorScheme;
     final p = data.period;
