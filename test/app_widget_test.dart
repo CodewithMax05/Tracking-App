@@ -49,19 +49,24 @@ void main() {
 
   tearDown(() => db.close());
 
-  Future<void> start(WidgetTester tester, {bool landscape = false}) async {
+  Future<void> start(WidgetTester tester, {bool landscape = false, bool onboarding = false}) async {
     tester.view.physicalSize = landscape ? const Size(2400, 1080) : const Size(1080, 2400);
     tester.view.devicePixelRatio = 2.75;
     addTearDown(tester.view.reset);
+    if (!onboarding) await tester.runAsync(() => db.setMeta('onboardingDone', '1'));
     final state = AppState(db, collector: android, system: FakeSystem());
     await tester.pumpWidget(TrackingApp(state: state));
     // Datenbankzugriffe laufen echt asynchron
     await tester.runAsync(() async {
-      for (var i = 0; i < 500 && (state.data == null || state.loading); i++) {
+      for (var i = 0; i < 500 && !onboarding && (state.data == null || state.loading); i++) {
         await Future<void>.delayed(const Duration(milliseconds: 10));
       }
       expect(state.error, isNull);
-      expect(state.data, isNotNull, reason: 'Daten nicht geladen (perm=${state.hasPermission})');
+      if (!onboarding) {
+        expect(state.data, isNotNull, reason: 'Daten nicht geladen (perm=${state.hasPermission})');
+      } else {
+        await Future<void>.delayed(const Duration(milliseconds: 300));
+      }
     });
     await tester.pump(const Duration(seconds: 1));
   }
@@ -229,5 +234,39 @@ void main() {
       await tester.pump(const Duration(seconds: 1));
       expect(tester.takeException(), isNull);
     }
+  });
+
+  testWidgets('Einrichtung: Schritte, Überspringen, Abschluss', (tester) async {
+    android.mediaAccess = false;
+    android.notificationsOn = false;
+    await start(tester, onboarding: true);
+    expect(find.text('Willkommen bei\nGetAddicted'), findsOneWidget);
+    await tester.tap(find.text('Einrichten (1 Minute)'));
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+    // Nutzungszugriff ist im Fake schon erteilt
+    expect(find.text('Nutzungszugriff'), findsOneWidget);
+    expect(find.text('Erlaubt, super!'), findsOneWidget);
+    await tester.tap(find.text('Weiter'));
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.text('Benachrichtigungen'), findsOneWidget);
+    await tester.tap(find.text('Überspringen'));
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.text('Musik & Benachrichtigungen erkennen'), findsOneWidget);
+    await tester.ensureVisible(find.text('Überspringen'));
+    await tester.pump();
+    await tester.tap(find.text('Überspringen'));
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.text('Alles bereit!'), findsOneWidget);
+    await tester.tap(find.text('Los geht’s'));
+    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 500)));
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.text('Heute'), findsWidgets);
+    expect(await tester.runAsync(() => db.getMeta('onboardingDone')), '1');
+    expect(tester.takeException(), isNull);
   });
 }

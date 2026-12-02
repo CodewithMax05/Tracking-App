@@ -17,6 +17,16 @@ class SystemChannel {
     }
   }
 
+  /// Einstellung geführt öffnen ([what]: "usage" oder "media"). Die Seite
+  /// schließt sich selbst, sobald die Berechtigung erteilt ist.
+  Future<void> openGuided(String what, {String? hint}) async {
+    try {
+      await _channel.invokeMethod('openGuided', {'what': what, 'hint': hint});
+    } on MissingPluginException {
+      // Tests / andere Plattformen
+    }
+  }
+
   /// Ab Android 13: Dialog "Benachrichtigungen erlauben?".
   Future<void> requestNotificationPermission() async {
     try {

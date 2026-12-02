@@ -1,6 +1,16 @@
 package com.codewithmax.tracking_app
 
 import android.Manifest
+import android.app.AppOpsManager
+import android.content.ComponentName
+import android.content.Intent
+import android.net.Uri
+import android.os.Handler
+import android.os.Looper
+import android.os.Process
+import android.provider.Settings
+import android.widget.Toast
+import androidx.core.app.NotificationManagerCompat
 import android.os.Build
 import android.view.WindowManager
 import io.flutter.embedding.android.FlutterFragmentActivity
@@ -38,8 +48,74 @@ class MainActivity : FlutterFragmentActivity() {
                         }
                         result.success(null)
                     }
+                    // Einstellung öffnen, Hinweis zeigen und die Seite selbst
+                    // wieder schließen, sobald die Berechtigung erteilt ist
+                    "openGuided" -> {
+                        openGuided(call.argument<String>("what") ?: "usage", call.argument<String>("hint"))
+                        result.success(null)
+                    }
                     else -> result.notImplemented()
                 }
             }
+    }
+
+    private val handler = Handler(Looper.getMainLooper())
+    private val guidedRequest = 4711
+
+    /**
+     * Öffnet eine Einstellung innerhalb der eigenen Aufgabe (mit
+     * startActivityForResult). Dadurch darf die App die Einstellungsseite
+     * selbst wieder schließen, sobald der Schalter umgelegt ist. Ein Start
+     * aus dem Hintergrund wäre ab Android 10 blockiert.
+     */
+    @Suppress("DEPRECATION")
+    private fun openGuided(what: String, hint: String?) {
+        val (intent, granted) = when (what) {
+            "media" -> Pair(
+                Intent(Settings.ACTION_NOTIFICATION_LISTENER_DETAIL_SETTINGS).putExtra(
+                    Settings.EXTRA_NOTIFICATION_LISTENER_COMPONENT_NAME,
+                    ComponentName(packageName, "com.codewithmax.usage_collector.MediaListenerService")
+                        .flattenToString(),
+                ),
+                { NotificationManagerCompat.getEnabledListenerPackages(this).contains(packageName) },
+            )
+            else -> Pair(
+                Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS).setData(Uri.parse("package:$packageName")),
+                { usageGranted() },
+            )
+        }
+        try {
+            startActivityForResult(intent, guidedRequest)
+        } catch (e: Exception) {
+            // Ohne Paket-Angabe (manche Hersteller): Liste aller Apps
+            val fallback = if (what == "media") {
+                Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)
+            } else {
+                Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS)
+            }
+            startActivityForResult(fallback, guidedRequest)
+        }
+        if (!hint.isNullOrBlank()) {
+            handler.postDelayed({ Toast.makeText(this, hint, Toast.LENGTH_LONG).show() }, 700)
+        }
+        var runs = 0
+        handler.removeCallbacksAndMessages(null)
+        val check = object : Runnable {
+            override fun run() {
+                if (granted()) {
+                    // Kurz warten, damit man den Schalter umspringen sieht
+                    handler.postDelayed({ finishActivity(guidedRequest) }, 500)
+                    return
+                }
+                if (++runs < 180) handler.postDelayed(this, 1000)
+            }
+        }
+        handler.postDelayed(check, 1000)
+    }
+
+    private fun usageGranted(): Boolean {
+        val ops = getSystemService(AppOpsManager::class.java)
+        return ops.unsafeCheckOpNoThrow(AppOpsManager.OPSTR_GET_USAGE_STATS, Process.myUid(), packageName) ==
+            AppOpsManager.MODE_ALLOWED
     }
 }

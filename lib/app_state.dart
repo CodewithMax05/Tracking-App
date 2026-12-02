@@ -57,6 +57,9 @@ class AppState extends ChangeNotifier {
   /// Darf die Medienerkennung laufen (Benachrichtigungszugriff)?
   bool mediaAccess = false;
 
+  /// Einrichtung beim ersten Start abgeschlossen?
+  bool onboardingDone = false;
+
   bool lockEnabled = false;
   bool locked = false;
   bool _lockLoaded = false;
@@ -125,6 +128,7 @@ class AppState extends ChangeNotifier {
     if (_authenticating) return;
     if (!_lockLoaded) {
       _lockLoaded = true;
+      onboardingDone = await db.getMeta('onboardingDone') == '1';
       lockEnabled = await db.getMeta('appLock') == '1';
       final delay = int.tryParse(await db.getMeta('appLockDelay') ?? '');
       // Nur bekannte Werte übernehmen (früher gab es auch "Sofort")
@@ -300,6 +304,21 @@ class AppState extends ChangeNotifier {
     lockDelay = d;
     await db.setMeta('appLockDelay', '${d.inSeconds}');
     notifyListeners();
+  }
+
+  /// Berechtigungen neu prüfen (Einrichtung, Rückkehr aus Einstellungen).
+  Future<void> refreshPermissions() async {
+    hasPermission = await collector.hasPermission();
+    notificationsEnabled = await collector.notificationsEnabled();
+    mediaAccess = await collector.mediaAccessGranted();
+    notifyListeners();
+  }
+
+  Future<void> finishOnboarding() async {
+    await db.setMeta('onboardingDone', '1');
+    onboardingDone = true;
+    notifyListeners();
+    await refresh();
   }
 
   /// Tageslimit setzen (null = entfernen). [totalLimitKey] = alle Apps.

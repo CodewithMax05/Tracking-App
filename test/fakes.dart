@@ -27,7 +27,7 @@ class FakeCollector implements UsageCollector {
   Future<List<AggregatedUsage>> queryAggregated(DateTime start, DateTime end) async => [];
 
   @override
-  Future<void> openPermissionSettings() async {}
+  Future<void> openPermissionSettings({String? hint}) async {}
 
   @override
   Future<Map<String, Uint8List>> appIcons(Iterable<String> packages, {int size = 96}) async => {};
@@ -56,7 +56,7 @@ class FakeCollector implements UsageCollector {
   Future<bool> mediaAccessGranted() async => mediaAccess;
 
   @override
-  Future<void> openMediaAccessSettings() async {}
+  Future<void> openMediaAccessSettings({String? hint}) async {}
 
   final List<Map<String, Object?>> widgetUpdates = [];
 
@@ -93,4 +93,9 @@ class FakeSystem implements SystemChannel {
 
   @override
   Future<void> requestNotificationPermission() async => notificationRequests++;
+
+  final List<String> guided = [];
+
+  @override
+  Future<void> openGuided(String what, {String? hint}) async => guided.add(what);
 }

@@ -16,7 +16,10 @@ class UsageCollector {
 
   Future<bool> hasPermission() async => await _channel.invokeMethod<bool>('hasPermission') ?? false;
 
-  Future<void> openPermissionSettings() => _channel.invokeMethod('openPermissionSettings');
+  /// Öffnet die Einstellung "Nutzungszugriff" (wenn möglich direkt bei
+  /// dieser App). [hint] erscheint kurz als Hinweis über den Einstellungen.
+  Future<void> openPermissionSettings({String? hint}) =>
+      _channel.invokeMethod('openPermissionSettings', {'hint': hint});
 
   /// Roh-Events im Zeitraum [start, end).
   Future<List<UsageEvent>> queryEvents(DateTime start, DateTime end) async {
@@ -85,7 +88,8 @@ class UsageCollector {
   Future<bool> mediaAccessGranted() async =>
       await _channel.invokeMethod<bool>('mediaAccessGranted') ?? false;
 
-  Future<void> openMediaAccessSettings() => _channel.invokeMethod('openMediaAccessSettings');
+  Future<void> openMediaAccessSettings({String? hint}) =>
+      _channel.invokeMethod('openMediaAccessSettings', {'hint': hint});
 
   /// Neuen Stand für das Homescreen-Widget (nur was es anzeigt).
   Future<void> updateWidget({

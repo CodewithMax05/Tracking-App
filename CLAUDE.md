@@ -158,6 +158,12 @@ Aktueller Stand (02.12.2026): **M0 bis M5 erledigt, M6 vorbereitet** (Signierung
 - Release-Signierung: `android/key.properties` (gitignored) → signingConfig "release", sonst Debug-Schlüssel. `flutter build appbundle --release` geprüft. Anleitung: docs/RELEASE.md, Store-Texte/Data-Safety: docs/PLAY_STORE.md, Datenschutz: docs/DATENSCHUTZ.md + Kurzfassung in der App (Einstellungen → Datenschutz, `privacy_screen.dart`). Version in `lib/version.dart` (mit pubspec synchron halten).
 - Limit-Picker: nur Räder (CupertinoTimerPicker hm) + breiter "… speichern"-Knopf.
 
+### Geführte Einrichtung (02.12.2026)
+
+- `onboarding_screen.dart` ersetzt `permission_screen.dart`: Willkommen → Nutzungszugriff (Pflicht) → Benachrichtigungen (optional, System-Dialog) → Medien/Benachrichtigungszugriff (optional) → Fertig. Animierte Nachbildung der Einstellungsseite (Finger tippt Schalter). Meta `onboardingDone`; Shell zeigt die Einrichtung, solange nicht fertig oder der Nutzungszugriff fehlt.
+- Einstellungen öffnen über `SystemChannel.openGuided('usage'|'media')` in der MainActivity: `startActivityForResult` mit `package:`-URI (direkt bei der App), Toast-Hinweis, Polling 1×/s; sobald erteilt → `finishActivity()` schließt die Einstellungsseite, App ist wieder vorn. Hinweis: `startActivity` aus dem Plugin zum Zurückholen wird von Android blockiert ("Background activity launch blocked"), deshalb in der Activity.
+- Test-APK für Freunde: `flutter build apk --release --split-per-abi`, arm64-Datei verschicken (Ordner `test-apk/` ist gitignored), Anleitung in docs/RELEASE.md Abschnitt 0.
+
 ## Code-Struktur
 
 - `packages/usage_collector/` – lokales Flutter-Plugin (Kotlin `UsageCollector.kt` + `UsageCollectorPlugin.kt`, `DatabaseKeyStore.kt`, `Notifier.kt`, `MediaListenerService.kt` + `MediaLog.kt`, Dart-Klasse `UsageCollector`, Modelle in `lib/src/models.dart`). Kanal: `com.codewithmax.usage_collector`.
@@ -179,7 +185,7 @@ Aktueller Stand (02.12.2026): **M0 bis M5 erledigt, M6 vorbereitet** (Signierung
 - `lib/data/achievement_repository.dart` – Kennzahlen + `checkAchievements()`.
 - `lib/screens/shell_screen.dart` (Grundgerüst + Navigation), `dashboard_screen.dart`, `apps_screen.dart`, `app_detail_screen.dart` (mit Tageslimit), `insights_screen.dart`, `lock_screen.dart`, `more_screen.dart` (Sicherheit).
 - `lib/screens/diagnose_screen.dart` – alte Testoberfläche (Sitzungen / Events / Systemvergleich), erreichbar über "Mehr → Rohdaten ansehen".
-- `lib/screens/permission_screen.dart` – Onboarding für den Nutzungszugriff.
+- `lib/screens/onboarding_screen.dart` – geführte Einrichtung beim ersten Start.
 - Tests: `session_builder_test`, `harvester_test`, `aggregator_test`, `stats_repository_test` (In-Memory-SQLite), `days_test`, `period_test`, `period_stats_test`, `app_widget_test` (ganze App hochkant + quer, `FakeCollector`/`FakeSystem` aus `test/fakes.dart`), `insights_test`, `secure_db_test` (echte Verschlüsselung mit sqlite3mc auf dem PC).
 - Screenshots für README: `docs/screenshots/`.
 - Debug: Die DB auf dem Gerät ist verschlüsselt; `run-as ... cat` zeigt nur noch, *dass* sie verschlüsselt ist (Kopf ≠ "SQLite format 3").

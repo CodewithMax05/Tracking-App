@@ -20,6 +20,9 @@ import android.graphics.Canvas
 import android.os.Build
 import android.os.Process
 import android.provider.Settings
+import android.os.Handler
+import android.os.Looper
+import android.widget.Toast
 import java.io.ByteArrayOutputStream
 
 /**
@@ -51,10 +54,29 @@ class UsageCollector(private val context: Context) {
     }
 
     /** Öffnet die Systemeinstellung, in der man den Nutzungszugriff erteilt. */
-    fun openPermissionSettings() {
-        val intent = Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS)
+    fun openPermissionSettings(hint: String? = null) {
+        // Direkt die Seite dieser App öffnen (Android 10+ auf vielen Geräten),
+        // sonst die Liste aller Apps
+        val direct = Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS)
+            .setData(Uri.parse("package:${context.packageName}"))
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        context.startActivity(intent)
+        try {
+            context.startActivity(direct)
+        } catch (e: Exception) {
+            context.startActivity(
+                Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            )
+        }
+        showHint(hint)
+    }
+
+    private val mainHandler = Handler(Looper.getMainLooper())
+
+    /** Kurzer Hinweis, der über den Einstellungen erscheint. */
+    private fun showHint(hint: String?) {
+        if (hint.isNullOrBlank()) return
+        // Etwas verzögert, damit er über der Einstellungsseite liegt
+        mainHandler.postDelayed({ Toast.makeText(context, hint, Toast.LENGTH_LONG).show() }, 600)
     }
 
     /**
@@ -264,7 +286,7 @@ class UsageCollector(private val context: Context) {
         NotificationManagerCompat.getEnabledListenerPackages(context).contains(context.packageName)
 
     /** Öffnet die Einstellung "Benachrichtigungszugriff" (direkt bei unserer App, wenn möglich). */
-    fun openMediaAccessSettings() {
+    fun openMediaAccessSettings(hint: String? = null) {
         val intent = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
             Intent(Settings.ACTION_NOTIFICATION_LISTENER_DETAIL_SETTINGS).putExtra(
                 Settings.EXTRA_NOTIFICATION_LISTENER_COMPONENT_NAME,
@@ -274,6 +296,7 @@ class UsageCollector(private val context: Context) {
             Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)
         }
         context.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        showHint(hint)
     }
 
     /**

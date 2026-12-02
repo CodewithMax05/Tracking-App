@@ -1,5 +1,14 @@
 # Release (M6) – Schritt für Schritt
 
+## 0. Test durch Freunde (ohne Play Store)
+
+1. APK bauen: `flutter build apk --release --split-per-abi`, dann
+   `build/app/outputs/flutter-apk/app-arm64-v8a-release.apk` verschicken (passt für fast alle Handys ab ca. 2017).
+2. Auf dem Handy der Testperson: Datei öffnen → Android fragt „Aus dieser Quelle installieren?“ → erlauben → Installieren. Google Play Protect warnt evtl. („unbekannte App“) → „Trotzdem installieren“.
+3. Voraussetzung: Android 10 oder neuer.
+4. Updates: neue APK mit **gleichem Schlüssel** und höherer Versionsnummer installiert sich drüber, die Daten bleiben. Mit dem Debug-Schlüssel gebaute Test-APKs lassen sich später **nicht** durch die Play-Store-Version ersetzen (vorher deinstallieren).
+5. Daten bleiben auf dem Handy der Testperson; zum Auswerten Screenshots schicken lassen.
+
 ## 1. Entscheidungen vor der ersten Veröffentlichung
 
 - **Paketname** (`applicationId` in `android/app/build.gradle.kts`): aktuell `com.codewithmax.tracking_app`. Nach der ersten Veröffentlichung im Play Store **nicht mehr änderbar**. Vorschlag: `com.codewithmax.getaddicted`. Achtung: Eine Änderung installiert die App neu (alte Daten auf Testgeräten sind dann in der alten App).

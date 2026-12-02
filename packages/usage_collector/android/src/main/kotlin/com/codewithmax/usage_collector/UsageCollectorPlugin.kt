@@ -45,7 +45,7 @@ class UsageCollectorPlugin : FlutterPlugin, MethodChannel.MethodCallHandler {
         when (call.method) {
             "hasPermission" -> result.success(collector.hasPermission())
             "openPermissionSettings" -> {
-                collector.openPermissionSettings()
+                collector.openPermissionSettings(call.argument<String>("hint"))
                 result.success(null)
             }
             "queryEvents", "queryAggregated" -> {
@@ -81,7 +81,7 @@ class UsageCollectorPlugin : FlutterPlugin, MethodChannel.MethodCallHandler {
             "drainMediaEvents" -> runInBackground(result) { MediaLog.drain(appContext) }
             "mediaAccessGranted" -> result.success(collector.mediaAccessGranted())
             "openMediaAccessSettings" -> {
-                collector.openMediaAccessSettings()
+                collector.openMediaAccessSettings(call.argument<String>("hint"))
                 result.success(null)
             }
             "updateWidget" -> {

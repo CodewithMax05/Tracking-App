@@ -12,7 +12,7 @@ import 'dashboard_screen.dart';
 import 'insights_screen.dart';
 import 'lock_screen.dart';
 import 'more_screen.dart';
-import 'permission_screen.dart';
+import 'onboarding_screen.dart';
 
 /// Grundgerüst: prüft die Berechtigung, sammelt beim Öffnen neue Daten und
 /// zeigt die vier Bereiche mit schwebender Glas-Navigationsleiste (hochkant
@@ -59,8 +59,9 @@ class _ShellScreenState extends State<ShellScreen> with WidgetsBindingObserver {
         if (state.hasPermission == null) {
           return const Scaffold(body: Center(child: CircularProgressIndicator()));
         }
-        if (state.hasPermission == false) {
-          return PermissionScreen(onGrant: state.collector.openPermissionSettings);
+        // Einrichtung beim ersten Start (und wenn der Zugriff wieder fehlt)
+        if (state.hasPermission == false || !state.onboardingDone) {
+          return OnboardingScreen(state: state);
         }
         if (state.locked) return LockScreen(state: state);
         final wide = isWide(context);

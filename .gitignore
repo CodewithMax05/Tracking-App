@@ -75,3 +75,6 @@ exports/
 android/key.properties
 *.jks
 *.keystore
+
+# Test-APKs zum Weitergeben (gebaute Dateien, nicht einchecken)
+test-apk/
