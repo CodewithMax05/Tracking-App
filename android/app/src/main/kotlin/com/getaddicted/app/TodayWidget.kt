@@ -26,8 +26,28 @@ class TodayWidget : AppWidgetProvider() {
         // Stand von gestern? Dann ist heute noch nichts gezählt
         val fresh = p.getInt("dayKey", 0) == today
 
+        // Design aus dem Shop: Hintergrund und (bei "Hell") dunkle Schrift
+        val style = p.getString("style", "classic") ?: "classic"
+        val layout = if (style == "light") R.layout.widget_today_light else R.layout.widget_today
+        val background = when (style) {
+            "light" -> R.drawable.widget_background_light
+            "dark" -> R.drawable.widget_background_dark
+            "sunset" -> R.drawable.widget_background_sunset
+            "rainbow" -> R.drawable.widget_background_rainbow
+            else -> R.drawable.widget_background
+        }
+        // Serie und Cookies, z. B. "🔥 5  🍪 450"
+        val streak = p.getInt("streak", 0)
+        val cookies = p.getInt("cookies", 0)
+        val extra = listOfNotNull(
+            if (streak > 0) "\uD83D\uDD25 $streak" else null,
+            "\uD83C\uDF6A $cookies",
+        ).joinToString("  ")
+
         for (id in ids) {
-            val v = RemoteViews(context.packageName, R.layout.widget_today)
+            val v = RemoteViews(context.packageName, layout)
+            v.setInt(R.id.widget_root, "setBackgroundResource", background)
+            v.setTextViewText(R.id.widget_extra, extra)
             v.setTextViewText(R.id.widget_time, if (fresh) p.getString("time", "0 min") else "0 min")
             v.setTextViewText(R.id.widget_level, "Level ${p.getInt("level", 1)}")
             v.setProgressBar(R.id.widget_progress, 100, p.getInt("progress", 0), false)

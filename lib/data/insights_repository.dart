@@ -142,19 +142,13 @@ class InsightsRepository {
     // Die laufende Woche ist unvollständig und zählt für den Trend nicht
     final trend = trendOf([for (final w in weeks.take(7)) w.$2]);
 
-    // --- Vorwochenvergleich: Mo bis heute gegen Mo bis gleicher Wochentag ---
+    // --- Vorwochenvergleich: Mo bis jetzt gegen Mo bis zur gleichen Uhrzeit
+    // am gleichen Wochentag der Vorwoche (der angebrochene Tag zählt auf
+    // beiden Seiten gleich lang) ---
     final compared = daysBetween(thisWeekP.start, today).length;
     final lastStart = thisWeekP.shift(-1).start;
-    final lastEnd = addDays(lastStart, compared);
-    Future<Map<String, Duration>> perApp(DateTime a, DateTime b) async => {
-      for (final MapEntry(key: pkg, value: (act, _, _, _, _)) in (await db.appTotalsBetween(
-        dayKey(a),
-        dayKey(b),
-      )).entries)
-        if (!launchers.contains(pkg)) pkg: Duration(milliseconds: act),
-    };
-    final nowApps = await perApp(thisWeekP.start, tomorrow);
-    final beforeApps = await perApp(lastStart, lastEnd);
+    final nowApps = await appTimeBetween(db, thisWeekP.start, now, launchers);
+    final beforeApps = await appTimeBetween(db, lastStart, sameTimeDaysAgo(now, 7), launchers);
     Duration sum(Map<String, Duration> m) => m.values.fold(Duration.zero, (s, v) => s + v);
 
     // --- Tageslimits ---
@@ -214,4 +208,40 @@ Future<int> checkLimits(AppDatabase db, UsageCollector collector, DateTime now) 
     sent++;
   }
   return sent;
+}
+
+/// Derselbe Zeitpunkt [days] Tage vorher (Uhrzeit bleibt, auch über eine
+/// Zeitumstellung hinweg).
+DateTime sameTimeDaysAgo(DateTime t, int days) {
+  final d = addDays(dayStart(t), -days);
+  return DateTime(d.year, d.month, d.day, t.hour, t.minute, t.second);
+}
+
+/// Aktive Zeit pro App (ohne Startbildschirm) von [from] (Tagesanfang) bis
+/// [until]. Volle Tage aus den Tageswerten, der letzte, angebrochene Tag aus
+/// den Sitzungen bis zur Uhrzeit von [until].
+Future<Map<String, Duration>> appTimeBetween(
+  AppDatabase db,
+  DateTime from,
+  DateTime until,
+  Set<String> launchers,
+) async {
+  final lastDay = dayStart(until);
+  final out = <String, Duration>{
+    for (final MapEntry(key: pkg, value: (act, _, _, _, _)) in (await db.appTotalsBetween(
+      dayKey(from),
+      dayKey(lastDay),
+    )).entries)
+      if (!launchers.contains(pkg)) pkg: Duration(milliseconds: act),
+  };
+  for (final s in await db.sessionsOf(dayKey(lastDay))) {
+    if (s.type != SessionType.active.index || launchers.contains(s.packageName)) continue;
+    final a = DateTime.fromMillisecondsSinceEpoch(s.start);
+    final b = DateTime.fromMillisecondsSinceEpoch(s.end);
+    final to = b.isBefore(until) ? b : until;
+    if (to.isAfter(a)) {
+      out[s.packageName] = (out[s.packageName] ?? Duration.zero) + to.difference(a);
+    }
+  }
+  return out;
 }

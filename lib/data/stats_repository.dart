@@ -11,7 +11,9 @@ class StatsRepository {
 
   StatsRepository(this.db);
 
-  Future<PeriodData> load(Period period) async {
+  /// [now] bestimmt, ob ein Tag noch läuft (zählt nicht in Durchschnitte).
+  Future<PeriodData> load(Period period, {DateTime? now}) async {
+    final t = now ?? DateTime.now();
     final stats = {
       for (final s in await db.dailyStatsBetween(period.startKey, period.endKey)) s.dayKey: s,
     };
@@ -103,6 +105,7 @@ class StatsRepository {
       compareHourly: compareHourly,
       sessions: sessions,
       compareAvgPerDay: await _compareAvg(period),
+      runningDay: period.contains(t) ? dayKey(t) : null,
     );
   }
 

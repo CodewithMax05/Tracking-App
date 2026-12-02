@@ -67,12 +67,18 @@ class FakeCollector implements UsageCollector {
     required int level,
     required int progress,
     String? sub,
+    int streak = 0,
+    int cookies = 0,
+    String style = 'classic',
   }) async => widgetUpdates.add({
     'dayKey': dayKey,
     'time': time,
     'level': level,
     'progress': progress,
     'sub': sub,
+    'streak': streak,
+    'cookies': cookies,
+    'style': style,
   });
 
   @override

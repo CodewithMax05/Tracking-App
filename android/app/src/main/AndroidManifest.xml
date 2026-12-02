@@ -130,6 +130,17 @@
                 <category android:name="android.intent.category.LAUNCHER"/>
             </intent-filter>
         </activity-alias>
+        <activity-alias
+            android:name=".IconRainbow"
+            android:targetActivity=".MainActivity"
+            android:icon="@mipmap/ic_launcher_rainbow"
+            android:enabled="false"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN"/>
+                <category android:name="android.intent.category.LAUNCHER"/>
+            </intent-filter>
+        </activity-alias>
         <!-- Homescreen-Widget "Heute". Updates schickt nur das System
              (nicht exportiert, die App aktualisiert es direkt). -->
         <receiver

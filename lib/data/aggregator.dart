@@ -1,7 +1,9 @@
 import 'package:drift/drift.dart' show Value;
 import 'package:usage_collector/usage_collector.dart';
 
+import '../usage/insights.dart';
 import '../usage/session_builder.dart';
+import '../usage/shop.dart';
 import '../util/days.dart';
 import 'database.dart';
 
@@ -54,6 +56,11 @@ class DailyAggregator {
     );
 
     final key = dayKey(start);
+    final extras = dayExtras([
+      for (final s in report.sessions)
+        if (s.type == SessionType.active && !launchers.contains(s.package))
+          TimeSpan(s.start, s.end),
+    ], start);
     await db.replaceDay(
       dayKey: key,
       total: DailyStatsCompanion.insert(
@@ -63,6 +70,10 @@ class DailyAggregator {
         unlocks: report.unlocks,
         backgroundMs: Value(report.backgroundTime.inMilliseconds),
         computedAt: now.millisecondsSinceEpoch,
+        longestSessionMs: Value(extras.longest.inMilliseconds),
+        nightMs: Value(extras.night.inMilliseconds),
+        earlyMs: Value(extras.early.inMilliseconds),
+        goldenMs: Value(extras.golden.inMilliseconds),
       ),
       perApp: [
         for (final a in report.apps.values)
@@ -120,4 +131,24 @@ class DailyAggregator {
     if (versionChanged) await db.setMeta('engineVersion', '$engineVersion');
     return days.length;
   }
+}
+
+/// Kennzahlen eines Tages für Erfolge (aus den aktiven Sitzungen ohne
+/// Startbildschirm): längste Sitzung, Nutzung 0–4 Uhr, 5–7 Uhr und in der
+/// goldenen Stunde.
+({Duration longest, Duration night, Duration early, Duration golden}) dayExtras(
+  List<TimeSpan> spans,
+  DateTime day,
+) {
+  var longest = Duration.zero;
+  for (final s in spans) {
+    if (s.duration > longest) longest = s.duration;
+  }
+  final h = goldenHourOf(day);
+  return (
+    longest: longest,
+    night: usageInWindow(spans, day, 0, 4),
+    early: usageInWindow(spans, day, 5, 7),
+    golden: usageInWindow(spans, day, h, h + 1),
+  );
 }

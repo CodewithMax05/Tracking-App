@@ -113,6 +113,8 @@ class _YearReviewScreenState extends State<YearReviewScreen> with TickerProvider
                 onPageChanged: (i) {
                   setState(() => _page = i);
                   _timer.forward(from: 0);
+                  // Bis zum Ende angesehen: Belohnung "Zeitreisender"
+                  if (i == slides.length - 1) widget.state.markReviewSeen();
                 },
                 children: [
                   for (final (i, s) in slides.indexed)

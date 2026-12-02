@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Widget-Design "Sunset" (Shop) -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
+    <gradient android:angle="315" android:startColor="#E0703A" android:endColor="#C2366B" />
+    <corners android:radius="28dp" />
+</shape>

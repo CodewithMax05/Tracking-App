@@ -29,7 +29,7 @@ void main() {
     );
     AchievementProgress of(String id) => p.firstWhere((x) => x.def.id == id);
     expect(of('screen_total').tier, 2, reason: '1 h und 10 h geschafft');
-    expect(of('best_day').tier, 2, reason: '2 h und 4 h');
+    expect(of('best_day').tier, 1, reason: '3 h geschafft, 6 h noch nicht');
     expect(of('marathon').tier, 1);
     expect(of('marathon').fraction, closeTo(0.75, 0.01), reason: '45 von 60 min');
     expect(of('social').tier, 0);

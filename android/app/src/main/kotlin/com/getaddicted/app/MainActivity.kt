@@ -52,7 +52,8 @@ class MainActivity : FlutterFragmentActivity() {
      * damit es nie keinen Eintrag gibt. Der Startbildschirm braucht ein paar
      * Sekunden, bis er das neue Icon zeigt.
      */
-    private val iconNames = listOf("Ocean", "Sunset", "Forest", "Berry", "Neon", "Midnight", "Gold")
+    private val iconNames =
+        listOf("Ocean", "Sunset", "Forest", "Berry", "Neon", "Midnight", "Gold", "Rainbow")
 
     /** Gewünschtes Icon; wird erst beim Verlassen der App gesetzt (onStop). */
     private var pendingIcon: String? = null
@@ -98,6 +99,8 @@ class MainActivity : FlutterFragmentActivity() {
         val res = when (name) {
             "levelup" -> R.raw.levelup
             "coin" -> R.raw.coin
+            "retro_levelup" -> R.raw.retro_levelup
+            "retro_coin" -> R.raw.retro_coin
             else -> return
         }
         MediaPlayer.create(this, res)?.apply {

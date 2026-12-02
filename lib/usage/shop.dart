@@ -5,8 +5,8 @@ import '../util/days.dart';
 /// Cookies pro volle Stunde App-Zeit.
 const cookiesPerHour = 10;
 
-/// Cookies pro Erfolgsstufe (Bronze bis Diamant).
-const tierCookies = [25, 50, 100, 200, 500];
+/// Cookies pro Erfolgsstufe (Bronze bis Diamant, dazu Legende).
+const tierCookies = [10, 25, 50, 100, 250, 500];
 
 /// Cookies beim Erreichen von [level].
 int levelCookies(int level) => 50 * level;
@@ -27,7 +27,22 @@ int goldenHourOf(DateTime day) {
   return 9 + h % 13;
 }
 
-enum ShopKind { theme, appIcon, shape, title, booster, streakFreeze }
+enum ShopKind { theme, appIcon, widget, shape, frame, effect, sounds, title, booster, streakFreeze }
+
+/// Spezialbelohnungen: nicht kaufbar, sondern freigeschaltet.
+enum Special {
+  /// ab [ShopItem.minLevel]
+  level,
+
+  /// ab 30 Tagen Serie (Rekord)
+  streak30,
+
+  /// im Dezember gratis abholen (bleibt danach)
+  december,
+
+  /// nach dem Jahresrückblick
+  yearReview,
+}
 
 class ShopItem {
   final String id;
@@ -42,6 +57,9 @@ class ShopItem {
   final Color? seed;
   final Color? seed2;
 
+  /// Spezialbelohnung (nicht kaufbar), sonst null
+  final Special? special;
+
   const ShopItem({
     required this.id,
     required this.kind,
@@ -52,16 +70,31 @@ class ShopItem {
     this.minLevel = shopUnlockLevel,
     this.seed,
     this.seed2,
+    this.special,
   });
 
-  bool get free => price == 0;
+  /// Gehört jedem von Anfang an (Standard-Ausrüstung)
+  bool get free => price == 0 && special == null;
   bool get consumable => kind == ShopKind.booster || kind == ShopKind.streakFreeze;
+
+  /// So bekommt man eine Spezialbelohnung
+  String get unlockHint => switch (special) {
+    Special.level => 'Belohnung für Level $minLevel',
+    Special.streak30 => 'Belohnung für 30 Tage Serie',
+    Special.december => 'Nur im Dezember, gratis',
+    Special.yearReview => 'Belohnung für den Jahresrückblick',
+    null => '',
+  };
 }
 
 const defaultTheme = 'theme:ocean';
 const defaultShape = 'shape:cookie';
 const defaultTitle = 'title:rookie';
 const defaultAppIcon = 'icon:ocean';
+const defaultWidget = 'widget:classic';
+const defaultFrame = 'frame:none';
+const defaultEffect = 'effect:confetti';
+const defaultSounds = 'sounds:classic';
 
 const shopItems = <ShopItem>[
   // Farbthemen
@@ -120,6 +153,28 @@ const shopItems = <ShopItem>[
     minLevel: 8,
     icon: Icons.dark_mode_rounded,
     seed: Color(0xFF5B6CFF),
+  ),
+  ShopItem(
+    id: 'theme:rainbow',
+    kind: ShopKind.theme,
+    name: 'Regenbogen',
+    description: 'Alle Farben, die Leiste schillert',
+    price: 0,
+    icon: Icons.looks_rounded,
+    minLevel: 10,
+    seed: Color(0xFFE040FB),
+    special: Special.level,
+  ),
+  ShopItem(
+    id: 'theme:winter',
+    kind: ShopKind.theme,
+    name: 'Winterzauber',
+    description: 'Eisblau, gibt es nur im Dezember',
+    price: 0,
+    icon: Icons.ac_unit_rounded,
+    minLevel: 1,
+    seed: Color(0xFF4F8FCB),
+    special: Special.december,
   ),
   // App-Icons (Startbildschirm)
   ShopItem(
@@ -198,6 +253,71 @@ const shopItems = <ShopItem>[
     icon: Icons.phone_android_rounded,
     seed: Color(0xFFF2C14E),
     seed2: Color(0xFFE07A1F),
+  ),
+  ShopItem(
+    id: 'icon:rainbow',
+    kind: ShopKind.appIcon,
+    name: 'Regenbogen',
+    description: 'Das seltenste Icon',
+    price: 0,
+    icon: Icons.looks_rounded,
+    minLevel: 20,
+    seed: Color(0xFFFF5252),
+    seed2: Color(0xFF7C4DFF),
+    special: Special.level,
+  ),
+  // Homescreen-Widget
+  ShopItem(
+    id: 'widget:classic',
+    kind: ShopKind.widget,
+    name: 'Klassisch',
+    description: 'Blau, wie die App',
+    price: 0,
+    icon: Icons.widgets_rounded,
+    minLevel: 1,
+    seed: Color(0xFF2F5D8A),
+    seed2: Color(0xFF6A4FB0),
+  ),
+  ShopItem(
+    id: 'widget:light',
+    kind: ShopKind.widget,
+    name: 'Hell',
+    description: 'Weiß mit dunkler Schrift',
+    price: 200,
+    icon: Icons.light_mode_rounded,
+    seed: Color(0xFFFFFFFF),
+    seed2: Color(0xFFE8ECF4),
+  ),
+  ShopItem(
+    id: 'widget:dark',
+    kind: ShopKind.widget,
+    name: 'Dunkel',
+    description: 'Schwarz, passt zu jedem Hintergrund',
+    price: 200,
+    icon: Icons.dark_mode_rounded,
+    seed: Color(0xFF101018),
+    seed2: Color(0xFF23232E),
+  ),
+  ShopItem(
+    id: 'widget:sunset',
+    kind: ShopKind.widget,
+    name: 'Sunset',
+    description: 'Orange bis Pink',
+    price: 300,
+    icon: Icons.wb_twilight_rounded,
+    seed: Color(0xFFE0703A),
+    seed2: Color(0xFFC2366B),
+  ),
+  ShopItem(
+    id: 'widget:rainbow',
+    kind: ShopKind.widget,
+    name: 'Regenbogen',
+    description: 'Bunt wie nichts anderes',
+    price: 600,
+    icon: Icons.looks_rounded,
+    minLevel: 10,
+    seed: Color(0xFFFF5252),
+    seed2: Color(0xFF7C4DFF),
   ),
   // Abzeichen-Formen
   ShopItem(
@@ -286,6 +406,150 @@ const shopItems = <ShopItem>[
     minLevel: 20,
     icon: Icons.auto_awesome_rounded,
   ),
+  ShopItem(
+    id: 'title:prestige',
+    kind: ShopKind.title,
+    name: 'Prestige',
+    description: 'Belohnung für Level 25',
+    price: 0,
+    icon: Icons.military_tech_rounded,
+    minLevel: 25,
+    special: Special.level,
+  ),
+  ShopItem(
+    id: 'title:immortal',
+    kind: ShopKind.title,
+    name: 'Unsterblich',
+    description: 'Belohnung für Level 30',
+    price: 0,
+    icon: Icons.all_inclusive_rounded,
+    minLevel: 30,
+    special: Special.level,
+  ),
+  ShopItem(
+    id: 'title:timetraveler',
+    kind: ShopKind.title,
+    name: 'Zeitreisender',
+    description: 'Jahresrückblick angesehen',
+    price: 0,
+    icon: Icons.history_rounded,
+    minLevel: 1,
+    special: Special.yearReview,
+  ),
+  // Effekt bei der Level-Feier
+  ShopItem(
+    id: 'effect:confetti',
+    kind: ShopKind.effect,
+    name: 'Konfetti',
+    description: 'Bunte Schnipsel',
+    price: 0,
+    icon: Icons.celebration_rounded,
+    minLevel: 1,
+  ),
+  ShopItem(
+    id: 'effect:cookies',
+    kind: ShopKind.effect,
+    name: 'Keks-Regen',
+    description: 'Es regnet Cookies',
+    price: 300,
+    icon: Icons.cookie_rounded,
+  ),
+  ShopItem(
+    id: 'effect:stars',
+    kind: ShopKind.effect,
+    name: 'Sternschnuppen',
+    description: 'Funkelnde Sterne fallen',
+    price: 300,
+    icon: Icons.star_rounded,
+  ),
+  ShopItem(
+    id: 'effect:fireworks',
+    kind: ShopKind.effect,
+    name: 'Feuerwerk',
+    description: 'Raketen und Funken',
+    price: 500,
+    icon: Icons.local_fire_department_rounded,
+    minLevel: 8,
+  ),
+  ShopItem(
+    id: 'effect:gold',
+    kind: ShopKind.effect,
+    name: 'Gold-Konfetti',
+    description: 'Nur Gold, nur für Profis',
+    price: 0,
+    icon: Icons.workspace_premium_rounded,
+    minLevel: 30,
+    special: Special.level,
+  ),
+  // Töne
+  ShopItem(
+    id: 'sounds:classic',
+    kind: ShopKind.sounds,
+    name: 'Klassisch',
+    description: 'Die Standard-Töne',
+    price: 0,
+    icon: Icons.music_note_rounded,
+    minLevel: 1,
+  ),
+  ShopItem(
+    id: 'sounds:retro',
+    kind: ShopKind.sounds,
+    name: 'Retro 8-Bit',
+    description: 'Wie auf der alten Spielkonsole',
+    price: 250,
+    icon: Icons.videogame_asset_rounded,
+  ),
+  // Rahmen um das Level-Abzeichen
+  ShopItem(
+    id: 'frame:none',
+    kind: ShopKind.frame,
+    name: 'Ohne',
+    description: 'Kein Rahmen',
+    price: 0,
+    icon: Icons.crop_free_rounded,
+    minLevel: 1,
+  ),
+  ShopItem(
+    id: 'frame:silver',
+    kind: ShopKind.frame,
+    name: 'Silber',
+    description: 'Schlichter Silberring',
+    price: 250,
+    icon: Icons.radio_button_unchecked_rounded,
+    seed: Color(0xFFB8C2CC),
+  ),
+  ShopItem(
+    id: 'frame:gold',
+    kind: ShopKind.frame,
+    name: 'Gold',
+    description: 'Glänzender Goldring',
+    price: 400,
+    icon: Icons.brightness_7_rounded,
+    minLevel: 6,
+    seed: Color(0xFFF2C14E),
+  ),
+  ShopItem(
+    id: 'frame:holo',
+    kind: ShopKind.frame,
+    name: 'Holo',
+    description: 'Schimmert in allen Farben',
+    price: 0,
+    icon: Icons.auto_awesome_rounded,
+    minLevel: 15,
+    seed: Color(0xFF8FB4FF),
+    special: Special.level,
+  ),
+  ShopItem(
+    id: 'frame:flames',
+    kind: ShopKind.frame,
+    name: 'Flammen',
+    description: 'Für echte Dranbleiber',
+    price: 0,
+    icon: Icons.local_fire_department_rounded,
+    minLevel: 1,
+    seed: Color(0xFFFF8A3D),
+    special: Special.streak30,
+  ),
   // Verbrauchbar
   ShopItem(
     id: 'booster:xp2',
@@ -294,6 +558,22 @@ const shopItems = <ShopItem>[
     description: '24 Stunden doppelte Erfahrungspunkte für App-Zeit',
     price: 250,
     icon: Icons.rocket_launch_rounded,
+  ),
+  ShopItem(
+    id: 'booster:cookies2',
+    kind: ShopKind.booster,
+    name: 'Cookie-Booster',
+    description: '24 Stunden doppelte Cookies für App-Zeit',
+    price: 300,
+    icon: Icons.cookie_rounded,
+  ),
+  ShopItem(
+    id: 'booster:golden',
+    kind: ShopKind.booster,
+    name: 'Extra goldene Stunde',
+    description: 'Ab jetzt 60 Minuten doppelte Cookies (1× pro Tag)',
+    price: 200,
+    icon: Icons.wb_sunny_rounded,
   ),
   ShopItem(
     id: 'booster:streak',

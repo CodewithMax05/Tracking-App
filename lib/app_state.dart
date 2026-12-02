@@ -8,6 +8,8 @@ import 'data/achievement_repository.dart';
 import 'data/harvester.dart';
 import 'data/rewards.dart';
 import 'data/insights_repository.dart';
+import 'data/pipeline.dart';
+import 'data/quests.dart';
 import 'data/stats_repository.dart';
 import 'security/app_lock.dart';
 import 'ui/app_icon.dart';
@@ -78,6 +80,9 @@ class AppState extends ChangeNotifier {
 
   /// Cookies, Shop, Ausrüstung
   RewardsData rewards = const RewardsData();
+
+  /// Tagesaufgaben von heute
+  QuestDay? quests;
 
   /// Zu feierndes Level (null = nichts zu feiern), die Cookies dafür und
   /// das Level davor.
@@ -183,14 +188,14 @@ class AppState extends ChangeNotifier {
     notifyListeners();
     try {
       final result = await _harvester.run(source: 'App');
+      AchievementsData? ach;
       if (result != null) {
-        await checkLimits(db, collector, DateTime.now());
-        await checkAchievements(db, collector, DateTime.now());
-        await creditCookies(db, collector, DateTime.now());
-        await updateHomeWidget(db, collector, DateTime.now());
+        final now = DateTime.now();
+        await checkLimits(db, collector, now);
+        (ach, _) = await afterHarvest(db, collector, now);
       }
       revision++;
-      await _load();
+      await _load(computed: ach);
       return result;
     } catch (e) {
       error = e.toString();
@@ -203,19 +208,23 @@ class AppState extends ChangeNotifier {
 
   int _loadId = 0;
 
-  Future<void> _load() async {
+  /// Alles neu laden. [computed] = gerade berechnete Erfolge (spart die
+  /// teure Neuberechnung).
+  Future<void> _load({AchievementsData? computed}) async {
     // Schnelles Weiterblättern: nur das Ergebnis des letzten Aufrufs zählt
     final id = ++_loadId;
     final p = period;
+    final now = DateTime.now();
     final newApps = await db.appInfos();
     final allDays = await db.select(db.dailyStats).get();
     final newChoices = await db.categoryChoicesMap();
     final newOldest = await db.oldestEvent();
-    final newData = await stats.load(p);
-    final newInsights = await _insights.load(DateTime.now());
+    final newData = await stats.load(p, now: now);
+    final newInsights = await _insights.load(now);
     final newLimits = await db.limits();
-    final newAchievements = await AchievementRepository(db).load();
-    final newRewards = await loadRewards(db, DateTime.now());
+    final newAchievements = computed ?? await AchievementRepository(db).load(now: now);
+    final newRewards = await loadRewards(db, now);
+    final newQuests = await loadQuests(db, now);
     final levelSeen = int.tryParse(await db.getMeta('levelSeen') ?? '');
     final sounds = await db.getMeta('soundsOn') != '0';
     final notif = await collector.notificationsEnabled();
@@ -224,6 +233,7 @@ class AppState extends ChangeNotifier {
     insights = newInsights;
     achievements = newAchievements;
     rewards = newRewards;
+    quests = newQuests;
     soundsOn = sounds;
     // Neues Level seit dem letzten Mal? Dann feiern (auch wenn es im
     // Hintergrund erreicht wurde)
@@ -293,7 +303,18 @@ class AppState extends ChangeNotifier {
     period = p;
     _followsNow = p.contains(DateTime.now());
     notifyListeners();
-    await _load();
+    await _loadPeriod();
+  }
+
+  /// Nur den gewählten Zeitraum laden (beim Blättern; Erfolge, Cookies
+  /// usw. ändern sich dabei nicht).
+  Future<void> _loadPeriod() async {
+    final id = ++_loadId;
+    final newData = await stats.load(period, now: DateTime.now());
+    if (id != _loadId) return;
+    data = newData;
+    icons.ensure({...newData.apps.map((a) => a.package), ...newData.network.map((n) => n.package)});
+    notifyListeners();
   }
 
   /// System-Dialog zum Entsperren.
@@ -375,11 +396,13 @@ class AppState extends ChangeNotifier {
   /// Aktuelles Farbthema
   ShopItem get themeItem => shopItem(rewards.theme) ?? shopItem(defaultTheme)!;
 
-  /// Läuft gerade die goldene Stunde?
-  bool get goldenNow {
-    final now = DateTime.now();
-    return now.hour == goldenHourOf(now);
-  }
+  /// Läuft gerade eine goldene Stunde? Dann bis wann (sonst null).
+  DateTime? get goldenUntil => rewards.goldenAt(DateTime.now())?.end;
+  bool get goldenNow => goldenUntil != null;
+
+  /// Gibt es etwas abzuholen (Erfolge oder Tagesaufgaben)?
+  bool get hasClaimable =>
+      (achievements?.unclaimed.isNotEmpty ?? false) || (quests?.claimable ?? 0) > 0;
 
   Future<void> dismissLevelUp() async {
     final l = pendingLevelUp;
@@ -388,8 +411,11 @@ class AppState extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Klang abspielen, passend zum gewählten Ton-Paket.
   Future<void> sound(String name) async {
-    if (soundsOn) await system.playSound(name);
+    if (!soundsOn) return;
+    final pack = rewards.sounds == 'sounds:retro' ? 'retro_' : '';
+    await system.playSound('$pack$name');
   }
 
   Future<void> setSounds(bool on) async {
@@ -421,6 +447,23 @@ class AppState extends ChangeNotifier {
       await _afterRewardChange();
     }
     return c;
+  }
+
+  /// Tagesaufgabe abholen ([id] = "all" für den Bonus).
+  Future<int> claimQuestReward(String id) async {
+    final c = await claimQuest(db, DateTime.now(), id, DateTime.now());
+    if (c > 0) {
+      await sound('coin');
+      await _afterRewardChange();
+    }
+    return c;
+  }
+
+  /// Jahresrückblick bis zum Ende angesehen: schaltet eine Belohnung frei.
+  Future<void> markReviewSeen() async {
+    if (await db.getMeta('reviewSeen') != null) return;
+    await db.setMeta('reviewSeen', '${DateTime.now().year}');
+    await _afterRewardChange();
   }
 
   Future<int> claimEverything() async {
@@ -455,11 +498,18 @@ class AppState extends ChangeNotifier {
     if (item.kind == ShopKind.appIcon) await system.setLauncherIcon(item.id.split(':').last);
   }
 
-  /// Abholen kann ein neues Level bringen (XP für abgeholte Stufen)
+  /// Abholen kann ein neues Level bringen (XP für abgeholte Stufen).
+  /// Die Kennzahlen ändern sich dabei nicht, nur der Abhol-Stand.
   Future<void> _afterRewardChange() async {
-    await creditCookies(db, collector, DateTime.now());
-    await updateHomeWidget(db, collector, DateTime.now());
-    await _load();
+    final now = DateTime.now();
+    final repo = AchievementRepository(db);
+    final current = achievements;
+    final ach = current == null
+        ? await repo.load(now: now)
+        : await repo.withClaims(current, now: now);
+    await creditCookies(db, collector, now, achievements: ach);
+    await updateHomeWidget(db, collector, now, achievements: ach);
+    await _load(computed: ach);
   }
 
   /// Tageslimit setzen (null = entfernen). [totalLimitKey] = alle Apps.

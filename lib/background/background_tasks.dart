@@ -2,13 +2,18 @@ import 'package:flutter/foundation.dart';
 import 'package:usage_collector/usage_collector.dart';
 import 'package:workmanager/workmanager.dart';
 
-import '../data/achievement_repository.dart';
 import '../data/harvester.dart';
-import '../data/rewards.dart';
 import '../data/insights_repository.dart';
+import '../data/pipeline.dart';
+import '../data/rewards.dart';
 import '../data/secure_db.dart';
+import '../usage/shop.dart';
+import '../util/days.dart';
 
 const harvestTask = 'harvest';
+
+/// Einmal-Job zum Beginn der goldenen Stunde (Benachrichtigung pünktlich)
+const goldenTask = 'golden';
 const _periodicName = 'periodic-harvest';
 
 /// Wird von Android (WorkManager) aufgerufen, auch wenn die App geschlossen
@@ -19,6 +24,11 @@ void callbackDispatcher() {
     const collector = UsageCollector();
     final db = await openSecureDatabase(collector: collector);
     try {
+      if (task == goldenTask) {
+        await notifyGoldenHour(db, collector, DateTime.now());
+        await scheduleGoldenHour(DateTime.now().add(const Duration(minutes: 1)));
+        return true;
+      }
       final result = await Harvester(db, collector).run(source: 'Hintergrund');
       debugPrint(
         result == null
@@ -26,12 +36,12 @@ void callbackDispatcher() {
             : 'Hintergrund-Sammlung: ${result.inserted} neue Events',
       );
       if (result != null) {
-        await checkLimits(db, collector, DateTime.now());
-        await checkAchievements(db, collector, DateTime.now());
-        final credit = await creditCookies(db, collector, DateTime.now());
+        final now = DateTime.now();
+        await checkLimits(db, collector, now);
+        final (_, credit) = await afterHarvest(db, collector, now);
         await notifyLevelUp(collector, credit.newLevels);
-        await updateHomeWidget(db, collector, DateTime.now());
       }
+      await scheduleGoldenHour(DateTime.now());
       return true;
     } catch (e) {
       debugPrint('Hintergrund-Sammlung fehlgeschlagen: $e');
@@ -52,6 +62,29 @@ Future<void> setupBackgroundHarvest() async {
     frequency: const Duration(hours: 1),
     existingWorkPolicy: ExistingPeriodicWorkPolicy.keep,
   );
+  await scheduleGoldenHour(DateTime.now());
+}
+
+/// Plant einen Einmal-Job zum Beginn der nächsten goldenen Stunde, damit
+/// die Benachrichtigung pünktlich kommt (der Stundenjob kann bis zu einer
+/// Stunde danebenliegen). Pro Tag nur ein Job (Name mit Datum, "keep").
+Future<void> scheduleGoldenHour(DateTime now) async {
+  var day = dayStart(now);
+  var start = DateTime(day.year, day.month, day.day, goldenHourOf(day));
+  if (!now.isBefore(start)) {
+    day = nextDay(day);
+    start = DateTime(day.year, day.month, day.day, goldenHourOf(day));
+  }
+  try {
+    await Workmanager().registerOneOffTask(
+      'golden-${dayKey(day)}',
+      goldenTask,
+      initialDelay: start.difference(now),
+      existingWorkPolicy: ExistingWorkPolicy.keep,
+    );
+  } catch (e) {
+    debugPrint('Goldene Stunde nicht geplant: $e');
+  }
 }
 
 /// Zum Testen: startet die Hintergrund-Sammlung sofort einmal.

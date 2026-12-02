@@ -1,3 +1,4 @@
+import '../util/days.dart';
 import 'period.dart';
 import 'session_builder.dart';
 
@@ -101,7 +102,12 @@ class PeriodData {
     this.compareHourly,
     this.compareAvgPerDay,
     this.network = const [],
+    this.runningDay,
   });
+
+  /// Tag, der gerade läuft (heute), falls er im Zeitraum liegt. Er ist noch
+  /// nicht fertig und zählt deshalb nicht in den Durchschnitt.
+  final int? runningDay;
 
   /// Datenvolumen pro App, größtes zuerst.
   final List<AppNetwork> network;
@@ -119,8 +125,26 @@ class PeriodData {
   /// Tage mit Nutzung (Tage mit 0 Minuten waren meist "Gerät aus").
   int get usedDays => days.where((d) => d.appTime > Duration.zero).length;
 
-  /// Ø App-Zeit pro Tag mit Nutzung.
-  Duration get avgPerDay => usedDays == 0 ? Duration.zero : appTime ~/ usedDays;
+  /// Fertige Tage mit Nutzung (ohne den laufenden Tag).
+  List<DayTotal> get _completeUsed => [
+    for (final d in days)
+      if (d.appTime > Duration.zero && dayKey(d.day) != runningDay) d,
+  ];
+
+  /// Läuft heute im Zeitraum mit und bleibt beim Durchschnitt außen vor?
+  bool get avgExcludesToday =>
+      runningDay != null && _completeUsed.isNotEmpty && _completeUsed.length < usedDays;
+
+  /// Ø App-Zeit pro Tag mit Nutzung. Der angebrochene heutige Tag zählt
+  /// nicht mit (sonst wäre der Schnitt morgens immer zu niedrig), außer er
+  /// ist der einzige Tag.
+  Duration get avgPerDay {
+    final full = _completeUsed;
+    if (full.isNotEmpty) {
+      return full.fold(Duration.zero, (s, d) => s + d.appTime) ~/ full.length;
+    }
+    return usedDays == 0 ? Duration.zero : appTime ~/ usedDays;
+  }
 
   Duration get activeTotal => apps.fold(Duration.zero, (s, a) => s + a.active);
   Duration get serviceTotal => apps.fold(Duration.zero, (s, a) => s + a.service);
@@ -137,6 +161,8 @@ class PeriodData {
     final ref = compareAvgPerDay;
     // Bei sehr kleinem Vergleichswert wären die Prozente sinnlos (+5000 %)
     if (ref == null || ref < minCompare || isEmpty) return null;
+    // Woche/Monat mit nur dem angebrochenen Tag: noch kein fairer Vergleich
+    if (period.kind != PeriodKind.day && runningDay != null && _completeUsed.isEmpty) return null;
     final value = period.kind == PeriodKind.day ? appTime : avgPerDay;
     return value.inMilliseconds / ref.inMilliseconds - 1;
   }

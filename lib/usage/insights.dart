@@ -26,6 +26,20 @@ Duration usageInWindow(Iterable<TimeSpan> spans, DateTime day, int fromHour, int
   return total;
 }
 
+/// Wie viel von [spans] in [windows] liegt (beide Seiten einmal gezählt).
+Duration overlapWith(Iterable<TimeSpan> spans, Iterable<TimeSpan> windows) {
+  final a = mergeSpans(spans);
+  var total = Duration.zero;
+  for (final w in mergeSpans(windows)) {
+    for (final s in a) {
+      final from = s.start.isAfter(w.start) ? s.start : w.start;
+      final to = s.end.isBefore(w.end) ? s.end : w.end;
+      if (to.isAfter(from)) total += to.difference(from);
+    }
+  }
+  return total;
+}
+
 /// Veränderung einer App zwischen zwei Zeiträumen.
 class AppChange {
   final String package;

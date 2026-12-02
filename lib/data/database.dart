@@ -92,6 +92,14 @@ class DailyStats extends Table {
   /// Wann berechnet (ms seit 1970)
   IntColumn get computedAt => integer()();
 
+  /// Vorberechnet für Erfolge und Tagesaufgaben (seit Schema 10; null =
+  /// noch nicht berechnet, wird aus den Sitzungen nachgeholt):
+  /// längste Sitzung, Nutzung 0–4 Uhr, 5–7 Uhr und in der goldenen Stunde.
+  IntColumn get longestSessionMs => integer().nullable()();
+  IntColumn get nightMs => integer().nullable()();
+  IntColumn get earlyMs => integer().nullable()();
+  IntColumn get goldenMs => integer().nullable()();
+
   @override
   Set<Column> get primaryKey => {dayKey};
 }
@@ -145,6 +153,7 @@ class Achievements extends Table {
 /// Kontobuch der Cookies: jede Gutschrift und jeder Kauf eine Zeile
 /// (seit Schema 9). Kontostand = Summe aller Beträge.
 @DataClassName('CookieEntry')
+@TableIndex(name: 'cookie_ledger_ref', columns: {#ref}, unique: true)
 class CookieLedger extends Table {
   IntColumn get id => integer().autoIncrement()();
 
@@ -156,6 +165,12 @@ class CookieLedger extends Table {
 
   /// Grund, z. B. "Nutzung", "Erfolg", "Level 6", "Kauf: Sunset"
   TextColumn get reason => text()();
+
+  /// Eindeutiger Schlüssel einer Gutschrift, z. B. "usage:20261202",
+  /// "level:6", "claim:streak#2" (seit Schema 10). Verhindert doppelte
+  /// Gutschriften, wenn App und Hintergrund-Job gleichzeitig rechnen.
+  /// Käufe haben keinen Schlüssel.
+  TextColumn get ref => text().nullable()();
 }
 
 /// Gekaufte Shop-Artikel (seit Schema 9).
@@ -223,9 +238,10 @@ class AppDatabase extends _$AppDatabase {
   /// 3 = M4 (Tageslimits), 4 = M5 (Medien, Datenvolumen),
   /// 5 = Benachrichtigungen und Erfolge, 6 = eigene Kategorien,
   /// 7 = Rollen-Hinweis für Kategorien, 8 = Hintergrund-Zeit pro Tag,
-  /// 9 = Cookies, Abholen von Erfolgen, Shop.
+  /// 9 = Cookies, Abholen von Erfolgen, Shop, 10 = Schlüssel für
+  /// Gutschriften, vorberechnete Tageskennzahlen.
   @override
-  int get schemaVersion => 9;
+  int get schemaVersion => 10;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -267,6 +283,19 @@ class AppDatabase extends _$AppDatabase {
         await m.createTable(cookieLedger);
         await m.createTable(purchases);
       }
+      if (from < 10) {
+        await m.addColumn(cookieLedger, cookieLedger.ref);
+        await m.create(cookieLedgerRef);
+        for (final c in [
+          dailyStats.longestSessionMs,
+          dailyStats.nightMs,
+          dailyStats.earlyMs,
+          dailyStats.goldenMs,
+        ]) {
+          await m.addColumn(dailyStats, c);
+        }
+        await _migrateLedgerTo10();
+      }
     },
     beforeOpen: (details) async {
       // WAL erlaubt gleichzeitiges Lesen und Schreiben
@@ -276,6 +305,36 @@ class AppDatabase extends _$AppDatabase {
       await customStatement('PRAGMA secure_delete = ON');
     },
   );
+
+  /// Bisherige Gutschriften auf Schlüssel umstellen: Nutzung als eine Zeile
+  /// pro Tag (Betrag = bis dahin verdient), Level mit "level:n".
+  Future<void> _migrateLedgerTo10() async {
+    await customStatement(
+      "UPDATE cookie_ledger SET ref = 'level:' || substr(reason, 7) "
+      "WHERE reason LIKE 'Level %' AND ref IS NULL",
+    );
+    final earned = await (select(meta)..where((t) => t.key.like('cookiesEarned:%'))).get();
+    await customStatement(
+      "DELETE FROM cookie_ledger WHERE reason LIKE 'Nutzung %' AND ref IS NULL",
+    );
+    final now = DateTime.now().millisecondsSinceEpoch;
+    for (final e in earned) {
+      final dk = e.key.substring('cookiesEarned:'.length);
+      final amount = int.tryParse(e.value) ?? 0;
+      if (amount <= 0) continue;
+      await into(cookieLedger).insert(
+        CookieLedgerCompanion.insert(
+          at: now,
+          amount: amount,
+          reason: 'Nutzung ${dk.substring(6)}.${dk.substring(4, 6)}.',
+          ref: Value('usage:$dk'),
+        ),
+        mode: InsertMode.insertOrIgnore,
+      );
+    }
+    // Ab jetzt nur Tage gutschreiben, die nach dem Update neu berechnet werden
+    await setMeta('cookiesCreditedAt', '$now');
+  }
 
   // ---------- Events ----------
 
@@ -422,6 +481,22 @@ class AppDatabase extends _$AppDatabase {
       await into(dailyStats).insertOnConflictUpdate(total);
     });
   }
+
+  /// Vorberechnete Tageskennzahlen nachtragen (für ältere Tage).
+  Future<void> updateDayExtras(
+    int dayKey, {
+    required int longestSessionMs,
+    required int nightMs,
+    required int earlyMs,
+    required int goldenMs,
+  }) => (update(dailyStats)..where((t) => t.dayKey.equals(dayKey))).write(
+    DailyStatsCompanion(
+      longestSessionMs: Value(longestSessionMs),
+      nightMs: Value(nightMs),
+      earlyMs: Value(earlyMs),
+      goldenMs: Value(goldenMs),
+    ),
+  );
 
   Future<DailyStat?> dailyStat(int dayKey) =>
       (select(dailyStats)..where((t) => t.dayKey.equals(dayKey))).getSingleOrNull();
@@ -587,10 +662,19 @@ class AppDatabase extends _$AppDatabase {
       '${r.id}#${r.tier}',
   };
 
-  Future<void> markClaimed(String id, int tier, DateTime at) =>
-      (update(achievements)..where((t) => t.id.equals(id) & t.tier.equals(tier))).write(
-        AchievementsCompanion(claimedAt: Value(at.millisecondsSinceEpoch)),
-      );
+  /// Markiert eine Stufe als abgeholt. Gibt false zurück, wenn sie schon
+  /// abgeholt war oder nicht existiert.
+  Future<bool> markClaimed(String id, int tier, DateTime at) async =>
+      await (update(achievements)
+            ..where((t) => t.id.equals(id) & t.tier.equals(tier) & t.claimedAt.isNull()))
+          .write(AchievementsCompanion(claimedAt: Value(at.millisecondsSinceEpoch))) ==
+      1;
+
+  /// Nicht abgeholte Stufen oberhalb von [maxTier] löschen (z. B. nachdem
+  /// ein Ziel schwerer geworden ist).
+  Future<void> dropUnclaimedAbove(String id, int maxTier) => (delete(
+    achievements,
+  )..where((t) => t.id.equals(id) & t.tier.isBiggerThanValue(maxTier) & t.claimedAt.isNull())).go();
 
   // ---------- Cookies & Shop ----------
 
@@ -603,6 +687,49 @@ class AppDatabase extends _$AppDatabase {
   Future<void> addCookies(int amount, String reason, DateTime at) => into(cookieLedger).insert(
     CookieLedgerCompanion.insert(at: at.millisecondsSinceEpoch, amount: amount, reason: reason),
   );
+
+  /// Gutschrift mit Schlüssel, nur einmal. true = neu gutgeschrieben.
+  Future<bool> addCookiesOnce(String ref, int amount, String reason, DateTime at) async {
+    final row = await into(cookieLedger).insertReturningOrNull(
+      CookieLedgerCompanion.insert(
+        at: at.millisecondsSinceEpoch,
+        amount: amount,
+        reason: reason,
+        ref: Value(ref),
+      ),
+      mode: InsertMode.insertOrIgnore,
+    );
+    return row != null;
+  }
+
+  /// Gutschrift mit Schlüssel, die mitwachsen kann (Nutzung eines Tages):
+  /// Der Betrag wird auf [amount] angehoben, nie gesenkt. Gibt zurück, wie
+  /// viel dazugekommen ist.
+  Future<int> raiseCookies(String ref, int amount, String reason, DateTime at) =>
+      transaction(() async {
+        final before =
+            (await (select(
+              cookieLedger,
+            )..where((t) => t.ref.equals(ref))).getSingleOrNull())?.amount ??
+            0;
+        if (amount <= before) return 0;
+        await customStatement(
+          'INSERT INTO cookie_ledger (at, amount, reason, ref) VALUES (?, ?, ?, ?) '
+          'ON CONFLICT(ref) DO UPDATE SET amount = MAX(amount, excluded.amount), at = excluded.at',
+          [at.millisecondsSinceEpoch, amount, reason, ref],
+        );
+        return amount - before;
+      });
+
+  /// Schon abgeholte Tagesaufgaben eines Tages (IDs, "all" = Bonus).
+  Future<Set<String>> questRefs(int dayKey) async => {
+    for (final r in await (select(cookieLedger)..where((t) => t.ref.like('quest:$dayKey:%'))).get())
+      r.ref!.substring('quest:$dayKey:'.length),
+  };
+
+  /// Ist eine Gutschrift mit diesem Schlüssel schon gebucht?
+  Future<bool> hasCookieRef(String ref) async =>
+      await (select(cookieLedger)..where((t) => t.ref.equals(ref))).getSingleOrNull() != null;
 
   Future<List<CookieEntry>> recentCookies({int limit = 30}) =>
       (select(cookieLedger)

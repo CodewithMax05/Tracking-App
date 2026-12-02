@@ -91,6 +91,9 @@ class UsageCollectorPlugin : FlutterPlugin, MethodChannel.MethodCallHandler {
                     call.argument<Number>("level")?.toInt() ?: 1,
                     call.argument<Number>("progress")?.toInt() ?: 0,
                     call.argument<String>("sub"),
+                    call.argument<Number>("streak")?.toInt() ?: 0,
+                    call.argument<Number>("cookies")?.toInt() ?: 0,
+                    call.argument<String>("style") ?: "classic",
                 )
                 result.success(null)
             }

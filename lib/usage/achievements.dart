@@ -42,6 +42,24 @@ class AchievementInput {
   /// Gesamtzeit pro Kategorie (aktiv + Medien), siehe AppCategory.
   final Map<int, Duration> categoryTime;
 
+  /// Tage mit Nutzung insgesamt
+  final int daysUsed;
+
+  /// Tage, an denen die goldene Stunde mindestens 15 min genutzt wurde
+  final int goldenHoursUsed;
+
+  /// Wie oft ein neuer Tagesrekord aufgestellt wurde
+  final int recordDays;
+
+  /// Meiste App-Zeit an einem Wochenende (Sa + So)
+  final Duration bestWeekend;
+
+  /// Meiste Kategorien an einem Tag (je mindestens 5 min)
+  final int maxCategoriesPerDay;
+
+  /// Teile aus dem Shop (gekauft oder freigeschaltet, ohne Booster)
+  final int shopItemsOwned;
+
   const AchievementInput({
     this.totalAppTime = Duration.zero,
     this.bestDay = Duration.zero,
@@ -60,12 +78,19 @@ class AchievementInput {
     this.bestAppStreak = 0,
     this.maxLaunchesPerDay = 0,
     this.categoryTime = const {},
+    this.daysUsed = 0,
+    this.goldenHoursUsed = 0,
+    this.recordDays = 0,
+    this.bestWeekend = Duration.zero,
+    this.maxCategoriesPerDay = 0,
+    this.shopItemsOwned = 0,
   });
 }
 
 enum AchievementUnit { duration, count, days, bytes }
 
-/// Ein Erfolg mit fünf Stufen (Bronze bis Diamant).
+/// Ein Erfolg mit fünf Stufen (Bronze bis Diamant), manche mit einer
+/// sechsten Stufe "Legende" für echte Langzeit-Ziele.
 class AchievementDef {
   final String id;
   final String title;
@@ -104,7 +129,7 @@ class AchievementDef {
       description.replaceAll('{}', format(tiers[tierIndex.clamp(0, tiers.length - 1)]));
 }
 
-const tierNames = ['Bronze', 'Silber', 'Gold', 'Platin', 'Diamant'];
+const tierNames = ['Bronze', 'Silber', 'Gold', 'Platin', 'Diamant', 'Legende'];
 
 int _min(Duration d) => d.inMinutes;
 
@@ -116,7 +141,7 @@ final achievementDefs = <AchievementDef>[
     description: 'Insgesamt {} App-Zeit',
     icon: Icons.hourglass_full_rounded,
     unit: AchievementUnit.duration,
-    tiers: const [60, 600, 3000, 12000, 60000],
+    tiers: const [60, 600, 3000, 12000, 60000, 120000],
     value: (i) => _min(i.totalAppTime),
   ),
   AchievementDef(
@@ -125,7 +150,7 @@ final achievementDefs = <AchievementDef>[
     description: '{} App-Zeit an einem Tag',
     icon: Icons.bolt_rounded,
     unit: AchievementUnit.duration,
-    tiers: const [120, 240, 360, 480, 720],
+    tiers: const [180, 360, 540, 720, 900],
     value: (i) => _min(i.bestDay),
   ),
   AchievementDef(
@@ -134,7 +159,7 @@ final achievementDefs = <AchievementDef>[
     description: '{} in Folge mindestens 1 h',
     icon: Icons.local_fire_department_rounded,
     unit: AchievementUnit.days,
-    tiers: const [3, 7, 14, 30, 100],
+    tiers: const [3, 7, 14, 30, 100, 365],
     value: (i) => i.bestStreak,
   ),
   AchievementDef(
@@ -143,7 +168,7 @@ final achievementDefs = <AchievementDef>[
     description: 'Eine App {} am Stück',
     icon: Icons.directions_run_rounded,
     unit: AchievementUnit.duration,
-    tiers: const [30, 60, 120, 180, 300],
+    tiers: const [30, 60, 120, 240, 360],
     value: (i) => _min(i.longestSession),
   ),
   AchievementDef(
@@ -152,7 +177,7 @@ final achievementDefs = <AchievementDef>[
     description: '{} verschiedene Apps an einem Tag',
     icon: Icons.explore_rounded,
     unit: AchievementUnit.count,
-    tiers: const [5, 10, 15, 25, 40],
+    tiers: const [5, 10, 20, 30, 50],
     value: (i) => i.maxAppsPerDay,
   ),
   AchievementDef(
@@ -161,7 +186,7 @@ final achievementDefs = <AchievementDef>[
     description: '{} verschiedene Apps genutzt',
     icon: Icons.apps_rounded,
     unit: AchievementUnit.count,
-    tiers: const [10, 25, 50, 100, 200],
+    tiers: const [10, 25, 50, 100, 200, 300],
     value: (i) => i.totalApps,
   ),
   AchievementDef(
@@ -188,7 +213,7 @@ final achievementDefs = <AchievementDef>[
     description: '{} Benachrichtigungen an einem Tag',
     icon: Icons.forum_rounded,
     unit: AchievementUnit.count,
-    tiers: const [50, 100, 250, 500, 1000],
+    tiers: const [100, 250, 500, 1000, 2000],
     value: (i) => i.maxNotificationsPerDay,
   ),
   AchievementDef(
@@ -197,7 +222,7 @@ final achievementDefs = <AchievementDef>[
     description: 'Insgesamt {} Medien abgespielt',
     icon: Icons.headphones_rounded,
     unit: AchievementUnit.duration,
-    tiers: const [60, 600, 3000, 12000, 30000],
+    tiers: const [60, 600, 3000, 12000, 30000, 60000],
     value: (i) => _min(i.totalMedia),
   ),
   AchievementDef(
@@ -206,7 +231,7 @@ final achievementDefs = <AchievementDef>[
     description: 'Insgesamt {} Datenvolumen',
     icon: Icons.cloud_download_rounded,
     unit: AchievementUnit.bytes,
-    tiers: const [1000000000, 10000000000, 50000000000, 100000000000, 500000000000],
+    tiers: const [1000000000, 10000000000, 50000000000, 100000000000, 500000000000, 1000000000000],
     value: (i) => i.totalBytes,
   ),
   AchievementDef(
@@ -215,7 +240,7 @@ final achievementDefs = <AchievementDef>[
     description: 'Dieselbe App {} in Folge',
     icon: Icons.favorite_rounded,
     unit: AchievementUnit.days,
-    tiers: const [3, 7, 14, 30, 100],
+    tiers: const [3, 7, 14, 30, 100, 365],
     value: (i) => i.bestAppStreak,
   ),
   AchievementDef(
@@ -224,13 +249,67 @@ final achievementDefs = <AchievementDef>[
     description: '{} App-Öffnungen an einem Tag',
     icon: Icons.touch_app_rounded,
     unit: AchievementUnit.count,
-    tiers: const [25, 50, 100, 200, 400],
+    tiers: const [50, 100, 200, 400, 800],
     value: (i) => i.maxLaunchesPerDay,
+  ),
+  AchievementDef(
+    id: 'days_used',
+    title: 'Stammkunde',
+    description: '{} mit Nutzung',
+    icon: Icons.event_available_rounded,
+    unit: AchievementUnit.days,
+    tiers: const [7, 30, 100, 250, 365, 730],
+    value: (i) => i.daysUsed,
+  ),
+  AchievementDef(
+    id: 'golden',
+    title: 'Goldgräber',
+    description: '{}× in der goldenen Stunde aktiv (je 15 min)',
+    icon: Icons.wb_sunny_rounded,
+    unit: AchievementUnit.count,
+    tiers: const [1, 5, 20, 50, 100],
+    value: (i) => i.goldenHoursUsed,
+  ),
+  AchievementDef(
+    id: 'records',
+    title: 'Rekordjäger',
+    description: '{}× neuer Tagesrekord',
+    icon: Icons.trending_up_rounded,
+    unit: AchievementUnit.count,
+    tiers: const [1, 3, 5, 10, 20],
+    value: (i) => i.recordDays,
+  ),
+  AchievementDef(
+    id: 'weekend',
+    title: 'Wochenend-Held',
+    description: '{} App-Zeit an einem Wochenende',
+    icon: Icons.weekend_rounded,
+    unit: AchievementUnit.duration,
+    tiers: const [240, 480, 720, 960, 1440],
+    value: (i) => _min(i.bestWeekend),
+  ),
+  AchievementDef(
+    id: 'allrounder',
+    title: 'Allrounder',
+    description: '{} Kategorien an einem Tag',
+    icon: Icons.category_rounded,
+    unit: AchievementUnit.count,
+    tiers: const [3, 5, 7, 9, 11],
+    value: (i) => i.maxCategoriesPerDay,
+  ),
+  AchievementDef(
+    id: 'shopper',
+    title: 'Sammlerstück',
+    description: '{} Teile aus dem Shop',
+    icon: Icons.inventory_2_rounded,
+    unit: AchievementUnit.count,
+    tiers: const [1, 3, 6, 10, 15],
+    value: (i) => i.shopItemsOwned,
   ),
 ];
 
 /// Erfolge pro Kategorie: Gesamtzeit in Apps dieser Kategorie.
-const _categoryTiers = [60, 300, 1200, 3000, 12000]; // 1 h, 5 h, 20 h, 50 h, 200 h
+const _categoryTiers = [60, 300, 1200, 3000, 12000, 30000]; // 1 h bis 200 h, Legende 500 h
 
 AchievementDef _categoryDef(String id, String title, int category, IconData icon) => AchievementDef(
   id: id,
@@ -266,7 +345,7 @@ class AchievementProgress {
   final AchievementDef def;
   final num value;
 
-  /// Erreichte Stufen (0 = noch keine, 5 = alle).
+  /// Erreichte Stufen (0 = noch keine, 5 bzw. 6 = alle).
   final int tier;
 
   const AchievementProgress(this.def, this.value, this.tier);

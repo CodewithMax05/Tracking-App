@@ -304,13 +304,25 @@ class UsageCollector(private val context: Context) {
      * App neu zeichnen lassen. Gespeichert wird nur, was das Widget ohnehin
      * sichtbar anzeigt.
      */
-    fun updateWidget(dayKey: Int, time: String, level: Int, progress: Int, sub: String?) {
+    fun updateWidget(
+        dayKey: Int,
+        time: String,
+        level: Int,
+        progress: Int,
+        sub: String?,
+        streak: Int,
+        cookies: Int,
+        style: String,
+    ) {
         context.getSharedPreferences("widget", Context.MODE_PRIVATE).edit()
             .putInt("dayKey", dayKey)
             .putString("time", time)
             .putInt("level", level)
             .putInt("progress", progress)
             .putString("sub", sub)
+            .putInt("streak", streak)
+            .putInt("cookies", cookies)
+            .putString("style", style)
             .apply()
         val awm = AppWidgetManager.getInstance(context)
         for (provider in awm.getInstalledProvidersForPackage(context.packageName, null)) {

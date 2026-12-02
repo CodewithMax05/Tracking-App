@@ -1740,6 +1740,42 @@ class $DailyStatsTable extends DailyStats with TableInfo<$DailyStatsTable, Daily
     type: DriftSqlType.int,
     requiredDuringInsert: true,
   );
+  static const VerificationMeta _longestSessionMsMeta = const VerificationMeta('longestSessionMs');
+  @override
+  late final GeneratedColumn<int> longestSessionMs = GeneratedColumn<int>(
+    'longest_session_ms',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _nightMsMeta = const VerificationMeta('nightMs');
+  @override
+  late final GeneratedColumn<int> nightMs = GeneratedColumn<int>(
+    'night_ms',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _earlyMsMeta = const VerificationMeta('earlyMs');
+  @override
+  late final GeneratedColumn<int> earlyMs = GeneratedColumn<int>(
+    'early_ms',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _goldenMsMeta = const VerificationMeta('goldenMs');
+  @override
+  late final GeneratedColumn<int> goldenMs = GeneratedColumn<int>(
+    'golden_ms',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
   @override
   List<GeneratedColumn> get $columns => [
     dayKey,
@@ -1748,6 +1784,10 @@ class $DailyStatsTable extends DailyStats with TableInfo<$DailyStatsTable, Daily
     unlocks,
     backgroundMs,
     computedAt,
+    longestSessionMs,
+    nightMs,
+    earlyMs,
+    goldenMs,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -1799,6 +1839,24 @@ class $DailyStatsTable extends DailyStats with TableInfo<$DailyStatsTable, Daily
     } else if (isInserting) {
       context.missing(_computedAtMeta);
     }
+    if (data.containsKey('longest_session_ms')) {
+      context.handle(
+        _longestSessionMsMeta,
+        longestSessionMs.isAcceptableOrUnknown(data['longest_session_ms']!, _longestSessionMsMeta),
+      );
+    }
+    if (data.containsKey('night_ms')) {
+      context.handle(_nightMsMeta, nightMs.isAcceptableOrUnknown(data['night_ms']!, _nightMsMeta));
+    }
+    if (data.containsKey('early_ms')) {
+      context.handle(_earlyMsMeta, earlyMs.isAcceptableOrUnknown(data['early_ms']!, _earlyMsMeta));
+    }
+    if (data.containsKey('golden_ms')) {
+      context.handle(
+        _goldenMsMeta,
+        goldenMs.isAcceptableOrUnknown(data['golden_ms']!, _goldenMsMeta),
+      );
+    }
     return context;
   }
 
@@ -1832,6 +1890,22 @@ class $DailyStatsTable extends DailyStats with TableInfo<$DailyStatsTable, Daily
         DriftSqlType.int,
         data['${effectivePrefix}computed_at'],
       )!,
+      longestSessionMs: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}longest_session_ms'],
+      ),
+      nightMs: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}night_ms'],
+      ),
+      earlyMs: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}early_ms'],
+      ),
+      goldenMs: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}golden_ms'],
+      ),
     );
   }
 
@@ -1855,6 +1929,14 @@ class DailyStat extends DataClass implements Insertable<DailyStat> {
 
   /// Wann berechnet (ms seit 1970)
   final int computedAt;
+
+  /// Vorberechnet für Erfolge und Tagesaufgaben (seit Schema 10; null =
+  /// noch nicht berechnet, wird aus den Sitzungen nachgeholt):
+  /// längste Sitzung, Nutzung 0–4 Uhr, 5–7 Uhr und in der goldenen Stunde.
+  final int? longestSessionMs;
+  final int? nightMs;
+  final int? earlyMs;
+  final int? goldenMs;
   const DailyStat({
     required this.dayKey,
     required this.screenOnMs,
@@ -1862,6 +1944,10 @@ class DailyStat extends DataClass implements Insertable<DailyStat> {
     required this.unlocks,
     required this.backgroundMs,
     required this.computedAt,
+    this.longestSessionMs,
+    this.nightMs,
+    this.earlyMs,
+    this.goldenMs,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -1872,6 +1958,18 @@ class DailyStat extends DataClass implements Insertable<DailyStat> {
     map['unlocks'] = Variable<int>(unlocks);
     map['background_ms'] = Variable<int>(backgroundMs);
     map['computed_at'] = Variable<int>(computedAt);
+    if (!nullToAbsent || longestSessionMs != null) {
+      map['longest_session_ms'] = Variable<int>(longestSessionMs);
+    }
+    if (!nullToAbsent || nightMs != null) {
+      map['night_ms'] = Variable<int>(nightMs);
+    }
+    if (!nullToAbsent || earlyMs != null) {
+      map['early_ms'] = Variable<int>(earlyMs);
+    }
+    if (!nullToAbsent || goldenMs != null) {
+      map['golden_ms'] = Variable<int>(goldenMs);
+    }
     return map;
   }
 
@@ -1883,6 +1981,12 @@ class DailyStat extends DataClass implements Insertable<DailyStat> {
       unlocks: Value(unlocks),
       backgroundMs: Value(backgroundMs),
       computedAt: Value(computedAt),
+      longestSessionMs: longestSessionMs == null && nullToAbsent
+          ? const Value.absent()
+          : Value(longestSessionMs),
+      nightMs: nightMs == null && nullToAbsent ? const Value.absent() : Value(nightMs),
+      earlyMs: earlyMs == null && nullToAbsent ? const Value.absent() : Value(earlyMs),
+      goldenMs: goldenMs == null && nullToAbsent ? const Value.absent() : Value(goldenMs),
     );
   }
 
@@ -1895,6 +1999,10 @@ class DailyStat extends DataClass implements Insertable<DailyStat> {
       unlocks: serializer.fromJson<int>(json['unlocks']),
       backgroundMs: serializer.fromJson<int>(json['backgroundMs']),
       computedAt: serializer.fromJson<int>(json['computedAt']),
+      longestSessionMs: serializer.fromJson<int?>(json['longestSessionMs']),
+      nightMs: serializer.fromJson<int?>(json['nightMs']),
+      earlyMs: serializer.fromJson<int?>(json['earlyMs']),
+      goldenMs: serializer.fromJson<int?>(json['goldenMs']),
     );
   }
   @override
@@ -1907,6 +2015,10 @@ class DailyStat extends DataClass implements Insertable<DailyStat> {
       'unlocks': serializer.toJson<int>(unlocks),
       'backgroundMs': serializer.toJson<int>(backgroundMs),
       'computedAt': serializer.toJson<int>(computedAt),
+      'longestSessionMs': serializer.toJson<int?>(longestSessionMs),
+      'nightMs': serializer.toJson<int?>(nightMs),
+      'earlyMs': serializer.toJson<int?>(earlyMs),
+      'goldenMs': serializer.toJson<int?>(goldenMs),
     };
   }
 
@@ -1917,6 +2029,10 @@ class DailyStat extends DataClass implements Insertable<DailyStat> {
     int? unlocks,
     int? backgroundMs,
     int? computedAt,
+    Value<int?> longestSessionMs = const Value.absent(),
+    Value<int?> nightMs = const Value.absent(),
+    Value<int?> earlyMs = const Value.absent(),
+    Value<int?> goldenMs = const Value.absent(),
   }) => DailyStat(
     dayKey: dayKey ?? this.dayKey,
     screenOnMs: screenOnMs ?? this.screenOnMs,
@@ -1924,6 +2040,10 @@ class DailyStat extends DataClass implements Insertable<DailyStat> {
     unlocks: unlocks ?? this.unlocks,
     backgroundMs: backgroundMs ?? this.backgroundMs,
     computedAt: computedAt ?? this.computedAt,
+    longestSessionMs: longestSessionMs.present ? longestSessionMs.value : this.longestSessionMs,
+    nightMs: nightMs.present ? nightMs.value : this.nightMs,
+    earlyMs: earlyMs.present ? earlyMs.value : this.earlyMs,
+    goldenMs: goldenMs.present ? goldenMs.value : this.goldenMs,
   );
   DailyStat copyWithCompanion(DailyStatsCompanion data) {
     return DailyStat(
@@ -1933,6 +2053,12 @@ class DailyStat extends DataClass implements Insertable<DailyStat> {
       unlocks: data.unlocks.present ? data.unlocks.value : this.unlocks,
       backgroundMs: data.backgroundMs.present ? data.backgroundMs.value : this.backgroundMs,
       computedAt: data.computedAt.present ? data.computedAt.value : this.computedAt,
+      longestSessionMs: data.longestSessionMs.present
+          ? data.longestSessionMs.value
+          : this.longestSessionMs,
+      nightMs: data.nightMs.present ? data.nightMs.value : this.nightMs,
+      earlyMs: data.earlyMs.present ? data.earlyMs.value : this.earlyMs,
+      goldenMs: data.goldenMs.present ? data.goldenMs.value : this.goldenMs,
     );
   }
 
@@ -1944,13 +2070,28 @@ class DailyStat extends DataClass implements Insertable<DailyStat> {
           ..write('appTimeMs: $appTimeMs, ')
           ..write('unlocks: $unlocks, ')
           ..write('backgroundMs: $backgroundMs, ')
-          ..write('computedAt: $computedAt')
+          ..write('computedAt: $computedAt, ')
+          ..write('longestSessionMs: $longestSessionMs, ')
+          ..write('nightMs: $nightMs, ')
+          ..write('earlyMs: $earlyMs, ')
+          ..write('goldenMs: $goldenMs')
           ..write(')'))
         .toString();
   }
 
   @override
-  int get hashCode => Object.hash(dayKey, screenOnMs, appTimeMs, unlocks, backgroundMs, computedAt);
+  int get hashCode => Object.hash(
+    dayKey,
+    screenOnMs,
+    appTimeMs,
+    unlocks,
+    backgroundMs,
+    computedAt,
+    longestSessionMs,
+    nightMs,
+    earlyMs,
+    goldenMs,
+  );
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
@@ -1960,7 +2101,11 @@ class DailyStat extends DataClass implements Insertable<DailyStat> {
           other.appTimeMs == this.appTimeMs &&
           other.unlocks == this.unlocks &&
           other.backgroundMs == this.backgroundMs &&
-          other.computedAt == this.computedAt);
+          other.computedAt == this.computedAt &&
+          other.longestSessionMs == this.longestSessionMs &&
+          other.nightMs == this.nightMs &&
+          other.earlyMs == this.earlyMs &&
+          other.goldenMs == this.goldenMs);
 }
 
 class DailyStatsCompanion extends UpdateCompanion<DailyStat> {
@@ -1970,6 +2115,10 @@ class DailyStatsCompanion extends UpdateCompanion<DailyStat> {
   final Value<int> unlocks;
   final Value<int> backgroundMs;
   final Value<int> computedAt;
+  final Value<int?> longestSessionMs;
+  final Value<int?> nightMs;
+  final Value<int?> earlyMs;
+  final Value<int?> goldenMs;
   const DailyStatsCompanion({
     this.dayKey = const Value.absent(),
     this.screenOnMs = const Value.absent(),
@@ -1977,6 +2126,10 @@ class DailyStatsCompanion extends UpdateCompanion<DailyStat> {
     this.unlocks = const Value.absent(),
     this.backgroundMs = const Value.absent(),
     this.computedAt = const Value.absent(),
+    this.longestSessionMs = const Value.absent(),
+    this.nightMs = const Value.absent(),
+    this.earlyMs = const Value.absent(),
+    this.goldenMs = const Value.absent(),
   });
   DailyStatsCompanion.insert({
     this.dayKey = const Value.absent(),
@@ -1985,6 +2138,10 @@ class DailyStatsCompanion extends UpdateCompanion<DailyStat> {
     required int unlocks,
     this.backgroundMs = const Value.absent(),
     required int computedAt,
+    this.longestSessionMs = const Value.absent(),
+    this.nightMs = const Value.absent(),
+    this.earlyMs = const Value.absent(),
+    this.goldenMs = const Value.absent(),
   }) : screenOnMs = Value(screenOnMs),
        appTimeMs = Value(appTimeMs),
        unlocks = Value(unlocks),
@@ -1996,6 +2153,10 @@ class DailyStatsCompanion extends UpdateCompanion<DailyStat> {
     Expression<int>? unlocks,
     Expression<int>? backgroundMs,
     Expression<int>? computedAt,
+    Expression<int>? longestSessionMs,
+    Expression<int>? nightMs,
+    Expression<int>? earlyMs,
+    Expression<int>? goldenMs,
   }) {
     return RawValuesInsertable({
       if (dayKey != null) 'day_key': dayKey,
@@ -2004,6 +2165,10 @@ class DailyStatsCompanion extends UpdateCompanion<DailyStat> {
       if (unlocks != null) 'unlocks': unlocks,
       if (backgroundMs != null) 'background_ms': backgroundMs,
       if (computedAt != null) 'computed_at': computedAt,
+      if (longestSessionMs != null) 'longest_session_ms': longestSessionMs,
+      if (nightMs != null) 'night_ms': nightMs,
+      if (earlyMs != null) 'early_ms': earlyMs,
+      if (goldenMs != null) 'golden_ms': goldenMs,
     });
   }
 
@@ -2014,6 +2179,10 @@ class DailyStatsCompanion extends UpdateCompanion<DailyStat> {
     Value<int>? unlocks,
     Value<int>? backgroundMs,
     Value<int>? computedAt,
+    Value<int?>? longestSessionMs,
+    Value<int?>? nightMs,
+    Value<int?>? earlyMs,
+    Value<int?>? goldenMs,
   }) {
     return DailyStatsCompanion(
       dayKey: dayKey ?? this.dayKey,
@@ -2022,6 +2191,10 @@ class DailyStatsCompanion extends UpdateCompanion<DailyStat> {
       unlocks: unlocks ?? this.unlocks,
       backgroundMs: backgroundMs ?? this.backgroundMs,
       computedAt: computedAt ?? this.computedAt,
+      longestSessionMs: longestSessionMs ?? this.longestSessionMs,
+      nightMs: nightMs ?? this.nightMs,
+      earlyMs: earlyMs ?? this.earlyMs,
+      goldenMs: goldenMs ?? this.goldenMs,
     );
   }
 
@@ -2046,6 +2219,18 @@ class DailyStatsCompanion extends UpdateCompanion<DailyStat> {
     if (computedAt.present) {
       map['computed_at'] = Variable<int>(computedAt.value);
     }
+    if (longestSessionMs.present) {
+      map['longest_session_ms'] = Variable<int>(longestSessionMs.value);
+    }
+    if (nightMs.present) {
+      map['night_ms'] = Variable<int>(nightMs.value);
+    }
+    if (earlyMs.present) {
+      map['early_ms'] = Variable<int>(earlyMs.value);
+    }
+    if (goldenMs.present) {
+      map['golden_ms'] = Variable<int>(goldenMs.value);
+    }
     return map;
   }
 
@@ -2057,7 +2242,11 @@ class DailyStatsCompanion extends UpdateCompanion<DailyStat> {
           ..write('appTimeMs: $appTimeMs, ')
           ..write('unlocks: $unlocks, ')
           ..write('backgroundMs: $backgroundMs, ')
-          ..write('computedAt: $computedAt')
+          ..write('computedAt: $computedAt, ')
+          ..write('longestSessionMs: $longestSessionMs, ')
+          ..write('nightMs: $nightMs, ')
+          ..write('earlyMs: $earlyMs, ')
+          ..write('goldenMs: $goldenMs')
           ..write(')'))
         .toString();
   }
@@ -3148,8 +3337,17 @@ class $CookieLedgerTable extends CookieLedger with TableInfo<$CookieLedgerTable,
     type: DriftSqlType.string,
     requiredDuringInsert: true,
   );
+  static const VerificationMeta _refMeta = const VerificationMeta('ref');
   @override
-  List<GeneratedColumn> get $columns => [id, at, amount, reason];
+  late final GeneratedColumn<String> ref = GeneratedColumn<String>(
+    'ref',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [id, at, amount, reason, ref];
   @override
   String get aliasedName => _alias ?? actualTableName;
   @override
@@ -3180,6 +3378,9 @@ class $CookieLedgerTable extends CookieLedger with TableInfo<$CookieLedgerTable,
     } else if (isInserting) {
       context.missing(_reasonMeta);
     }
+    if (data.containsKey('ref')) {
+      context.handle(_refMeta, ref.isAcceptableOrUnknown(data['ref']!, _refMeta));
+    }
     return context;
   }
 
@@ -3199,6 +3400,7 @@ class $CookieLedgerTable extends CookieLedger with TableInfo<$CookieLedgerTable,
         DriftSqlType.string,
         data['${effectivePrefix}reason'],
       )!,
+      ref: attachedDatabase.typeMapping.read(DriftSqlType.string, data['${effectivePrefix}ref']),
     );
   }
 
@@ -3219,11 +3421,18 @@ class CookieEntry extends DataClass implements Insertable<CookieEntry> {
 
   /// Grund, z. B. "Nutzung", "Erfolg", "Level 6", "Kauf: Sunset"
   final String reason;
+
+  /// Eindeutiger Schlüssel einer Gutschrift, z. B. "usage:20261202",
+  /// "level:6", "claim:streak#2" (seit Schema 10). Verhindert doppelte
+  /// Gutschriften, wenn App und Hintergrund-Job gleichzeitig rechnen.
+  /// Käufe haben keinen Schlüssel.
+  final String? ref;
   const CookieEntry({
     required this.id,
     required this.at,
     required this.amount,
     required this.reason,
+    this.ref,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -3232,6 +3441,9 @@ class CookieEntry extends DataClass implements Insertable<CookieEntry> {
     map['at'] = Variable<int>(at);
     map['amount'] = Variable<int>(amount);
     map['reason'] = Variable<String>(reason);
+    if (!nullToAbsent || ref != null) {
+      map['ref'] = Variable<String>(ref);
+    }
     return map;
   }
 
@@ -3241,6 +3453,7 @@ class CookieEntry extends DataClass implements Insertable<CookieEntry> {
       at: Value(at),
       amount: Value(amount),
       reason: Value(reason),
+      ref: ref == null && nullToAbsent ? const Value.absent() : Value(ref),
     );
   }
 
@@ -3251,6 +3464,7 @@ class CookieEntry extends DataClass implements Insertable<CookieEntry> {
       at: serializer.fromJson<int>(json['at']),
       amount: serializer.fromJson<int>(json['amount']),
       reason: serializer.fromJson<String>(json['reason']),
+      ref: serializer.fromJson<String?>(json['ref']),
     );
   }
   @override
@@ -3261,14 +3475,22 @@ class CookieEntry extends DataClass implements Insertable<CookieEntry> {
       'at': serializer.toJson<int>(at),
       'amount': serializer.toJson<int>(amount),
       'reason': serializer.toJson<String>(reason),
+      'ref': serializer.toJson<String?>(ref),
     };
   }
 
-  CookieEntry copyWith({int? id, int? at, int? amount, String? reason}) => CookieEntry(
+  CookieEntry copyWith({
+    int? id,
+    int? at,
+    int? amount,
+    String? reason,
+    Value<String?> ref = const Value.absent(),
+  }) => CookieEntry(
     id: id ?? this.id,
     at: at ?? this.at,
     amount: amount ?? this.amount,
     reason: reason ?? this.reason,
+    ref: ref.present ? ref.value : this.ref,
   );
   CookieEntry copyWithCompanion(CookieLedgerCompanion data) {
     return CookieEntry(
@@ -3276,6 +3498,7 @@ class CookieEntry extends DataClass implements Insertable<CookieEntry> {
       at: data.at.present ? data.at.value : this.at,
       amount: data.amount.present ? data.amount.value : this.amount,
       reason: data.reason.present ? data.reason.value : this.reason,
+      ref: data.ref.present ? data.ref.value : this.ref,
     );
   }
 
@@ -3285,13 +3508,14 @@ class CookieEntry extends DataClass implements Insertable<CookieEntry> {
           ..write('id: $id, ')
           ..write('at: $at, ')
           ..write('amount: $amount, ')
-          ..write('reason: $reason')
+          ..write('reason: $reason, ')
+          ..write('ref: $ref')
           ..write(')'))
         .toString();
   }
 
   @override
-  int get hashCode => Object.hash(id, at, amount, reason);
+  int get hashCode => Object.hash(id, at, amount, reason, ref);
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
@@ -3299,7 +3523,8 @@ class CookieEntry extends DataClass implements Insertable<CookieEntry> {
           other.id == this.id &&
           other.at == this.at &&
           other.amount == this.amount &&
-          other.reason == this.reason);
+          other.reason == this.reason &&
+          other.ref == this.ref);
 }
 
 class CookieLedgerCompanion extends UpdateCompanion<CookieEntry> {
@@ -3307,17 +3532,20 @@ class CookieLedgerCompanion extends UpdateCompanion<CookieEntry> {
   final Value<int> at;
   final Value<int> amount;
   final Value<String> reason;
+  final Value<String?> ref;
   const CookieLedgerCompanion({
     this.id = const Value.absent(),
     this.at = const Value.absent(),
     this.amount = const Value.absent(),
     this.reason = const Value.absent(),
+    this.ref = const Value.absent(),
   });
   CookieLedgerCompanion.insert({
     this.id = const Value.absent(),
     required int at,
     required int amount,
     required String reason,
+    this.ref = const Value.absent(),
   }) : at = Value(at),
        amount = Value(amount),
        reason = Value(reason);
@@ -3326,12 +3554,14 @@ class CookieLedgerCompanion extends UpdateCompanion<CookieEntry> {
     Expression<int>? at,
     Expression<int>? amount,
     Expression<String>? reason,
+    Expression<String>? ref,
   }) {
     return RawValuesInsertable({
       if (id != null) 'id': id,
       if (at != null) 'at': at,
       if (amount != null) 'amount': amount,
       if (reason != null) 'reason': reason,
+      if (ref != null) 'ref': ref,
     });
   }
 
@@ -3340,12 +3570,14 @@ class CookieLedgerCompanion extends UpdateCompanion<CookieEntry> {
     Value<int>? at,
     Value<int>? amount,
     Value<String>? reason,
+    Value<String?>? ref,
   }) {
     return CookieLedgerCompanion(
       id: id ?? this.id,
       at: at ?? this.at,
       amount: amount ?? this.amount,
       reason: reason ?? this.reason,
+      ref: ref ?? this.ref,
     );
   }
 
@@ -3364,6 +3596,9 @@ class CookieLedgerCompanion extends UpdateCompanion<CookieEntry> {
     if (reason.present) {
       map['reason'] = Variable<String>(reason.value);
     }
+    if (ref.present) {
+      map['ref'] = Variable<String>(ref.value);
+    }
     return map;
   }
 
@@ -3373,7 +3608,8 @@ class CookieLedgerCompanion extends UpdateCompanion<CookieEntry> {
           ..write('id: $id, ')
           ..write('at: $at, ')
           ..write('amount: $amount, ')
-          ..write('reason: $reason')
+          ..write('reason: $reason, ')
+          ..write('ref: $ref')
           ..write(')'))
         .toString();
   }
@@ -3663,6 +3899,10 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     'sessions_day',
     'CREATE INDEX sessions_day ON sessions (day_key)',
   );
+  late final Index cookieLedgerRef = Index(
+    'cookie_ledger_ref',
+    'CREATE UNIQUE INDEX cookie_ledger_ref ON cookie_ledger (ref)',
+  );
   @override
   Iterable<TableInfo<Table, Object?>> get allTables =>
       allSchemaEntities.whereType<TableInfo<Table, Object?>>();
@@ -3682,6 +3922,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     purchases,
     rawEventsTimestamp,
     sessionsDay,
+    cookieLedgerRef,
   ];
 }
 
@@ -4544,6 +4785,10 @@ typedef $$DailyStatsTableCreateCompanionBuilder = DailyStatsCompanion Function({
   required int unlocks,
   Value<int> backgroundMs,
   required int computedAt,
+  Value<int?> longestSessionMs,
+  Value<int?> nightMs,
+  Value<int?> earlyMs,
+  Value<int?> goldenMs,
 });
 typedef $$DailyStatsTableUpdateCompanionBuilder = DailyStatsCompanion Function({
   Value<int> dayKey,
@@ -4552,6 +4797,10 @@ typedef $$DailyStatsTableUpdateCompanionBuilder = DailyStatsCompanion Function({
   Value<int> unlocks,
   Value<int> backgroundMs,
   Value<int> computedAt,
+  Value<int?> longestSessionMs,
+  Value<int?> nightMs,
+  Value<int?> earlyMs,
+  Value<int?> goldenMs,
 });
 
 class $$DailyStatsTableFilterComposer extends Composer<_$AppDatabase, $DailyStatsTable> {
@@ -4579,6 +4828,20 @@ class $$DailyStatsTableFilterComposer extends Composer<_$AppDatabase, $DailyStat
 
   ColumnFilters<int> get computedAt =>
       $composableBuilder(column: $table.computedAt, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<int> get longestSessionMs => $composableBuilder(
+    column: $table.longestSessionMs,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get nightMs =>
+      $composableBuilder(column: $table.nightMs, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<int> get earlyMs =>
+      $composableBuilder(column: $table.earlyMs, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<int> get goldenMs =>
+      $composableBuilder(column: $table.goldenMs, builder: (column) => ColumnFilters(column));
 }
 
 class $$DailyStatsTableOrderingComposer extends Composer<_$AppDatabase, $DailyStatsTable> {
@@ -4606,6 +4869,20 @@ class $$DailyStatsTableOrderingComposer extends Composer<_$AppDatabase, $DailySt
 
   ColumnOrderings<int> get computedAt =>
       $composableBuilder(column: $table.computedAt, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<int> get longestSessionMs => $composableBuilder(
+    column: $table.longestSessionMs,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get nightMs =>
+      $composableBuilder(column: $table.nightMs, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<int> get earlyMs =>
+      $composableBuilder(column: $table.earlyMs, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<int> get goldenMs =>
+      $composableBuilder(column: $table.goldenMs, builder: (column) => ColumnOrderings(column));
 }
 
 class $$DailyStatsTableAnnotationComposer extends Composer<_$AppDatabase, $DailyStatsTable> {
@@ -4633,6 +4910,18 @@ class $$DailyStatsTableAnnotationComposer extends Composer<_$AppDatabase, $Daily
 
   GeneratedColumn<int> get computedAt =>
       $composableBuilder(column: $table.computedAt, builder: (column) => column);
+
+  GeneratedColumn<int> get longestSessionMs =>
+      $composableBuilder(column: $table.longestSessionMs, builder: (column) => column);
+
+  GeneratedColumn<int> get nightMs =>
+      $composableBuilder(column: $table.nightMs, builder: (column) => column);
+
+  GeneratedColumn<int> get earlyMs =>
+      $composableBuilder(column: $table.earlyMs, builder: (column) => column);
+
+  GeneratedColumn<int> get goldenMs =>
+      $composableBuilder(column: $table.goldenMs, builder: (column) => column);
 }
 
 class $$DailyStatsTableTableManager
@@ -4667,6 +4956,10 @@ class $$DailyStatsTableTableManager
                 Value<int> unlocks = const Value.absent(),
                 Value<int> backgroundMs = const Value.absent(),
                 Value<int> computedAt = const Value.absent(),
+                Value<int?> longestSessionMs = const Value.absent(),
+                Value<int?> nightMs = const Value.absent(),
+                Value<int?> earlyMs = const Value.absent(),
+                Value<int?> goldenMs = const Value.absent(),
               }) => DailyStatsCompanion(
                 dayKey: dayKey,
                 screenOnMs: screenOnMs,
@@ -4674,6 +4967,10 @@ class $$DailyStatsTableTableManager
                 unlocks: unlocks,
                 backgroundMs: backgroundMs,
                 computedAt: computedAt,
+                longestSessionMs: longestSessionMs,
+                nightMs: nightMs,
+                earlyMs: earlyMs,
+                goldenMs: goldenMs,
               ),
           createCompanionCallback:
               ({
@@ -4683,6 +4980,10 @@ class $$DailyStatsTableTableManager
                 required int unlocks,
                 Value<int> backgroundMs = const Value.absent(),
                 required int computedAt,
+                Value<int?> longestSessionMs = const Value.absent(),
+                Value<int?> nightMs = const Value.absent(),
+                Value<int?> earlyMs = const Value.absent(),
+                Value<int?> goldenMs = const Value.absent(),
               }) => DailyStatsCompanion.insert(
                 dayKey: dayKey,
                 screenOnMs: screenOnMs,
@@ -4690,6 +4991,10 @@ class $$DailyStatsTableTableManager
                 unlocks: unlocks,
                 backgroundMs: backgroundMs,
                 computedAt: computedAt,
+                longestSessionMs: longestSessionMs,
+                nightMs: nightMs,
+                earlyMs: earlyMs,
+                goldenMs: goldenMs,
               ),
           withReferenceMapper: (p0) => p0
               .map(
@@ -5324,12 +5629,14 @@ typedef $$CookieLedgerTableCreateCompanionBuilder = CookieLedgerCompanion Functi
   required int at,
   required int amount,
   required String reason,
+  Value<String?> ref,
 });
 typedef $$CookieLedgerTableUpdateCompanionBuilder = CookieLedgerCompanion Function({
   Value<int> id,
   Value<int> at,
   Value<int> amount,
   Value<String> reason,
+  Value<String?> ref,
 });
 
 class $$CookieLedgerTableFilterComposer extends Composer<_$AppDatabase, $CookieLedgerTable> {
@@ -5351,6 +5658,9 @@ class $$CookieLedgerTableFilterComposer extends Composer<_$AppDatabase, $CookieL
 
   ColumnFilters<String> get reason =>
       $composableBuilder(column: $table.reason, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get ref =>
+      $composableBuilder(column: $table.ref, builder: (column) => ColumnFilters(column));
 }
 
 class $$CookieLedgerTableOrderingComposer extends Composer<_$AppDatabase, $CookieLedgerTable> {
@@ -5372,6 +5682,9 @@ class $$CookieLedgerTableOrderingComposer extends Composer<_$AppDatabase, $Cooki
 
   ColumnOrderings<String> get reason =>
       $composableBuilder(column: $table.reason, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get ref =>
+      $composableBuilder(column: $table.ref, builder: (column) => ColumnOrderings(column));
 }
 
 class $$CookieLedgerTableAnnotationComposer extends Composer<_$AppDatabase, $CookieLedgerTable> {
@@ -5391,6 +5704,9 @@ class $$CookieLedgerTableAnnotationComposer extends Composer<_$AppDatabase, $Coo
 
   GeneratedColumn<String> get reason =>
       $composableBuilder(column: $table.reason, builder: (column) => column);
+
+  GeneratedColumn<String> get ref =>
+      $composableBuilder(column: $table.ref, builder: (column) => column);
 }
 
 class $$CookieLedgerTableTableManager
@@ -5422,13 +5738,22 @@ class $$CookieLedgerTableTableManager
             Value<int> at = const Value.absent(),
             Value<int> amount = const Value.absent(),
             Value<String> reason = const Value.absent(),
-          }) => CookieLedgerCompanion(id: id, at: at, amount: amount, reason: reason),
-          createCompanionCallback: ({
-            Value<int> id = const Value.absent(),
-            required int at,
-            required int amount,
-            required String reason,
-          }) => CookieLedgerCompanion.insert(id: id, at: at, amount: amount, reason: reason),
+            Value<String?> ref = const Value.absent(),
+          }) => CookieLedgerCompanion(id: id, at: at, amount: amount, reason: reason, ref: ref),
+          createCompanionCallback:
+              ({
+                Value<int> id = const Value.absent(),
+                required int at,
+                required int amount,
+                required String reason,
+                Value<String?> ref = const Value.absent(),
+              }) => CookieLedgerCompanion.insert(
+                id: id,
+                at: at,
+                amount: amount,
+                reason: reason,
+                ref: ref,
+              ),
           withReferenceMapper: (p0) => p0
               .map(
                 (e) => (

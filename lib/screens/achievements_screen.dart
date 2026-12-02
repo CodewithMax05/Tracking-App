@@ -5,6 +5,8 @@ import '../app_state.dart';
 import '../data/achievement_repository.dart';
 import '../ui/cookie_chip.dart';
 import '../ui/glass.dart';
+import '../ui/level_badge.dart';
+import '../ui/quest_card.dart';
 import '../ui/responsive.dart';
 import '../ui/shapes.dart';
 import '../ui/streak_card.dart';
@@ -28,7 +30,8 @@ void showClaimed(BuildContext context, int cookies) {
     );
 }
 
-/// Farben der Stufen (Bronze bis Diamant), leicht an das Farbschema angepasst.
+/// Farben der Stufen (Bronze bis Diamant, Legende), leicht an das
+/// Farbschema angepasst. Abzeichen der Legende sind Regenbogen (TierBadge).
 Color tierColor(ColorScheme c, int tier) {
   const base = [
     Color(0xFFCD7F32), // Bronze
@@ -36,9 +39,10 @@ Color tierColor(ColorScheme c, int tier) {
     Color(0xFFF2C14E), // Gold
     Color(0xFF6FD3C6), // Platin
     Color(0xFF8FB4FF), // Diamant
+    Color(0xFFE040FB), // Legende
   ];
   if (tier <= 0) return c.surfaceContainerHighest;
-  return Color.lerp(base[(tier - 1).clamp(0, 4)], c.primary, 0.12)!;
+  return Color.lerp(base[(tier - 1).clamp(0, 5)], c.primary, 0.12)!;
 }
 
 /// Seite "Erfolge": Level, Erfahrungspunkte und alle Abzeichen.
@@ -99,6 +103,10 @@ class AchievementsScreen extends StatelessWidget {
                   child: Center(child: CircularProgressIndicator()),
                 )
               else ...[
+                if (state.quests case final q?) ...[
+                  QuestCard(state: state, day: q),
+                  const SizedBox(height: 12),
+                ],
                 if (data.unclaimed.isNotEmpty) ...[
                   _ClaimAllCard(state: state, data: data),
                   const SizedBox(height: 12),
@@ -274,10 +282,11 @@ class _LevelCard extends StatelessWidget {
     return GlassPanel(
       child: Row(
         children: [
-          CookieBadge(
+          FramedBadge(
             color: c.primary,
             size: 112,
             shape: badgeShape(state.rewards.shape),
+            frame: state.rewards.frame,
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
@@ -357,7 +366,8 @@ class _RecentCard extends StatelessWidget {
                       width: 76,
                       child: Column(
                         children: [
-                          CookieBadge(
+                          TierBadge(
+                            tier: tier,
                             color: tierColor(c, tier),
                             size: 52,
                             child: Icon(def.icon, size: 24, color: Colors.black87),
@@ -420,8 +430,10 @@ class _AchievementCard extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              CookieBadge(
+              TierBadge(
+                tier: p.tier,
                 color: tierColor(c, p.tier),
                 size: 52,
                 waves: p.complete ? 12 : 9,
@@ -431,17 +443,27 @@ class _AchievementCard extends StatelessWidget {
                   color: locked ? c.onSurfaceVariant : Colors.black87,
                 ),
               ),
-              const Spacer(),
-              // Stufen als Punkte
-              for (var i = 1; i <= def.tiers.length; i++)
-                Padding(
-                  padding: const EdgeInsets.only(left: 3),
-                  child: Icon(
-                    i <= p.tier ? Icons.star_rounded : Icons.star_outline_rounded,
-                    size: 14,
-                    color: i <= p.tier ? tierColor(c, i) : c.outlineVariant,
-                  ),
+              const SizedBox(width: 8),
+              // Stufen als Sterne (Legende = ✦)
+              Expanded(
+                child: Wrap(
+                  alignment: WrapAlignment.end,
+                  spacing: 1,
+                  runSpacing: 1,
+                  children: [
+                    for (var i = 1; i <= def.tiers.length; i++)
+                      Icon(
+                        i == 6
+                            ? Icons.auto_awesome_rounded
+                            : i <= p.tier
+                            ? Icons.star_rounded
+                            : Icons.star_outline_rounded,
+                        size: 14,
+                        color: i <= p.tier ? tierColor(c, i) : c.outlineVariant,
+                      ),
+                  ],
                 ),
+              ),
             ],
           ),
           const SizedBox(height: 10),
@@ -450,7 +472,11 @@ class _AchievementCard extends StatelessWidget {
             style: theme.textTheme.titleMedium!.copyWith(fontWeight: FontWeight.w800),
           ),
           Text(
-            p.complete ? 'Alle Stufen geschafft!' : def.describe(p.tier),
+            p.complete
+                ? 'Alle Stufen geschafft!'
+                : p.tier == 5
+                ? 'Legende: ${def.describe(p.tier)}'
+                : def.describe(p.tier),
             maxLines: 2,
             style: theme.textTheme.bodySmall!.copyWith(color: c.onSurfaceVariant),
           ),
@@ -460,7 +486,7 @@ class _AchievementCard extends StatelessWidget {
             child: LinearProgressIndicator(
               value: p.fraction,
               minHeight: 6,
-              color: p.complete ? tierColor(c, 5) : c.primary,
+              color: p.complete ? tierColor(c, def.tiers.length) : c.primary,
               backgroundColor: c.surfaceContainerHighest.withValues(alpha: 0.6),
             ),
           ),
@@ -520,7 +546,8 @@ class _AchievementCard extends StatelessWidget {
                 for (var i = 0; i < def.tiers.length; i++)
                   ListTile(
                     contentPadding: EdgeInsets.zero,
-                    leading: CookieBadge(
+                    leading: TierBadge(
+                      tier: i < progress.tier ? i + 1 : 0,
                       color: tierColor(c, i < progress.tier ? i + 1 : 0),
                       size: 40,
                       child: Icon(

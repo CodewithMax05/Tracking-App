@@ -112,8 +112,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
   /// Hinweis, solange die goldene Stunde läuft (doppelte Cookies)
   Widget _goldenCard(BuildContext context) {
     final theme = Theme.of(context);
-    final now = DateTime.now();
-    final left = 60 - now.minute;
+    final until = state.goldenUntil ?? DateTime.now();
+    final left = until.difference(DateTime.now()).inMinutes + 1;
     return GlassPanel(
       tint: cookieGold,
       padding: const EdgeInsets.fromLTRB(20, 16, 20, 16),
@@ -213,7 +213,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
                     if (!isDay) ...[
                       const SizedBox(height: 8),
                       Text(
-                        'Ø ${formatCompact(data.avgPerDay)} pro Tag',
+                        'Ø ${formatCompact(data.avgPerDay)} pro Tag'
+                        '${data.avgExcludesToday ? ' (ohne heute)' : ''}',
                         style: theme.textTheme.titleMedium!.copyWith(color: c.primary),
                       ),
                     ],
@@ -487,6 +488,11 @@ class _DashboardScreenState extends State<DashboardScreen> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           _title(context, 'Über den Tag'),
+          Text(
+            'App-Zeit, über den Tag aufsummiert',
+            style: theme.textTheme.bodySmall!.copyWith(color: c.onSurfaceVariant),
+          ),
+          const SizedBox(height: 8),
           CumulativeDayChart(hourly: hourly, compare: cmp, until: until),
           const SizedBox(height: 10),
           Wrap(
@@ -855,7 +861,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
   Widget _activeVsBackgroundCard(BuildContext context, PeriodData data, List<AppTotal> apps) {
     final theme = Theme.of(context);
     final c = theme.colorScheme;
-    final active = apps.fold(Duration.zero, (s, a) => s + a.active);
+    // Wie die große Zahl oben: Split-Screen zählt einmal
+    final active = data.appTime;
     // Gleichzeitig laufende Apps zählen einmal (sonst > 24 h am Tag)
     final service = data.backgroundTotal;
     final total = active + service;

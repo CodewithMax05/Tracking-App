@@ -123,6 +123,9 @@ class GlassNavBar extends StatelessWidget {
   /// Ziele mit Hinweis-Punkt (z. B. Erfolge zum Abholen)
   final Set<int> badges;
 
+  /// Regenbogen-Thema: Leiste schillert langsam in allen Farben
+  final bool rainbow;
+
   const GlassNavBar({
     super.key,
     required this.items,
@@ -130,6 +133,7 @@ class GlassNavBar extends StatelessWidget {
     required this.onSelected,
     this.vertical = false,
     this.badges = const {},
+    this.rainbow = false,
   });
 
   @override
@@ -176,37 +180,102 @@ class GlassNavBar extends StatelessWidget {
         ),
       ],
     );
-    if (vertical) {
-      return DecoratedBox(
-        decoration: decoration,
-        child: SafeArea(
-          right: false,
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 8),
-            // Auf sehr niedrigen Bildschirmen verkleinern statt abschneiden
-            child: Center(
-              widthFactor: 1,
-              child: FittedBox(fit: BoxFit.scaleDown, child: row),
+    final content = vertical
+        ? SafeArea(
+            right: false,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 8),
+              // Auf sehr niedrigen Bildschirmen verkleinern statt abschneiden
+              child: Center(
+                widthFactor: 1,
+                child: FittedBox(fit: BoxFit.scaleDown, child: row),
+              ),
             ),
-          ),
+          )
+        : SafeArea(
+            top: false,
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(8, 10, 8, 10),
+              // Fünf Ziele passen nicht auf jedes schmale Handy: dann verkleinern
+              child: Center(
+                heightFactor: 1,
+                child: FittedBox(fit: BoxFit.scaleDown, child: row),
+              ),
+            ),
+          );
+    if (rainbow) {
+      return _RainbowBar(
+        vertical: vertical,
+        builder: (g) => DecoratedBox(
+          decoration: decoration.copyWith(gradient: g),
+          child: content,
         ),
       );
     }
-    return DecoratedBox(
-      decoration: decoration,
-      child: SafeArea(
-        top: false,
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(8, 10, 8, 10),
-          // Fünf Ziele passen nicht auf jedes schmale Handy: dann verkleinern
-          child: Center(
-            heightFactor: 1,
-            child: FittedBox(fit: BoxFit.scaleDown, child: row),
-          ),
+    return DecoratedBox(decoration: decoration, child: content);
+  }
+}
+
+/// Verschiebt einen Verlauf um einen Anteil der Breite/Höhe.
+class _Slide extends GradientTransform {
+  final double t;
+  final bool vertical;
+
+  const _Slide(this.t, this.vertical);
+
+  @override
+  Matrix4 transform(Rect bounds, {TextDirection? textDirection}) => vertical
+      ? Matrix4.translationValues(0, bounds.height * t, 0)
+      : Matrix4.translationValues(bounds.width * t, 0, 0);
+}
+
+/// Navigationsleiste im Regenbogen-Thema: Farben wandern langsam durch.
+class _RainbowBar extends StatefulWidget {
+  final bool vertical;
+  final Widget Function(Gradient) builder;
+
+  const _RainbowBar({required this.vertical, required this.builder});
+
+  @override
+  State<_RainbowBar> createState() => _RainbowBarState();
+}
+
+class _RainbowBarState extends State<_RainbowBar> with SingleTickerProviderStateMixin {
+  late final _anim = AnimationController(vsync: this, duration: const Duration(seconds: 12))
+    ..repeat();
+
+  static const _colors = [
+    Color(0xFFE53935),
+    Color(0xFFFB8C00),
+    Color(0xFFC0A000),
+    Color(0xFF2E9E5B),
+    Color(0xFF1E88E5),
+    Color(0xFF6A3DD8),
+    Color(0xFFC2185B),
+    Color(0xFFE53935),
+  ];
+
+  @override
+  void dispose() {
+    _anim.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => RepaintBoundary(
+    child: AnimatedBuilder(
+      animation: _anim,
+      builder: (context, _) => widget.builder(
+        LinearGradient(
+          begin: widget.vertical ? Alignment.topCenter : Alignment.centerLeft,
+          end: widget.vertical ? Alignment.bottomCenter : Alignment.centerRight,
+          colors: _colors,
+          tileMode: TileMode.repeated,
+          transform: _Slide(_anim.value, widget.vertical),
         ),
       ),
-    );
-  }
+    ),
+  );
 }
 
 class _NavItem extends StatelessWidget {

@@ -139,7 +139,7 @@ void main() {
       final xpBefore = (await AchievementRepository(db).load(now: t(2, 20))).xp;
       final booster = shopItem('booster:xp2')!;
       expect(await buyItem(db, booster, 5, t(2, 8, 30)), isNull);
-      expect(await buyItem(db, booster, 5, t(2, 9)), startsWith('Es läuft schon ein Booster'));
+      expect(await buyItem(db, booster, 5, t(2, 9)), startsWith('Es läuft schon ein XP-Booster'));
 
       final r = await loadRewards(db, t(2, 20));
       expect(r.boosterUntil, t(3, 8, 30));
@@ -148,6 +148,96 @@ void main() {
 
       // Nach Ablauf wieder kaufbar
       expect(await buyItem(db, booster, 5, t(3, 9)), isNull);
+    });
+
+    test('Doppeltipp und gleichzeitige Läufe buchen nichts doppelt', () async {
+      await checkAchievements(db, android, t(2, 20));
+      final [id, tier] = (await db.unclaimedAchievements()).first.split('#');
+      final balance = await db.cookieBalance();
+      final results = await Future.wait([
+        claimTier(db, id, int.parse(tier), t(2, 20)),
+        claimTier(db, id, int.parse(tier), t(2, 20)),
+      ]);
+      expect(results.where((c) => c > 0), hasLength(1), reason: 'nur ein Tipp zählt');
+      expect(await db.cookieBalance(), balance + tierCookies[int.parse(tier) - 1]);
+
+      // Gutschriften mit Schlüssel nur einmal
+      expect(await db.addCookiesOnce('test:1', 5, 'Test', t(2, 20)), isTrue);
+      expect(await db.addCookiesOnce('test:1', 5, 'Test', t(2, 20)), isFalse);
+      // Nutzung eines Tages wächst mit, wird aber nie weniger
+      expect(await db.raiseCookies('usage:x', 30, 'Test', t(2, 20)), 30);
+      expect(await db.raiseCookies('usage:x', 50, 'Test', t(2, 20)), 20);
+      expect(await db.raiseCookies('usage:x', 40, 'Test', t(2, 20)), 0);
+
+      // App und Hintergrund gleichzeitig: Kontostand wie bei einem Lauf
+      final before = await db.cookieBalance();
+      await Future.wait([
+        creditCookies(db, android, t(2, 20)),
+        creditCookies(db, android, t(2, 20)),
+      ]);
+      final once = await db.cookieBalance() - before;
+      await creditCookies(db, android, t(2, 21));
+      expect(await db.cookieBalance() - before, once);
+    });
+
+    test('Verpasste Tage werden nachgeholt', () async {
+      await creditCookies(db, android, t(2, 20));
+      final before = await db.cookieBalance();
+      // Handy war zwei Tage "aus" für die App: 3.12. 2 h, 4.12. 2 h
+      android.events.addAll([
+        ev('a', UsageEventType.activityResumed, t(3, 9)),
+        ev('a', UsageEventType.activityPaused, t(3, 11)),
+        ev('a', UsageEventType.activityResumed, t(4, 9)),
+        ev('a', UsageEventType.activityPaused, t(4, 11)),
+      ]);
+      await Harvester(db, android, now: () => t(5, 8)).run(source: 'App');
+      final r = await creditCookies(db, android, t(5, 8));
+      final expected = (2 + golden(3, 9, 11)) * 10 + (2 + golden(4, 9, 11)) * 10;
+      // dazu Cookies für Level, die durch die neue App-Zeit erreicht wurden
+      final levels = r.newLevels.fold(0, (s, l) => s + levelCookies(l));
+      expect(await db.cookieBalance() - before, expected + levels);
+    });
+
+    test('Cookie-Booster und extra goldene Stunde zählen doppelt', () async {
+      await db.addCookies(1000, 'Test', t(2, 8));
+      expect(await buyItem(db, shopItem('booster:cookies2')!, 5, t(2, 8, 30)), isNull);
+      expect(
+        await buyItem(db, shopItem('booster:cookies2')!, 5, t(2, 9)),
+        startsWith('Es läuft schon ein Cookie-Booster'),
+      );
+      final before = await db.cookieBalance();
+      await creditCookies(db, android, t(2, 20));
+      // 2.12.: 1 h App-Zeit + 1 h Booster (+ evtl. goldene Stunde, stapelt)
+      final day2 = (2 + golden(2, 9, 10)) * 10;
+      final day1 = (3 + golden(1, 9, 12)) * 10;
+      expect(await db.cookieBalance() - before, day1 + day2);
+
+      final golden2 = shopItem('booster:golden')!;
+      expect(await buyItem(db, golden2, 5, t(2, 21)), isNull);
+      expect(
+        await buyItem(db, golden2, 5, t(2, 21, 30)),
+        'Heute gab es schon eine extra goldene Stunde.',
+      );
+      final r = await loadRewards(db, t(2, 21, 10));
+      expect(r.goldenAt(t(2, 21, 10))?.end, t(2, 22), reason: 'läuft 60 min ab Kauf');
+    });
+
+    test('Spezialbelohnungen: nicht kaufbar, werden freigeschaltet', () async {
+      final rainbow = shopItem('theme:rainbow')!;
+      expect(await buyItem(db, rainbow, 30, t(2, 20)), 'Nicht kaufbar: Belohnung für Level 10.');
+      expect((await loadRewards(db, t(2, 20))).owns(rainbow.id), isFalse);
+
+      final got = await grantSpecials(db, 10, 0, t(2, 20));
+      expect(got.map((i) => i.id), containsAll(['theme:rainbow', 'theme:winter']));
+      expect(got.map((i) => i.id), isNot(contains('frame:holo')), reason: 'erst ab Level 15');
+      expect(await grantSpecials(db, 10, 0, t(2, 20)), isEmpty, reason: 'nur einmal');
+
+      // Serie 30 Tage → Flammen-Rahmen, Jahresrückblick → Titel
+      await db.setMeta('reviewSeen', '2026');
+      final more = await grantSpecials(db, 10, 30, t(2, 20));
+      expect(more.map((i) => i.id), containsAll(['frame:flames', 'title:timetraveler']));
+      final r = await loadRewards(db, t(2, 20));
+      expect(r.owns('theme:rainbow') && r.owns('frame:flames'), isTrue);
     });
   });
 }

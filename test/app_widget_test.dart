@@ -115,6 +115,14 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(seconds: 1));
     expect(find.text('🍪 ${state.rewards.balance}'), findsOneWidget);
+    expect(find.text('Tagesaufgaben'), findsOneWidget);
+    await tester.scrollUntilVisible(
+      find.textContaining('Öffnet ab Level 5'),
+      300,
+      scrollable: find
+          .descendant(of: find.byType(AchievementsScreen), matching: find.byType(Scrollable))
+          .first,
+    );
     expect(find.textContaining('Öffnet ab Level 5'), findsOneWidget);
     expect(tester.takeException(), isNull);
 
@@ -126,7 +134,7 @@ void main() {
     await tester.pump(const Duration(seconds: 1));
     expect(find.text('Farbthemen'), findsOneWidget);
     expect(find.text('Aktiv'), findsWidgets, reason: 'Standard-Thema ist angelegt');
-    await tester.tap(find.text('Sunset'));
+    await tester.tap(find.text('Sunset').first);
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 500));
     expect(find.textContaining('ab Level 5'), findsWidgets);
