@@ -200,6 +200,12 @@ Aktueller Stand (02.12.2026): **M0 bis M5 erledigt, M6 vorbereitet** (Signierung
 - **Wochenrückblick** (data/recap.dart): sonntags ab 19 Uhr eine Benachrichtigung (App-Zeit, Veränderung zur Vorwoche, Nr. 1, Serie), Tab Auswertung.
 - **Widget:** zeigt zusätzlich Serie und Cookies.
 
+### Testmodus, Winterzauber, Emulator-Fenster (02.12.2026)
+
+- **Testmodus** (Einstellungen, nur wenn `testModeAvailable` in lib/version.dart; vor dem Store-Release auf false): Meta `testMode` = Startzeit, Ledger `test:cookies` (+10.000), alle Spezialbelohnungen, Shop-Level mind. 30 (`AppState.level`). Ausschalten (`deleteTestData`): Test-Cookies, alle Käufe/Freischaltungen und ungeschlüsselte Buchungen seit Start sowie im Test erreichte "Sammlerstück"-Stufen werden gelöscht; echte Gutschriften (Nutzung, Erfolge, Aufgaben) bleiben. Ausrüstung, die man nicht mehr besitzt, fällt auf Standard zurück (`loadRewards`).
+- **Winterzauber**: immer dunkel (Winternacht, wie "Mitternacht" erzwungen in main.dart), Seed #00BCD4, Schneefall hinter den Glas-Karten (`ui/snowfall.dart`, `GlassBackground(snow:)`).
+- **Emulator-Fenster**: Bildschirm des Nutzers 1920×1200 bei 150 % (Arbeitsfläche 1280×752 logisch). `window.scale = 0.22` in emulator-user.ini (Skalierung gilt in logischen Pixeln) → Fenster ca. 485×1025 physisch, Seitenleiste rechts daneben; x ≈ 860. Der Emulator schreibt die Datei beim Beenden neu (vorher stand dort -1 = zu groß).
+
 ## Code-Struktur
 
 - `packages/usage_collector/` – lokales Flutter-Plugin (Kotlin `UsageCollector.kt` + `UsageCollectorPlugin.kt`, `DatabaseKeyStore.kt`, `Notifier.kt`, `MediaListenerService.kt` + `MediaLog.kt`, Dart-Klasse `UsageCollector`, Modelle in `lib/src/models.dart`). Kanal: `com.codewithmax.usage_collector`.

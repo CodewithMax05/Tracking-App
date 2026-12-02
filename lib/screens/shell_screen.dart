@@ -141,6 +141,7 @@ class _ShellScreenState extends State<ShellScreen> with WidgetsBindingObserver {
           child: Scaffold(
             extendBody: true,
             body: GlassBackground(
+              snow: state.themeItem.id == 'theme:winter',
               child: Stack(
                 children: [
                   if (wide)

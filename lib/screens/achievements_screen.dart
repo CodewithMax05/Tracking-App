@@ -93,6 +93,19 @@ class AchievementsScreen extends StatelessWidget {
                         ],
                       ),
                     ),
+                    if (state.testMode) ...[
+                      Chip(
+                        label: const Text('TEST'),
+                        visualDensity: VisualDensity.compact,
+                        backgroundColor: c.tertiaryContainer,
+                        labelStyle: TextStyle(
+                          color: c.onTertiaryContainer,
+                          fontWeight: FontWeight.w900,
+                        ),
+                        side: BorderSide.none,
+                      ),
+                      const SizedBox(width: 6),
+                    ],
                     CookieChip(balance: state.rewards.balance),
                   ],
                 ),

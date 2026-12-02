@@ -169,11 +169,11 @@ const shopItems = <ShopItem>[
     id: 'theme:winter',
     kind: ShopKind.theme,
     name: 'Winterzauber',
-    description: 'Eisblau, gibt es nur im Dezember',
+    description: 'Winternacht mit Schneefall, nur im Dezember',
     price: 0,
     icon: Icons.ac_unit_rounded,
     minLevel: 1,
-    seed: Color(0xFF4F8FCB),
+    seed: Color(0xFF00BCD4),
     special: Special.december,
   ),
   // App-Icons (Startbildschirm)

@@ -2,6 +2,8 @@ import 'dart:ui' show ImageFilter;
 
 import 'package:material_ui/material_ui.dart';
 
+import 'snowfall.dart';
+
 /// Farbiger, weicher Hintergrund. Ohne Farbe dahinter wäre der Glas-Effekt
 /// (Unschärfe) nicht zu sehen.
 ///
@@ -10,7 +12,10 @@ import 'package:material_ui/material_ui.dart';
 class GlassBackground extends StatelessWidget {
   final Widget child;
 
-  const GlassBackground({super.key, required this.child});
+  /// Schneefall hinter den Karten (Thema "Winterzauber")
+  final bool snow;
+
+  const GlassBackground({super.key, required this.child, this.snow = false});
 
   @override
   Widget build(BuildContext context) {
@@ -36,6 +41,7 @@ class GlassBackground extends StatelessWidget {
               ),
             ),
           ),
+          if (snow) const Positioned.fill(child: Snowfall()),
           // Eigene (durchsichtige) Material-Fläche, sonst wären Tipp-Effekte
           // unter dem farbigen Hintergrund unsichtbar
           BackdropGroup(

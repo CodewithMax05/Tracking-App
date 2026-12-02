@@ -90,6 +90,9 @@ class AppState extends ChangeNotifier {
 
   /// Klänge bei Level-Aufstieg und Abholen
   bool soundsOn = true;
+
+  /// Testmodus: alles freigeschaltet, 10.000 Test-Cookies (nur zum Testen)
+  bool testMode = false;
   Map<String, int> limits = {};
   bool notificationsEnabled = true;
 
@@ -227,6 +230,7 @@ class AppState extends ChangeNotifier {
     final newQuests = await loadQuests(db, now);
     final levelSeen = int.tryParse(await db.getMeta('levelSeen') ?? '');
     final sounds = await db.getMeta('soundsOn') != '0';
+    final test = await db.getMeta('testMode') != null;
     final notif = await collector.notificationsEnabled();
     final media = await collector.mediaAccessGranted();
     if (id != _loadId) return;
@@ -235,6 +239,7 @@ class AppState extends ChangeNotifier {
     rewards = newRewards;
     quests = newQuests;
     soundsOn = sounds;
+    testMode = test;
     // Neues Level seit dem letzten Mal? Dann feiern (auch wenn es im
     // Hintergrund erreicht wurde)
     final level = newAchievements.level.$1;
@@ -390,7 +395,12 @@ class AppState extends ChangeNotifier {
 
   // ---------- Cookies & Shop ----------
 
-  int get level => achievements?.level.$1 ?? 1;
+  /// Level für Shop-Freigaben (im Testmodus mindestens 30).
+  int get level {
+    final real = achievements?.level.$1 ?? 1;
+    return testMode && real < 30 ? 30 : real;
+  }
+
   bool get shopOpen => level >= shopUnlockLevel;
 
   /// Aktuelles Farbthema
@@ -416,6 +426,24 @@ class AppState extends ChangeNotifier {
     if (!soundsOn) return;
     final pack = rewards.sounds == 'sounds:retro' ? 'retro_' : '';
     await system.playSound('$pack$name');
+  }
+
+  /// Testmodus ein/aus. Beim Ausschalten wird alles entfernt, was im
+  /// Testmodus dazukam (Test-Cookies, Käufe, Freischaltungen).
+  Future<void> setTestMode(bool on) async {
+    final now = DateTime.now();
+    if (on) {
+      await db.setMeta('testMode', '${now.millisecondsSinceEpoch}');
+      await db.addCookiesOnce('test:cookies', 10000, 'Testmodus', now);
+      await grantSpecials(db, 30, 30, now, all: true);
+    } else {
+      final start = int.tryParse(await db.getMeta('testMode') ?? '');
+      if (start != null) await db.deleteTestData(start);
+      await db.customStatement("DELETE FROM meta WHERE key = 'testMode'");
+    }
+    await _afterRewardChange();
+    // Gekauftes App-Icon ist evtl. weg: auf das (wieder) gültige umstellen
+    if (!on) await system.setLauncherIcon(rewards.appIcon.split(':').last);
   }
 
   Future<void> setSounds(bool on) async {

@@ -73,3 +73,7 @@ Texte und Antworten für die Formulare: `docs/PLAY_STORE.md`.
 3. Datensicherheit (Data Safety) ausfüllen
 4. Berechtigungs-Erklärungen: `QUERY_ALL_PACKAGES`, Nutzungszugriff, Benachrichtigungszugriff
 5. Interner Test → Geschlossener Test (Google verlangt für neue Entwicklerkonten einen geschlossenen Test mit mehreren Testern über 14 Tage) → Produktion
+
+## Vor dem Store-Release: Testmodus abschalten
+
+In `lib/version.dart` `testModeAvailable = false` setzen. Sonst kann jeder in den Einstellungen den Testmodus (10.000 Cookies, alles freigeschaltet) einschalten.

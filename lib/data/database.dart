@@ -721,6 +721,28 @@ class AppDatabase extends _$AppDatabase {
         return amount - before;
       });
 
+  /// Testmodus beenden: Test-Cookies, alle Käufe und Freischaltungen seit
+  /// [startMs] entfernen. Echte Gutschriften (Nutzung, Erfolge, Aufgaben)
+  /// aus der Testzeit bleiben.
+  Future<void> deleteTestData(int startMs) => transaction(() async {
+    await (delete(cookieLedger)..where(
+          (t) =>
+              t.at.isBiggerOrEqualValue(startMs) & (t.ref.isNull() | t.ref.equals('test:cookies')),
+        ))
+        .go();
+    await (delete(cookieLedger)..where((t) => t.ref.equals('test:cookies'))).go();
+    await (delete(purchases)..where((t) => t.at.isBiggerOrEqualValue(startMs))).go();
+    // "Sammlerstück" zählt Shop-Teile: im Test erreichte Stufen gelten nicht
+    await (delete(cookieLedger)..where(
+          (t) => t.ref.like('claim:shopper#%') & t.at.isBiggerOrEqualValue(startMs),
+        ))
+        .go();
+    await (delete(achievements)..where(
+          (t) => t.id.equals('shopper') & t.unlockedAt.isBiggerOrEqualValue(startMs),
+        ))
+        .go();
+  });
+
   /// Schon abgeholte Tagesaufgaben eines Tages (IDs, "all" = Bonus).
   Future<Set<String>> questRefs(int dayKey) async => {
     for (final r in await (select(cookieLedger)..where((t) => t.ref.like('quest:$dayKey:%'))).get())

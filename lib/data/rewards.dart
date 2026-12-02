@@ -110,14 +110,16 @@ Future<RewardsData> loadRewards(AppDatabase db, DateTime now) async {
     return until;
   }
 
+  final owned = {for (final p in purchases) p.item};
   Future<String> eq(String slot, String fallback) async {
     final id = await db.getMeta('equip:$slot');
-    return id != null && shopItem(id) != null ? id : fallback;
+    final item = id == null ? null : shopItem(id);
+    return item != null && (item.free || owned.contains(id)) ? id! : fallback;
   }
 
   return RewardsData(
     balance: await db.cookieBalance(),
-    owned: {for (final p in purchases) p.item},
+    owned: owned,
     theme: await eq('theme', defaultTheme),
     appIcon: await eq('icon', defaultAppIcon),
     widget: await eq('widget', defaultWidget),
@@ -279,23 +281,27 @@ Future<bool> notifyGoldenHour(AppDatabase db, UsageCollector collector, DateTime
   return true;
 }
 
-/// Spezialbelohnungen freischalten, deren Bedingung erfüllt ist.
+/// Spezialbelohnungen freischalten, deren Bedingung erfüllt ist
+/// ([all] = Testmodus: alle).
 Future<List<ShopItem>> grantSpecials(
   AppDatabase db,
   int level,
   int bestStreak,
-  DateTime now,
-) async {
+  DateTime now, {
+  bool all = false,
+}) async {
   final owned = {for (final p in await db.allPurchases()) p.item};
   final reviewSeen = await db.getMeta('reviewSeen') != null;
   final out = <ShopItem>[];
   for (final item in shopItems.where((i) => i.special != null && !owned.contains(i.id))) {
-    final ok = switch (item.special!) {
-      Special.level => level >= item.minLevel,
-      Special.streak30 => bestStreak >= 30,
-      Special.december => now.month == 12,
-      Special.yearReview => reviewSeen,
-    };
+    final ok =
+        all ||
+        switch (item.special!) {
+          Special.level => level >= item.minLevel,
+          Special.streak30 => bestStreak >= 30,
+          Special.december => now.month == 12,
+          Special.yearReview => reviewSeen,
+        };
     if (ok) {
       await db.addPurchase(item.id, now);
       out.add(item);

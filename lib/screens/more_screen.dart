@@ -184,6 +184,26 @@ class _MoreScreenState extends State<MoreScreen> {
                           .push(MaterialPageRoute(builder: (_) => DiagnoseScreen(db: state.db)));
                     },
                   ),
+                  if (testModeAvailable)
+                    SwitchListTile(
+                      contentPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 2),
+                      secondary: Container(
+                        width: 40,
+                        height: 40,
+                        decoration: BoxDecoration(
+                          color: c.tertiaryContainer,
+                          borderRadius: BorderRadius.circular(14),
+                        ),
+                        child: Icon(Icons.science_rounded, color: c.onTertiaryContainer, size: 22),
+                      ),
+                      title: const Text('Testmodus'),
+                      subtitle: const Text(
+                        'Alles freischalten und 10.000 Test-Cookies. Beim Ausschalten '
+                        'wird alles entfernt, was im Testmodus dazukam.',
+                      ),
+                      value: state.testMode,
+                      onChanged: state.setTestMode,
+                    ),
                   _tile(
                     context,
                     Icons.admin_panel_settings_rounded,

@@ -29,6 +29,8 @@ class TrackingApp extends StatelessWidget {
         final item = state.themeItem;
         final seed = item.seed ?? seedColor;
         final midnight = item.id == 'theme:midnight';
+        // Winterzauber ist eine Winternacht: immer dunkel, damit der Schnee leuchtet
+        final winter = item.id == 'theme:winter';
         return MaterialApp(
           title: 'GetAddicted',
           // Die App ist auf Deutsch, auch Kalender und Datumsangaben
@@ -40,8 +42,8 @@ class TrackingApp extends StatelessWidget {
             GlobalCupertinoLocalizations.delegate,
           ],
           debugShowCheckedModeBanner: false,
-          theme: midnight
-              ? buildTheme(Brightness.dark, seed: seed, amoled: true)
+          theme: midnight || winter
+              ? buildTheme(Brightness.dark, seed: seed, amoled: midnight)
               : buildTheme(Brightness.light, seed: seed),
           darkTheme: buildTheme(Brightness.dark, seed: seed, amoled: midnight),
           home: ShellScreen(state: state),

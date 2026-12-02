@@ -222,6 +222,26 @@ void main() {
       expect(r.goldenAt(t(2, 21, 10))?.end, t(2, 22), reason: 'läuft 60 min ab Kauf');
     });
 
+    test('Testmodus: alles weg nach dem Ausschalten, echte Gutschriften bleiben', () async {
+      await creditCookies(db, android, t(2, 20));
+      final before = await db.cookieBalance();
+      final owned = (await loadRewards(db, t(2, 20))).owned;
+
+      final start = t(2, 21).millisecondsSinceEpoch;
+      await db.addCookiesOnce('test:cookies', 10000, 'Testmodus', t(2, 21));
+      await grantSpecials(db, 30, 30, t(2, 21), all: true);
+      expect(await buyItem(db, shopItem('theme:neon')!, 30, t(2, 21, 5)), isNull);
+      expect((await loadRewards(db, t(2, 21, 5))).theme, 'theme:neon');
+      // Echte Nutzung während des Tests
+      await db.raiseCookies('usage:test', 40, 'Nutzung', t(2, 21, 10));
+
+      await db.deleteTestData(start);
+      final r = await loadRewards(db, t(2, 22));
+      expect(r.balance, before + 40, reason: 'nur die echte Gutschrift bleibt');
+      expect(r.owned, owned, reason: 'Käufe und Freischaltungen aus dem Test sind weg');
+      expect(r.theme, defaultTheme, reason: 'nicht mehr besessenes Thema fällt zurück');
+    });
+
     test('Spezialbelohnungen: nicht kaufbar, werden freigeschaltet', () async {
       final rainbow = shopItem('theme:rainbow')!;
       expect(await buyItem(db, rainbow, 30, t(2, 20)), 'Nicht kaufbar: Belohnung für Level 10.');
