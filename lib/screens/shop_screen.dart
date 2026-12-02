@@ -7,7 +7,6 @@ import '../ui/glass.dart';
 import '../ui/responsive.dart';
 import '../ui/shapes.dart';
 import '../usage/shop.dart';
-import '../util/format.dart';
 
 /// Shop (ab Level 5): Farbthemen, Abzeichen-Formen, Titel und Booster für
 /// Cookies. Gekauftes wird gleich angelegt und kann jederzeit gewechselt
@@ -73,8 +72,6 @@ class ShopScreen extends StatelessWidget {
                       },
                     ),
                   ],
-                  const SizedBox(height: 20),
-                  _HistoryCard(state: state),
                 ],
               ),
             ),
@@ -309,62 +306,5 @@ class _ItemTile extends StatelessWidget {
       HapticFeedback.mediumImpact();
       say(item.consumable ? '${item.name} ist aktiv!' : '${item.name} gekauft und angelegt.');
     }
-  }
-}
-
-/// Letzte Buchungen
-class _HistoryCard extends StatelessWidget {
-  final AppState state;
-
-  const _HistoryCard({required this.state});
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final c = theme.colorScheme;
-    final recent = state.rewards.recent;
-    return GlassPanel(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            'Verlauf',
-            style: theme.textTheme.titleMedium!.copyWith(fontWeight: FontWeight.w800),
-          ),
-          const SizedBox(height: 8),
-          if (recent.isEmpty)
-            Text('Noch keine Cookies.', style: theme.textTheme.bodyMedium)
-          else
-            for (final e in recent.take(15))
-              Padding(
-                padding: const EdgeInsets.symmetric(vertical: 4),
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(e.reason, maxLines: 1, overflow: TextOverflow.ellipsis),
-                          Text(
-                            '${formatDay(DateTime.fromMillisecondsSinceEpoch(e.at))}, '
-                            '${formatTime(DateTime.fromMillisecondsSinceEpoch(e.at)).substring(0, 5)}',
-                            style: theme.textTheme.bodySmall!.copyWith(color: c.onSurfaceVariant),
-                          ),
-                        ],
-                      ),
-                    ),
-                    Text(
-                      '${e.amount > 0 ? '+' : ''}${e.amount} 🍪',
-                      style: theme.textTheme.titleSmall!.copyWith(
-                        fontWeight: FontWeight.w800,
-                        color: e.amount > 0 ? c.tertiary : c.onSurfaceVariant,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-        ],
-      ),
-    );
   }
 }
