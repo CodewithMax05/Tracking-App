@@ -436,6 +436,7 @@ class AppState extends ChangeNotifier {
   Future<String?> buy(ShopItem item) async {
     final error = await buyItem(db, item, level, DateTime.now());
     if (error == null) {
+      await _applyAppIcon(item);
       await sound('coin');
       await _afterRewardChange();
     }
@@ -444,8 +445,14 @@ class AppState extends ChangeNotifier {
 
   Future<void> equip(ShopItem item) async {
     await equipItem(db, item);
+    await _applyAppIcon(item);
     rewards = await loadRewards(db, DateTime.now());
     notifyListeners();
+  }
+
+  /// Gekauftes/angelegtes App-Icon auf dem Startbildschirm setzen
+  Future<void> _applyAppIcon(ShopItem item) async {
+    if (item.kind == ShopKind.appIcon) await system.setLauncherIcon(item.id.split(':').last);
   }
 
   /// Abholen kann ein neues Level bringen (XP für abgeholte Stufen)

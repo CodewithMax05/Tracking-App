@@ -31,7 +31,7 @@ void main() {
     expect(of('screen_total').tier, 2, reason: '1 h und 10 h geschafft');
     expect(of('best_day').tier, 2, reason: '2 h und 4 h');
     expect(of('marathon').tier, 1);
-    expect(of('marathon').fraction, closeTo(0.5, 0.01), reason: '45 von 30..60 min');
+    expect(of('marathon').fraction, closeTo(0.75, 0.01), reason: '45 von 60 min');
     expect(of('social').tier, 0);
   });
 
@@ -109,8 +109,14 @@ void main() {
       ]);
       await Harvester(db, android, now: () => t(2, 20)).run(source: 'App');
 
-      final input = await AchievementRepository(db).input();
+      final input = await AchievementRepository(db).input(now: t(2, 20));
       expect(input.totalAppTime, const Duration(hours: 4, minutes: 30));
+      expect(input.currentStreak, 2, reason: '1.12. und 2.12. je ≥ 1 h');
+      expect(input.todayAppTime, const Duration(hours: 1));
+      // Am 4.12. ist die Serie gerissen (3.12. ohne Nutzung)
+      expect((await AchievementRepository(db).input(now: t(4, 9))).currentStreak, 0);
+      // Am 3.12. morgens läuft sie noch (heute kann noch kommen)
+      expect((await AchievementRepository(db).input(now: t(3, 9))).currentStreak, 2);
       expect(input.bestDay, const Duration(hours: 3, minutes: 30));
       expect(input.longestSession, const Duration(hours: 3));
       expect(input.bestNight, const Duration(minutes: 30));

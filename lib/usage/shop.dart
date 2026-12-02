@@ -27,7 +27,7 @@ int goldenHourOf(DateTime day) {
   return 9 + h % 13;
 }
 
-enum ShopKind { theme, shape, title, booster, streakFreeze }
+enum ShopKind { theme, appIcon, shape, title, booster, streakFreeze }
 
 class ShopItem {
   final String id;
@@ -38,8 +38,9 @@ class ShopItem {
   final int minLevel;
   final IconData icon;
 
-  /// Für Farbthemen: Grundfarbe
+  /// Für Farbthemen: Grundfarbe; App-Icons: Verlauf von [seed] zu [seed2]
   final Color? seed;
+  final Color? seed2;
 
   const ShopItem({
     required this.id,
@@ -50,6 +51,7 @@ class ShopItem {
     required this.icon,
     this.minLevel = shopUnlockLevel,
     this.seed,
+    this.seed2,
   });
 
   bool get free => price == 0;
@@ -59,6 +61,7 @@ class ShopItem {
 const defaultTheme = 'theme:ocean';
 const defaultShape = 'shape:cookie';
 const defaultTitle = 'title:rookie';
+const defaultAppIcon = 'icon:ocean';
 
 const shopItems = <ShopItem>[
   // Farbthemen
@@ -117,6 +120,84 @@ const shopItems = <ShopItem>[
     minLevel: 8,
     icon: Icons.dark_mode_rounded,
     seed: Color(0xFF5B6CFF),
+  ),
+  // App-Icons (Startbildschirm)
+  ShopItem(
+    id: 'icon:ocean',
+    kind: ShopKind.appIcon,
+    name: 'Ozean',
+    description: 'Das Standard-Icon',
+    price: 0,
+    minLevel: 1,
+    icon: Icons.phone_android_rounded,
+    seed: Color(0xFF2F5D8A),
+    seed2: Color(0xFF6A4FB0),
+  ),
+  ShopItem(
+    id: 'icon:sunset',
+    kind: ShopKind.appIcon,
+    name: 'Sunset',
+    description: 'Orange bis Pink',
+    price: 300,
+    minLevel: 5,
+    icon: Icons.phone_android_rounded,
+    seed: Color(0xFFE0703A),
+    seed2: Color(0xFFC2366B),
+  ),
+  ShopItem(
+    id: 'icon:forest',
+    kind: ShopKind.appIcon,
+    name: 'Wald',
+    description: 'Grün bis Petrol',
+    price: 300,
+    minLevel: 5,
+    icon: Icons.phone_android_rounded,
+    seed: Color(0xFF2E7D4F),
+    seed2: Color(0xFF1F5C6B),
+  ),
+  ShopItem(
+    id: 'icon:berry',
+    kind: ShopKind.appIcon,
+    name: 'Beere',
+    description: 'Pink bis Lila',
+    price: 300,
+    minLevel: 5,
+    icon: Icons.phone_android_rounded,
+    seed: Color(0xFFB0306A),
+    seed2: Color(0xFF6A2C9E),
+  ),
+  ShopItem(
+    id: 'icon:neon',
+    kind: ShopKind.appIcon,
+    name: 'Neon',
+    description: 'Violett bis Magenta',
+    price: 400,
+    minLevel: 5,
+    icon: Icons.phone_android_rounded,
+    seed: Color(0xFF7C3AED),
+    seed2: Color(0xFFDB2777),
+  ),
+  ShopItem(
+    id: 'icon:midnight',
+    kind: ShopKind.appIcon,
+    name: 'Mitternacht',
+    description: 'Fast schwarz',
+    price: 500,
+    minLevel: 8,
+    icon: Icons.phone_android_rounded,
+    seed: Color(0xFF000000),
+    seed2: Color(0xFF1A1F3A),
+  ),
+  ShopItem(
+    id: 'icon:gold',
+    kind: ShopKind.appIcon,
+    name: 'Gold',
+    description: 'Für echte Profis',
+    price: 1000,
+    minLevel: 10,
+    icon: Icons.phone_android_rounded,
+    seed: Color(0xFFF2C14E),
+    seed2: Color(0xFFE07A1F),
   ),
   // Abzeichen-Formen
   ShopItem(

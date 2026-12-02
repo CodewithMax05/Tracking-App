@@ -4,6 +4,9 @@ import '../util/categories.dart';
 import '../util/days.dart';
 import '../util/format.dart';
 
+/// So viel App-Zeit braucht ein Tag, damit er für die Serie zählt.
+const streakMinimum = Duration(hours: 1);
+
 /// Kennzahlen, aus denen die Erfolge berechnet werden. Wird von
 /// `AchievementRepository` aus der Datenbank befüllt.
 class AchievementInput {
@@ -19,7 +22,18 @@ class AchievementInput {
   final Duration bestEarly;
   final int maxNotificationsPerDay;
   final Duration totalMedia;
-  final int maxBytesPerDay;
+
+  /// Datenvolumen insgesamt (WLAN + mobil)
+  final int totalBytes;
+
+  /// Laufende Serie (Tage bis heute bzw. gestern, siehe [bestStreak]).
+  final int currentStreak;
+
+  /// App-Zeit heute (für "Serie heute geschafft?")
+  final Duration todayAppTime;
+
+  /// Heute per Serien-Schutz gesichert
+  final bool todayFrozen;
 
   /// Längste Serie von Tagen hintereinander mit derselben App.
   final int bestAppStreak;
@@ -39,7 +53,10 @@ class AchievementInput {
     this.bestEarly = Duration.zero,
     this.maxNotificationsPerDay = 0,
     this.totalMedia = Duration.zero,
-    this.maxBytesPerDay = 0,
+    this.totalBytes = 0,
+    this.currentStreak = 0,
+    this.todayAppTime = Duration.zero,
+    this.todayFrozen = false,
     this.bestAppStreak = 0,
     this.maxLaunchesPerDay = 0,
     this.categoryTime = const {},
@@ -184,13 +201,13 @@ final achievementDefs = <AchievementDef>[
     value: (i) => _min(i.totalMedia),
   ),
   AchievementDef(
-    id: 'data',
+    id: 'data_total',
     title: 'Datenhunger',
-    description: '{} Datenvolumen an einem Tag',
+    description: 'Insgesamt {} Datenvolumen',
     icon: Icons.cloud_download_rounded,
     unit: AchievementUnit.bytes,
-    tiers: const [100000000, 500000000, 1000000000, 5000000000, 10000000000],
-    value: (i) => i.maxBytesPerDay,
+    tiers: const [1000000000, 10000000000, 50000000000, 100000000000, 500000000000],
+    value: (i) => i.totalBytes,
   ),
   AchievementDef(
     id: 'loyal',
@@ -256,12 +273,11 @@ class AchievementProgress {
 
   bool get complete => tier >= def.tiers.length;
 
-  /// Fortschritt zur nächsten Stufe (0..1), bei "komplett" 1.
+  /// Fortschritt zur nächsten Stufe (0..1) als Wert / Ziel – passt zur
+  /// Anzeige "1,2 GB / 5 GB". Bei "komplett" 1.
   double get fraction {
     if (complete) return 1;
-    final lower = tier == 0 ? 0 : def.tiers[tier - 1];
-    final upper = def.tiers[tier];
-    return ((value - lower) / (upper - lower)).clamp(0.0, 1.0).toDouble();
+    return (value / def.tiers[tier]).clamp(0.0, 1.0).toDouble();
   }
 }
 

@@ -41,6 +41,7 @@ class ShopScreen extends StatelessWidget {
                   _EarnCard(state: state),
                   for (final (kind, title) in const [
                     (ShopKind.theme, 'Farbthemen'),
+                    (ShopKind.appIcon, 'App-Icon'),
                     (ShopKind.shape, 'Abzeichen-Formen'),
                     (ShopKind.title, 'Titel'),
                     (ShopKind.booster, 'Booster'),
@@ -143,6 +144,7 @@ class _ItemTile extends StatelessWidget {
     ShopKind.theme => state.rewards.theme == item.id,
     ShopKind.shape => state.rewards.shape == item.id,
     ShopKind.title => state.rewards.title == item.id,
+    ShopKind.appIcon => state.rewards.appIcon == item.id,
     _ => false,
   };
 
@@ -235,6 +237,31 @@ class _ItemTile extends StatelessWidget {
             border: item.id == 'theme:midnight' ? Border.all(color: Colors.black, width: 6) : null,
           ),
         );
+      case ShopKind.appIcon:
+        // Kleine Nachbildung des App-Icons
+        return Container(
+          width: 52,
+          height: 52,
+          alignment: Alignment.center,
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            gradient: LinearGradient(
+              colors: [item.seed!, item.seed2!],
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+            ),
+          ),
+          child: CookieBadge(
+            color: Colors.white,
+            size: 34,
+            waves: 12,
+            child: Icon(
+              Icons.phone_android_rounded,
+              size: 20,
+              color: Color.lerp(item.seed, Colors.black, 0.35),
+            ),
+          ),
+        );
       case ShopKind.shape:
         return CookieBadge(
           color: c.primary,
@@ -258,15 +285,16 @@ class _ItemTile extends StatelessWidget {
   Future<void> _onTap(BuildContext context) async {
     final r = state.rewards;
     if (_equipped) return;
-    if (!item.consumable && r.owns(item.id)) {
-      HapticFeedback.selectionClick();
-      await state.equip(item);
-      return;
-    }
     final messenger = ScaffoldMessenger.of(context);
     void say(String text) => messenger
       ..hideCurrentSnackBar()
       ..showSnackBar(SnackBar(behavior: SnackBarBehavior.floating, content: Text(text)));
+    if (!item.consumable && r.owns(item.id)) {
+      HapticFeedback.selectionClick();
+      await state.equip(item);
+      if (item.kind == ShopKind.appIcon) say('Das Icon wechselt, sobald du die App verlässt.');
+      return;
+    }
     if (state.level < item.minLevel) {
       say('${item.name} gibt es ab Level ${item.minLevel}.');
       return;
@@ -285,6 +313,8 @@ class _ItemTile extends StatelessWidget {
           'Preis: ${item.price} 🍪 · danach hast du noch ${r.balance - item.price} 🍪.'
           '${switch (item.kind) {
             ShopKind.booster => '\n\nDer Booster läuft ab jetzt 24 Stunden.',
+            ShopKind.appIcon => '\n\nDas Icon wechselt, sobald du die App verlässt. Falls es dabei '
+                'vom Startbildschirm verschwindet, zieh es aus der App-Liste neu hin.',
             ShopKind.streakFreeze => '\n\nHeute zählt für deine Serie, auch ohne Nutzung.',
             _ => '',
           }}',
@@ -304,7 +334,13 @@ class _ItemTile extends StatelessWidget {
       say(error);
     } else {
       HapticFeedback.mediumImpact();
-      say(item.consumable ? '${item.name} ist aktiv!' : '${item.name} gekauft und angelegt.');
+      say(
+        item.consumable
+            ? '${item.name} ist aktiv!'
+            : item.kind == ShopKind.appIcon
+            ? '${item.name} gekauft – das Icon wechselt, sobald du die App verlässt.'
+            : '${item.name} gekauft und angelegt.',
+      );
     }
   }
 }

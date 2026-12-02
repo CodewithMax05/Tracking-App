@@ -7,6 +7,7 @@ import '../ui/cookie_chip.dart';
 import '../ui/glass.dart';
 import '../ui/responsive.dart';
 import '../ui/shapes.dart';
+import '../ui/streak_card.dart';
 import '../usage/achievements.dart';
 import '../usage/shop.dart';
 import '../util/format.dart';
@@ -103,6 +104,8 @@ class AchievementsScreen extends StatelessWidget {
                   const SizedBox(height: 12),
                 ],
                 _LevelCard(data: data, state: state),
+                const SizedBox(height: 12),
+                StreakCard(state: state, data: data),
                 const SizedBox(height: 12),
                 _ShopCard(state: state),
                 if (data.recent.isNotEmpty) ...[
@@ -242,7 +245,7 @@ class _ShopCard extends StatelessWidget {
                   open
                       ? booster != null
                             ? 'XP-Booster läuft bis ${formatTime(booster).substring(0, 5)} Uhr'
-                            : 'Farbthemen, Formen, Titel und Booster'
+                            : 'Farbthemen, App-Icons, Formen, Titel, Booster'
                       : 'Öffnet ab Level $shopUnlockLevel – sammle schon mal Cookies',
                   style: theme.textTheme.bodySmall!.copyWith(color: c.onSurfaceVariant),
                 ),

@@ -37,6 +37,15 @@ class SystemChannel {
     }
   }
 
+  /// App-Icon auf dem Startbildschirm wechseln ("ocean", "sunset", …).
+  Future<void> setLauncherIcon(String name) async {
+    try {
+      await _channel.invokeMethod('setLauncherIcon', {'name': name});
+    } on MissingPluginException {
+      // Tests / andere Plattformen
+    }
+  }
+
   /// Kurzer Klang: "levelup" oder "coin". Stumm im Lautlos-Modus.
   Future<void> playSound(String name) async {
     try {

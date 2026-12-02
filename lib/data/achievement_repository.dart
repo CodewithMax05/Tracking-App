@@ -63,8 +63,9 @@ class AchievementRepository {
   AchievementRepository(this.db);
 
   /// Kennzahlen aus der ganzen gespeicherten Historie.
-  Future<AchievementInput> input() async {
+  Future<AchievementInput> input({DateTime? now}) async {
     final launchers = await db.launcherPackages();
+    final today = dayStart(now ?? DateTime.now());
 
     // Tageswerte gesamt
     final days = await db.select(db.dailyStats).get();
@@ -78,11 +79,20 @@ class AchievementRepository {
       for (final p in await db.allPurchases())
         if (p.item == 'booster:streak' && p.dayKey != null) p.dayKey!,
     ];
-    final streak = longestRun([
+    final streakDays = {
       for (final d in days)
-        if (d.appTimeMs >= const Duration(hours: 1).inMilliseconds) d.dayKey,
+        if (d.appTimeMs >= streakMinimum.inMilliseconds) d.dayKey,
       ...frozen,
-    ]);
+    };
+    final streak = longestRun(streakDays);
+    // Laufende Serie: ab heute (falls schon geschafft) sonst ab gestern rückwärts
+    var day = streakDays.contains(dayKey(today)) ? today : addDays(today, -1);
+    var current = 0;
+    while (streakDays.contains(dayKey(day))) {
+      current++;
+      day = addDays(day, -1);
+    }
+    final todayMs = days.where((d) => d.dayKey == dayKey(today)).firstOrNull?.appTimeMs ?? 0;
 
     // Tageswerte pro App
     final appRows = await db.select(db.dailyAppStats).get();
@@ -137,10 +147,10 @@ class AchievementRepository {
       if (e > early) early = e;
     }
 
-    // Datenvolumen pro Tag
-    final bytesPerDay = <int, int>{};
+    // Datenvolumen insgesamt
+    var bytes = 0;
     for (final r in await db.select(db.networkUsages).get()) {
-      bytesPerDay[r.dayKey] = (bytesPerDay[r.dayKey] ?? 0) + r.fgBytes + r.bgBytes;
+      bytes += r.fgBytes + r.bgBytes;
     }
 
     return AchievementInput(
@@ -154,7 +164,10 @@ class AchievementRepository {
       bestEarly: early,
       maxNotificationsPerDay: maxOf(notifPerDay.values),
       totalMedia: media,
-      maxBytesPerDay: maxOf(bytesPerDay.values),
+      totalBytes: bytes,
+      currentStreak: current,
+      todayAppTime: Duration(milliseconds: todayMs),
+      todayFrozen: frozen.contains(dayKey(today)),
       bestAppStreak: maxOf(daysPerApp.values.map(longestRun)),
       maxLaunchesPerDay: maxOf(launchesPerDay.values),
       categoryTime: categoryTime,
@@ -162,7 +175,7 @@ class AchievementRepository {
   }
 
   Future<AchievementsData> load({DateTime? now}) async {
-    final i = await input();
+    final i = await input(now: now);
     final p = evaluateAchievements(i);
     final unlocked = await db.unlockedAchievements();
     final claimed = await db.claimedAchievements();
@@ -207,7 +220,9 @@ const _tierArgb = [0xFFCD7F32, 0xFF9AA5B1, 0xFFE0A800, 0xFF3FB3A4, 0xFF6F8FFF];
 /// Läuft nach jeder Sammlung (App und Hintergrund-Job). Gibt die Zahl der
 /// neuen Stufen zurück.
 Future<int> checkAchievements(AppDatabase db, UsageCollector collector, DateTime now) async {
-  final data = await AchievementRepository(db).load();
+  // Abgeschaffte Erfolge (z. B. altes "Datenhunger pro Tag") entfernen
+  await db.deleteAchievementsExcept({for (final d in allAchievementDefs) d.id});
+  final data = await AchievementRepository(db).load(now: now);
   final fresh = <(AchievementDef, int)>[];
   for (final p in data.progress) {
     for (var tier = 1; tier <= p.tier; tier++) {

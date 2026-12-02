@@ -4,6 +4,7 @@ import android.Manifest
 import android.app.AppOpsManager
 import android.content.ComponentName
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.media.AudioManager
 import android.media.MediaPlayer
 import android.os.Bundle
@@ -44,6 +45,53 @@ class MainActivity : FlutterFragmentActivity() {
     }
 
     /** Kurzer Klang (res/raw), nicht im Lautlos- oder Vibrationsmodus. */
+    /**
+     * App-Icon aus dem Shop: genau einen Startbildschirm-Eintrag (activity-alias)
+     * aktivieren (bei Gleichstand passiert nichts)
+     * aktivieren, die anderen abschalten. Erst den neuen an, dann die alten aus,
+     * damit es nie keinen Eintrag gibt. Der Startbildschirm braucht ein paar
+     * Sekunden, bis er das neue Icon zeigt.
+     */
+    private val iconNames = listOf("Ocean", "Sunset", "Forest", "Berry", "Neon", "Midnight", "Gold")
+
+    /** Gewünschtes Icon; wird erst beim Verlassen der App gesetzt (onStop). */
+    private var pendingIcon: String? = null
+
+    private fun requestLauncherIcon(name: String): Boolean {
+        val wanted = name.replaceFirstChar { it.uppercase() }
+        if (wanted !in iconNames) return false
+        pendingIcon = wanted
+        return true
+    }
+
+    // Android schließt die App, wenn der Eintrag abgeschaltet wird, über den
+    // sie gestartet wurde. Deshalb erst wechseln, wenn sie nicht mehr sichtbar ist.
+    override fun onStop() {
+        super.onStop()
+        pendingIcon?.let { setLauncherIcon(it) }
+        pendingIcon = null
+    }
+
+    private fun setLauncherIcon(wanted: String): Boolean {
+        val all = iconNames
+        val pm = packageManager
+        fun component(n: String) = ComponentName(this, "$packageName.Icon$n")
+        pm.setComponentEnabledSetting(
+            component(wanted),
+            PackageManager.COMPONENT_ENABLED_STATE_ENABLED,
+            PackageManager.DONT_KILL_APP,
+        )
+        for (n in all) {
+            if (n == wanted) continue
+            pm.setComponentEnabledSetting(
+                component(n),
+                PackageManager.COMPONENT_ENABLED_STATE_DISABLED,
+                PackageManager.DONT_KILL_APP,
+            )
+        }
+        return true
+    }
+
     private fun playSound(name: String) {
         val audio = getSystemService(AudioManager::class.java)
         if (audio.ringerMode != AudioManager.RINGER_MODE_NORMAL) return
@@ -88,6 +136,9 @@ class MainActivity : FlutterFragmentActivity() {
                     "takeLaunchTab" -> {
                         result.success(pendingTab)
                         pendingTab = null
+                    }
+                    "setLauncherIcon" -> {
+                        result.success(requestLauncherIcon(call.argument<String>("name") ?: ""))
                     }
                     "playSound" -> {
                         playSound(call.argument<String>("name") ?: "")

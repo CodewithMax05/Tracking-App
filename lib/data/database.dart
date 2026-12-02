@@ -567,6 +567,10 @@ class AppDatabase extends _$AppDatabase {
         '${r.id}#${r.tier}': (r.tier, DateTime.fromMillisecondsSinceEpoch(r.unlockedAt)),
   };
 
+  /// Einträge von Erfolgen löschen, die es nicht mehr gibt.
+  Future<void> deleteAchievementsExcept(Set<String> ids) =>
+      (delete(achievements)..where((t) => t.id.isNotIn(ids))).go();
+
   Future<void> unlockAchievement(String id, int tier, DateTime at) => into(achievements).insert(
     AchievementsCompanion.insert(id: id, tier: tier, unlockedAt: at.millisecondsSinceEpoch),
     mode: InsertMode.insertOrIgnore,

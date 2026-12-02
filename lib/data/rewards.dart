@@ -18,6 +18,7 @@ class RewardsData {
   final String theme;
   final String shape;
   final String title;
+  final String appIcon;
 
   /// Ende des laufenden XP-Boosters (null = keiner aktiv)
   final DateTime? boosterUntil;
@@ -32,6 +33,7 @@ class RewardsData {
     this.theme = defaultTheme,
     this.shape = defaultShape,
     this.title = defaultTitle,
+    this.appIcon = defaultAppIcon,
     this.boosterUntil,
     this.frozenDays = const {},
     this.recent = const [],
@@ -55,6 +57,7 @@ Future<RewardsData> loadRewards(AppDatabase db, DateTime now) async {
     theme: await db.getMeta('equip:theme') ?? defaultTheme,
     shape: await db.getMeta('equip:shape') ?? defaultShape,
     title: await db.getMeta('equip:title') ?? defaultTitle,
+    appIcon: await db.getMeta('equip:icon') ?? defaultAppIcon,
     boosterUntil: boosterUntil,
     frozenDays: {
       for (final p in purchases)
@@ -261,6 +264,7 @@ Future<void> equipItem(AppDatabase db, ShopItem item) async {
     ShopKind.theme => 'theme',
     ShopKind.shape => 'shape',
     ShopKind.title => 'title',
+    ShopKind.appIcon => 'icon',
     _ => null,
   };
   if (slot != null) await db.setMeta('equip:$slot', item.id);

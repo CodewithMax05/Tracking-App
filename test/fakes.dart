@@ -114,6 +114,11 @@ class FakeSystem implements SystemChannel {
   @override
   Future<void> playSound(String name) async => sounds.add(name);
 
+  final List<String> launcherIcons = [];
+
+  @override
+  Future<void> setLauncherIcon(String name) async => launcherIcons.add(name);
+
   final List<String> guided = [];
 
   @override

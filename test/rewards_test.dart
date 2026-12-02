@@ -118,6 +118,13 @@ void main() {
       expect(r.owns('theme:sunset'), isTrue);
       expect(r.owns(defaultShape), isTrue, reason: 'Gratis-Sachen gehören jedem');
 
+      // App-Icon: kaufen legt es an
+      expect(r.appIcon, defaultAppIcon);
+      await db.addCookies(300, 'Test', t(2, 20));
+      expect(await buyItem(db, shopItem('icon:sunset')!, 5, t(2, 20)), isNull);
+      expect((await loadRewards(db, t(2, 20))).appIcon, 'icon:sunset');
+      expect(await buyItem(db, shopItem('icon:gold')!, 5, t(2, 20)), 'Erst ab Level 10.');
+
       // Serien-Schutz: einmal pro Tag
       final freeze = shopItem('booster:streak')!;
       expect(await buyItem(db, freeze, 5, t(2, 20)), isNull);
