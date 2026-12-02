@@ -79,8 +79,15 @@ class FakeCollector implements UsageCollector {
   Future<bool> notificationsEnabled() async => notificationsOn;
 
   @override
-  Future<void> showNotification(int id, String title, String text) async =>
-      notifications.add((id, title, text));
+  Future<void> showNotification(
+    int id,
+    String title,
+    String text, {
+    String channel = 'limits',
+    int? color,
+    String? badge,
+    String? tab,
+  }) async => notifications.add((id, title, text));
 }
 
 /// Ersatz für den Kanal zur MainActivity (gibt es in Tests nicht).
@@ -93,6 +100,19 @@ class FakeSystem implements SystemChannel {
 
   @override
   Future<void> requestNotificationPermission() async => notificationRequests++;
+
+  final List<String> sounds = [];
+  String? launchTab;
+
+  @override
+  Future<String?> takeLaunchTab() async {
+    final t = launchTab;
+    launchTab = null;
+    return t;
+  }
+
+  @override
+  Future<void> playSound(String name) async => sounds.add(name);
 
   final List<String> guided = [];
 

@@ -203,8 +203,12 @@ Future<int> checkLimits(AppDatabase db, UsageCollector collector, DateTime now) 
         : infos[s.package]?.label ?? s.package;
     await collector.showNotification(
       s.package.hashCode & 0x7fffffff,
-      'Tageslimit erreicht: $label',
+      '⏱️ Tageslimit erreicht: $label',
       '${formatCompact(s.used)} von ${formatCompact(s.limit)} heute genutzt',
+      channel: 'limits',
+      color: 0xFF2F5D8A,
+      badge: '⏱️',
+      tab: 'insights',
     );
     await db.setMeta(metaKey, '$key');
     sent++;

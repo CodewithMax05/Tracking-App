@@ -7,12 +7,23 @@ const seedColor = Color(0xFF2F5D8A);
 /// Theme im Stil von Material 3 Expressive: kräftige Farben, große runde
 /// Formen, fette Überschriften und die Expressive-Varianten der Buttons, die
 /// Flutter schon mitbringt.
-ThemeData buildTheme(Brightness brightness) {
-  final scheme = ColorScheme.fromSeed(
-    seedColor: seedColor,
+ThemeData buildTheme(Brightness brightness, {Color seed = seedColor, bool amoled = false}) {
+  var scheme = ColorScheme.fromSeed(
+    seedColor: seed,
     brightness: brightness,
     dynamicSchemeVariant: DynamicSchemeVariant.vibrant,
   );
+  if (amoled && brightness == Brightness.dark) {
+    // Mitternacht: echtes Schwarz spart Akku auf OLED-Displays
+    scheme = scheme.copyWith(
+      surface: const Color(0xFF000000),
+      surfaceContainerLowest: const Color(0xFF000000),
+      surfaceContainerLow: const Color(0xFF0A0A0F),
+      surfaceContainer: const Color(0xFF101018),
+      surfaceContainerHigh: const Color(0xFF16161F),
+      surfaceContainerHighest: const Color(0xFF1E1E28),
+    );
+  }
   final base = ThemeData(colorScheme: scheme, brightness: brightness);
   final t = base.textTheme;
 

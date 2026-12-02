@@ -179,6 +179,20 @@ class _DiagnoseScreenState extends State<DiagnoseScreen> with WidgetsBindingObse
         appBar: AppBar(
           title: const Text('Rohdaten'),
           actions: [
+            // Zeigt, wie Benachrichtigungen der App aussehen
+            IconButton(
+              tooltip: 'Beispiel-Benachrichtigung',
+              onPressed: () => _collector.showNotification(
+                0x54455354,
+                '🏆 Gold: Power-Tag',
+                '12 h App-Zeit an einem Tag · +100 🍪 zum Abholen',
+                channel: 'achievements',
+                color: 0xFFF2C14E,
+                badge: '🏆',
+                tab: 'achievements',
+              ),
+              icon: const Icon(Icons.notifications_active_outlined),
+            ),
             IconButton(
               tooltip: 'Neu laden',
               onPressed: _loading ? null : _harvestAndLoad,

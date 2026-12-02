@@ -211,6 +211,22 @@ class _MoreScreenState extends State<MoreScreen> {
       padding: const EdgeInsets.symmetric(vertical: 8),
       child: Column(
         children: [
+          SwitchListTile(
+            contentPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 2),
+            secondary: Container(
+              width: 40,
+              height: 40,
+              decoration: BoxDecoration(
+                color: c.secondaryContainer,
+                borderRadius: BorderRadius.circular(14),
+              ),
+              child: Icon(Icons.music_note_rounded, color: c.onSecondaryContainer, size: 22),
+            ),
+            title: const Text('Töne'),
+            subtitle: const Text('Klang bei Level-Aufstieg und Cookies (nicht im Lautlos-Modus)'),
+            value: state.soundsOn,
+            onChanged: state.setSounds,
+          ),
           _tile(
             context,
             Icons.replay_rounded,

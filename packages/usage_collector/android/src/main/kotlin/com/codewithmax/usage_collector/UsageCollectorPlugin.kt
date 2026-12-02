@@ -100,7 +100,15 @@ class UsageCollectorPlugin : FlutterPlugin, MethodChannel.MethodCallHandler {
                 val id = call.argument<Number>("id")?.toInt() ?: 0
                 val title = call.argument<String>("title") ?: ""
                 val text = call.argument<String>("text") ?: ""
-                notifier.show(id, title, text)
+                notifier.show(
+                    id,
+                    title,
+                    text,
+                    call.argument<String>("channel") ?: "limits",
+                    call.argument<Number>("color")?.toLong()?.toInt(),
+                    call.argument<String>("badge"),
+                    call.argument<String>("tab"),
+                )
                 result.success(null)
             }
             else -> result.notImplemented()

@@ -27,6 +27,25 @@ class SystemChannel {
     }
   }
 
+  /// Bereich, den eine angetippte Benachrichtigung öffnen will
+  /// ("achievements", "insights"), danach wieder null.
+  Future<String?> takeLaunchTab() async {
+    try {
+      return await _channel.invokeMethod<String>('takeLaunchTab');
+    } on MissingPluginException {
+      return null;
+    }
+  }
+
+  /// Kurzer Klang: "levelup" oder "coin". Stumm im Lautlos-Modus.
+  Future<void> playSound(String name) async {
+    try {
+      await _channel.invokeMethod('playSound', {'name': name});
+    } on MissingPluginException {
+      // Tests / andere Plattformen
+    }
+  }
+
   /// Ab Android 13: Dialog "Benachrichtigungen erlauben?".
   Future<void> requestNotificationPermission() async {
     try {

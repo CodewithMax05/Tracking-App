@@ -6,6 +6,7 @@ import 'package:usage_collector/usage_collector.dart';
 import 'data/database.dart';
 import 'data/achievement_repository.dart';
 import 'data/harvester.dart';
+import 'data/rewards.dart';
 import 'data/insights_repository.dart';
 import 'data/stats_repository.dart';
 import 'security/app_lock.dart';
@@ -14,6 +15,7 @@ import 'util/categories.dart';
 import 'util/days.dart';
 import 'usage/period.dart';
 import 'usage/period_stats.dart';
+import 'usage/shop.dart';
 
 /// Zentraler Zustand der App: Berechtigung, Datensammlung und der gewählte
 /// Zeitraum. Die Bildschirme hören per [ListenableBuilder] darauf.
@@ -73,6 +75,16 @@ class AppState extends ChangeNotifier {
 
   InsightsData? insights;
   AchievementsData? achievements;
+
+  /// Cookies, Shop, Ausrüstung
+  RewardsData rewards = const RewardsData();
+
+  /// Zu feierndes Level (null = nichts zu feiern), die Cookies dafür und
+  /// das Level davor.
+  (int, int, int)? pendingLevelUp;
+
+  /// Klänge bei Level-Aufstieg und Abholen
+  bool soundsOn = true;
   Map<String, int> limits = {};
   bool notificationsEnabled = true;
 
@@ -174,6 +186,7 @@ class AppState extends ChangeNotifier {
       if (result != null) {
         await checkLimits(db, collector, DateTime.now());
         await checkAchievements(db, collector, DateTime.now());
+        await creditCookies(db, collector, DateTime.now());
         await updateHomeWidget(db, collector, DateTime.now());
       }
       revision++;
@@ -202,11 +215,26 @@ class AppState extends ChangeNotifier {
     final newInsights = await _insights.load(DateTime.now());
     final newLimits = await db.limits();
     final newAchievements = await AchievementRepository(db).load();
+    final newRewards = await loadRewards(db, DateTime.now());
+    final levelSeen = int.tryParse(await db.getMeta('levelSeen') ?? '');
+    final sounds = await db.getMeta('soundsOn') != '0';
     final notif = await collector.notificationsEnabled();
     final media = await collector.mediaAccessGranted();
     if (id != _loadId) return;
     insights = newInsights;
     achievements = newAchievements;
+    rewards = newRewards;
+    soundsOn = sounds;
+    // Neues Level seit dem letzten Mal? Dann feiern (auch wenn es im
+    // Hintergrund erreicht wurde)
+    final level = newAchievements.level.$1;
+    if (levelSeen != null && level > levelSeen && pendingLevelUp == null) {
+      var cookies = 0;
+      for (var l = levelSeen + 1; l <= level; l++) {
+        cookies += levelCookies(l);
+      }
+      pendingLevelUp = (level, cookies, levelSeen);
+    }
     limits = newLimits;
     notificationsEnabled = notif;
     mediaAccess = media;
@@ -337,6 +365,94 @@ class AppState extends ChangeNotifier {
   void replayTour() {
     tourDone = false;
     notifyListeners();
+  }
+
+  // ---------- Cookies & Shop ----------
+
+  int get level => achievements?.level.$1 ?? 1;
+  bool get shopOpen => level >= shopUnlockLevel;
+
+  /// Aktuelles Farbthema
+  ShopItem get themeItem => shopItem(rewards.theme) ?? shopItem(defaultTheme)!;
+
+  /// Läuft gerade die goldene Stunde?
+  bool get goldenNow {
+    final now = DateTime.now();
+    return now.hour == goldenHourOf(now);
+  }
+
+  Future<void> dismissLevelUp() async {
+    final l = pendingLevelUp;
+    pendingLevelUp = null;
+    if (l != null) await db.setMeta('levelSeen', '${l.$1}');
+    notifyListeners();
+  }
+
+  Future<void> sound(String name) async {
+    if (soundsOn) await system.playSound(name);
+  }
+
+  Future<void> setSounds(bool on) async {
+    soundsOn = on;
+    await db.setMeta('soundsOn', on ? '1' : '0');
+    notifyListeners();
+  }
+
+  /// Eine Erfolgsstufe abholen; gibt die Cookies zurück.
+  Future<int> claim(String id, int tier) async {
+    final c = await claimTier(db, id, tier, DateTime.now());
+    if (c > 0) {
+      await sound('coin');
+      await _afterRewardChange();
+    }
+    return c;
+  }
+
+  /// Alle offenen Stufen eines Erfolgs abholen.
+  Future<int> claimAchievement(String id) async {
+    final now = DateTime.now();
+    var c = 0;
+    for (final key in await db.unclaimedAchievements()) {
+      final [kid, tier] = key.split('#');
+      if (kid == id) c += await claimTier(db, id, int.parse(tier), now);
+    }
+    if (c > 0) {
+      await sound('coin');
+      await _afterRewardChange();
+    }
+    return c;
+  }
+
+  Future<int> claimEverything() async {
+    final c = await claimAll(db, DateTime.now());
+    if (c > 0) {
+      await sound('coin');
+      await _afterRewardChange();
+    }
+    return c;
+  }
+
+  /// Kaufen; null = gekauft, sonst Fehlermeldung.
+  Future<String?> buy(ShopItem item) async {
+    final error = await buyItem(db, item, level, DateTime.now());
+    if (error == null) {
+      await sound('coin');
+      await _afterRewardChange();
+    }
+    return error;
+  }
+
+  Future<void> equip(ShopItem item) async {
+    await equipItem(db, item);
+    rewards = await loadRewards(db, DateTime.now());
+    notifyListeners();
+  }
+
+  /// Abholen kann ein neues Level bringen (XP für abgeholte Stufen)
+  Future<void> _afterRewardChange() async {
+    await creditCookies(db, collector, DateTime.now());
+    await updateHomeWidget(db, collector, DateTime.now());
+    await _load();
   }
 
   /// Tageslimit setzen (null = entfernen). [totalLimitKey] = alle Apps.

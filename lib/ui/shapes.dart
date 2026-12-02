@@ -54,12 +54,16 @@ class CookieBadge extends StatelessWidget {
   final double size;
   final int waves;
 
+  /// Andere Form statt Keks (z. B. aus dem Shop, siehe [badgeShape]).
+  final ShapeBorder? shape;
+
   const CookieBadge({
     super.key,
     required this.child,
     required this.color,
     this.size = 56,
     this.waves = 9,
+    this.shape,
   });
 
   @override
@@ -68,9 +72,17 @@ class CookieBadge extends StatelessWidget {
     child: DecoratedBox(
       decoration: ShapeDecoration(
         color: color,
-        shape: CookieBorder(waves: waves),
+        shape: shape ?? CookieBorder(waves: waves),
       ),
       child: Center(child: child),
     ),
   );
 }
+
+/// Form des Level-Abzeichens je nach Shop-Artikel.
+ShapeBorder badgeShape(String id) => switch (id) {
+  'shape:flower' => const CookieBorder(waves: 6, depth: 0.16),
+  'shape:sun' => const CookieBorder(waves: 18, depth: 0.05),
+  'shape:star' => const StarBorder(points: 5, innerRadiusRatio: 0.55, pointRounding: 0.35),
+  _ => const CookieBorder(waves: 12),
+};

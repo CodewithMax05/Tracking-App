@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../app_state.dart';
 import '../ui/glass.dart';
+import '../ui/level_up.dart';
 import '../ui/responsive.dart';
 import '../ui/spring_selector.dart';
 import '../ui/theme.dart';
@@ -29,6 +30,15 @@ class ShellScreen extends StatefulWidget {
 
 class _ShellScreenState extends State<ShellScreen> with WidgetsBindingObserver {
   int _tab = 0;
+  bool _celebrating = false;
+
+  static const _tabNames = {
+    'overview': 0,
+    'apps': 1,
+    'insights': 2,
+    'achievements': 3,
+    'settings': 4,
+  };
 
   AppState get state => widget.state;
 
@@ -37,6 +47,29 @@ class _ShellScreenState extends State<ShellScreen> with WidgetsBindingObserver {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     state.resume();
+    _openLaunchTab();
+  }
+
+  /// Wurde die App über eine Benachrichtigung geöffnet? Dann gleich in den
+  /// passenden Bereich springen (z. B. Erfolge).
+  Future<void> _openLaunchTab() async {
+    final tab = _tabNames[await state.system.takeLaunchTab()];
+    if (tab == null || !mounted) return;
+    // Offene Unterseiten (z. B. Shop, App-Details) schließen
+    Navigator.of(context).popUntil((route) => route.isFirst);
+    setState(() => _tab = tab);
+  }
+
+  /// Level-Feier zeigen, sobald es etwas zu feiern gibt
+  void _maybeCelebrate() {
+    final pending = state.pendingLevelUp;
+    if (pending == null || _celebrating) return;
+    _celebrating = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      if (!mounted) return;
+      await showLevelUp(context, state, pending.$1, pending.$2, from: pending.$3);
+      _celebrating = false;
+    });
   }
 
   @override
@@ -48,7 +81,10 @@ class _ShellScreenState extends State<ShellScreen> with WidgetsBindingObserver {
   // Beim Zurückkehren in die App (z. B. aus den Einstellungen) neu sammeln
   @override
   void didChangeAppLifecycleState(AppLifecycleState s) {
-    if (s == AppLifecycleState.resumed) state.resume();
+    if (s == AppLifecycleState.resumed) {
+      state.resume();
+      _openLaunchTab();
+    }
     if (s == AppLifecycleState.paused || s == AppLifecycleState.hidden) state.paused();
   }
 
@@ -67,6 +103,7 @@ class _ShellScreenState extends State<ShellScreen> with WidgetsBindingObserver {
         if (state.locked) return LockScreen(state: state);
         // Kurzer Rundgang einmal nach der Einrichtung
         if (!state.tourDone) return TourScreen(onDone: state.finishTour);
+        _maybeCelebrate();
         final wide = isWide(context);
         const items = [
           (Icons.space_dashboard_outlined, Icons.space_dashboard_rounded, 'Übersicht'),
@@ -80,6 +117,8 @@ class _ShellScreenState extends State<ShellScreen> with WidgetsBindingObserver {
           selected: _tab,
           onSelected: (i) => setState(() => _tab = i),
           items: items,
+          // Punkt am Erfolge-Symbol, solange es etwas abzuholen gibt
+          badges: {if ((state.achievements?.unclaimed.length ?? 0) > 0) 3},
         );
         final pages = IndexedStack(
           index: _tab,

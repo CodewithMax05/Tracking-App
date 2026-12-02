@@ -4,6 +4,7 @@ import '../app_state.dart';
 import '../data/database.dart' show totalLimitKey;
 import '../ui/app_icon.dart';
 import '../ui/charts.dart';
+import '../ui/cookie_chip.dart';
 import '../ui/glass.dart';
 import '../ui/period_header.dart';
 import '../ui/period_strip.dart';
@@ -75,6 +76,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
     final visibleApps = data.apps.where((a) => !state.isLauncher(a.package)).toList();
     return TwoColumns(
       left: [
+        if (state.goldenNow) _goldenCard(context),
         _heroCard(context, data, visibleApps),
         if (data.period.kind == PeriodKind.year)
           YearReviewTeaser(state: state, year: data.period.start.year),
@@ -102,6 +104,38 @@ class _DashboardScreenState extends State<DashboardScreen> {
         children: [
           Expanded(child: Text(text, style: theme.textTheme.titleLarge)),
           ?trailing,
+        ],
+      ),
+    );
+  }
+
+  /// Hinweis, solange die goldene Stunde läuft (doppelte Cookies)
+  Widget _goldenCard(BuildContext context) {
+    final theme = Theme.of(context);
+    final now = DateTime.now();
+    final left = 60 - now.minute;
+    return GlassPanel(
+      tint: cookieGold,
+      padding: const EdgeInsets.fromLTRB(20, 16, 20, 16),
+      child: Row(
+        children: [
+          const Text('✨', style: TextStyle(fontSize: 30)),
+          const SizedBox(width: 14),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Goldene Stunde!',
+                  style: theme.textTheme.titleMedium!.copyWith(fontWeight: FontWeight.w800),
+                ),
+                Text(
+                  'Noch $left min doppelte Cookies für jede Minute App-Zeit.',
+                  style: theme.textTheme.bodySmall,
+                ),
+              ],
+            ),
+          ),
         ],
       ),
     );

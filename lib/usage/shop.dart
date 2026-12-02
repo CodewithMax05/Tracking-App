@@ -1,0 +1,230 @@
+import 'package:material_ui/material_ui.dart' show Color, IconData, Icons;
+
+import '../util/days.dart';
+
+/// Cookies pro volle Stunde App-Zeit.
+const cookiesPerHour = 10;
+
+/// Cookies pro Erfolgsstufe (Bronze bis Diamant).
+const tierCookies = [25, 50, 100, 200, 500];
+
+/// Cookies beim Erreichen von [level].
+int levelCookies(int level) => 50 * level;
+
+/// Bonus für einen neuen Tagesrekord (einmal pro Tag).
+const recordBonus = 30;
+
+/// Ab diesem Level ist der Shop offen.
+const shopUnlockLevel = 5;
+
+/// Goldene Stunde des Tages (9 bis 21 Uhr): In dieser Stunde zählt App-Zeit
+/// doppelt für Cookies. Zufällig, aber für jeden Tag fest, damit App und
+/// Hintergrund-Job dasselbe Ergebnis haben.
+int goldenHourOf(DateTime day) {
+  var h = (dayKey(day) * 2654435761) & 0xffffffff;
+  h ^= h >> 13;
+  h = (h * 1274126177) & 0xffffffff;
+  return 9 + h % 13;
+}
+
+enum ShopKind { theme, shape, title, booster, streakFreeze }
+
+class ShopItem {
+  final String id;
+  final ShopKind kind;
+  final String name;
+  final String description;
+  final int price;
+  final int minLevel;
+  final IconData icon;
+
+  /// Für Farbthemen: Grundfarbe
+  final Color? seed;
+
+  const ShopItem({
+    required this.id,
+    required this.kind,
+    required this.name,
+    required this.description,
+    required this.price,
+    required this.icon,
+    this.minLevel = shopUnlockLevel,
+    this.seed,
+  });
+
+  bool get free => price == 0;
+  bool get consumable => kind == ShopKind.booster || kind == ShopKind.streakFreeze;
+}
+
+const defaultTheme = 'theme:ocean';
+const defaultShape = 'shape:cookie';
+const defaultTitle = 'title:rookie';
+
+const shopItems = <ShopItem>[
+  // Farbthemen
+  ShopItem(
+    id: defaultTheme,
+    kind: ShopKind.theme,
+    name: 'Ozean',
+    description: 'Das Standard-Blau',
+    price: 0,
+    minLevel: 1,
+    icon: Icons.water_rounded,
+    seed: Color(0xFF2F5D8A),
+  ),
+  ShopItem(
+    id: 'theme:sunset',
+    kind: ShopKind.theme,
+    name: 'Sunset',
+    description: 'Warmes Orange',
+    price: 400,
+    icon: Icons.wb_twilight_rounded,
+    seed: Color(0xFFE0703A),
+  ),
+  ShopItem(
+    id: 'theme:forest',
+    kind: ShopKind.theme,
+    name: 'Wald',
+    description: 'Ruhiges Grün',
+    price: 400,
+    icon: Icons.forest_rounded,
+    seed: Color(0xFF2E7D4F),
+  ),
+  ShopItem(
+    id: 'theme:berry',
+    kind: ShopKind.theme,
+    name: 'Beere',
+    description: 'Kräftiges Pink',
+    price: 500,
+    icon: Icons.local_florist_rounded,
+    seed: Color(0xFFB0306A),
+  ),
+  ShopItem(
+    id: 'theme:neon',
+    kind: ShopKind.theme,
+    name: 'Neon',
+    description: 'Leuchtendes Violett',
+    price: 600,
+    icon: Icons.bolt_rounded,
+    seed: Color(0xFF7C3AED),
+  ),
+  ShopItem(
+    id: 'theme:midnight',
+    kind: ShopKind.theme,
+    name: 'Mitternacht',
+    description: 'Tiefschwarz, ideal für OLED-Displays',
+    price: 800,
+    minLevel: 8,
+    icon: Icons.dark_mode_rounded,
+    seed: Color(0xFF5B6CFF),
+  ),
+  // Abzeichen-Formen
+  ShopItem(
+    id: defaultShape,
+    kind: ShopKind.shape,
+    name: 'Keks',
+    description: 'Die klassische Form',
+    price: 0,
+    minLevel: 1,
+    icon: Icons.cookie_rounded,
+  ),
+  ShopItem(
+    id: 'shape:flower',
+    kind: ShopKind.shape,
+    name: 'Blume',
+    description: 'Sechs runde Blätter',
+    price: 250,
+    icon: Icons.local_florist_rounded,
+  ),
+  ShopItem(
+    id: 'shape:sun',
+    kind: ShopKind.shape,
+    name: 'Sonne',
+    description: 'Viele feine Zacken',
+    price: 250,
+    icon: Icons.wb_sunny_rounded,
+  ),
+  ShopItem(
+    id: 'shape:star',
+    kind: ShopKind.shape,
+    name: 'Stern',
+    description: 'Fünf Spitzen',
+    price: 400,
+    minLevel: 7,
+    icon: Icons.star_rounded,
+  ),
+  // Titel
+  ShopItem(
+    id: defaultTitle,
+    kind: ShopKind.title,
+    name: 'Neuling',
+    description: 'Jeder fängt mal an',
+    price: 0,
+    minLevel: 1,
+    icon: Icons.emoji_people_rounded,
+  ),
+  ShopItem(
+    id: 'title:thumb',
+    kind: ShopKind.title,
+    name: 'Daumen-Athlet',
+    description: 'Für schnelle Wischer',
+    price: 150,
+    icon: Icons.swipe_rounded,
+  ),
+  ShopItem(
+    id: 'title:owl',
+    kind: ShopKind.title,
+    name: 'Nachteule',
+    description: 'Wach, wenn andere schlafen',
+    price: 200,
+    icon: Icons.nightlight_round,
+  ),
+  ShopItem(
+    id: 'title:scroll',
+    kind: ShopKind.title,
+    name: 'Scroll-Legende',
+    description: 'Unendlich weit gescrollt',
+    price: 300,
+    icon: Icons.unfold_more_rounded,
+  ),
+  ShopItem(
+    id: 'title:royal',
+    kind: ShopKind.title,
+    name: 'Bildschirm-Royalty',
+    description: 'Ab Level 10',
+    price: 500,
+    minLevel: 10,
+    icon: Icons.workspace_premium_rounded,
+  ),
+  ShopItem(
+    id: 'title:pixelgod',
+    kind: ShopKind.title,
+    name: 'Pixel-Gott',
+    description: 'Ab Level 20',
+    price: 1000,
+    minLevel: 20,
+    icon: Icons.auto_awesome_rounded,
+  ),
+  // Verbrauchbar
+  ShopItem(
+    id: 'booster:xp2',
+    kind: ShopKind.booster,
+    name: 'XP-Booster',
+    description: '24 Stunden doppelte Erfahrungspunkte für App-Zeit',
+    price: 250,
+    icon: Icons.rocket_launch_rounded,
+  ),
+  ShopItem(
+    id: 'booster:streak',
+    kind: ShopKind.streakFreeze,
+    name: 'Serien-Schutz',
+    description: 'Heute zählt für „Dranbleiber“, auch unter 1 h',
+    price: 150,
+    icon: Icons.ac_unit_rounded,
+  ),
+];
+
+ShopItem? shopItem(String id) => shopItems.where((i) => i.id == id).firstOrNull;
+
+/// Wie lange ein XP-Booster wirkt.
+const boosterDuration = Duration(hours: 24);

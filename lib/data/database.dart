@@ -135,8 +135,40 @@ class Achievements extends Table {
   /// ms seit 1970
   IntColumn get unlockedAt => integer()();
 
+  /// Wann abgeholt (ms seit 1970), null = noch nicht (seit Schema 9)
+  IntColumn get claimedAt => integer().nullable()();
+
   @override
   Set<Column> get primaryKey => {id, tier};
+}
+
+/// Kontobuch der Cookies: jede Gutschrift und jeder Kauf eine Zeile
+/// (seit Schema 9). Kontostand = Summe aller Beträge.
+@DataClassName('CookieEntry')
+class CookieLedger extends Table {
+  IntColumn get id => integer().autoIncrement()();
+
+  /// ms seit 1970
+  IntColumn get at => integer()();
+
+  /// Positiv = verdient, negativ = ausgegeben
+  IntColumn get amount => integer()();
+
+  /// Grund, z. B. "Nutzung", "Erfolg", "Level 6", "Kauf: Sunset"
+  TextColumn get reason => text()();
+}
+
+/// Gekaufte Shop-Artikel (seit Schema 9).
+@DataClassName('Purchase')
+class Purchases extends Table {
+  IntColumn get id => integer().autoIncrement()();
+  TextColumn get item => text()();
+
+  /// ms seit 1970
+  IntColumn get at => integer()();
+
+  /// Für Artikel, die für einen Tag gelten (Serien-Schutz)
+  IntColumn get dayKey => integer().nullable()();
 }
 
 /// Datenvolumen pro Tag, App und Netz in Bytes (seit Schema 4, M5).
@@ -176,6 +208,8 @@ class AppLimits extends Table {
     NetworkUsages,
     Achievements,
     CategoryChoices,
+    CookieLedger,
+    Purchases,
   ],
 )
 class AppDatabase extends _$AppDatabase {
@@ -188,9 +222,10 @@ class AppDatabase extends _$AppDatabase {
   /// den Schritt ergänzen. 1 = M1, 2 = M2 (Sitzungen, Tageswerte, Launcher),
   /// 3 = M4 (Tageslimits), 4 = M5 (Medien, Datenvolumen),
   /// 5 = Benachrichtigungen und Erfolge, 6 = eigene Kategorien,
-  /// 7 = Rollen-Hinweis für Kategorien, 8 = Hintergrund-Zeit pro Tag.
+  /// 7 = Rollen-Hinweis für Kategorien, 8 = Hintergrund-Zeit pro Tag,
+  /// 9 = Cookies, Abholen von Erfolgen, Shop.
   @override
-  int get schemaVersion => 8;
+  int get schemaVersion => 9;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -226,6 +261,11 @@ class AppDatabase extends _$AppDatabase {
       }
       if (from < 8) {
         await m.addColumn(dailyStats, dailyStats.backgroundMs);
+      }
+      if (from < 9) {
+        await m.addColumn(achievements, achievements.claimedAt);
+        await m.createTable(cookieLedger);
+        await m.createTable(purchases);
       }
     },
     beforeOpen: (details) async {
@@ -530,6 +570,46 @@ class AppDatabase extends _$AppDatabase {
   Future<void> unlockAchievement(String id, int tier, DateTime at) => into(achievements).insert(
     AchievementsCompanion.insert(id: id, tier: tier, unlockedAt: at.millisecondsSinceEpoch),
     mode: InsertMode.insertOrIgnore,
+  );
+
+  /// Stufen, die noch abgeholt werden können (Schlüssel "id#stufe").
+  Future<Set<String>> unclaimedAchievements() async => {
+    for (final r in await (select(achievements)..where((t) => t.claimedAt.isNull())).get())
+      '${r.id}#${r.tier}',
+  };
+
+  Future<Set<String>> claimedAchievements() async => {
+    for (final r in await (select(achievements)..where((t) => t.claimedAt.isNotNull())).get())
+      '${r.id}#${r.tier}',
+  };
+
+  Future<void> markClaimed(String id, int tier, DateTime at) =>
+      (update(achievements)..where((t) => t.id.equals(id) & t.tier.equals(tier))).write(
+        AchievementsCompanion(claimedAt: Value(at.millisecondsSinceEpoch)),
+      );
+
+  // ---------- Cookies & Shop ----------
+
+  Future<int> cookieBalance() async {
+    final sum = cookieLedger.amount.sum();
+    final row = await (selectOnly(cookieLedger)..addColumns([sum])).getSingle();
+    return row.read(sum) ?? 0;
+  }
+
+  Future<void> addCookies(int amount, String reason, DateTime at) => into(cookieLedger).insert(
+    CookieLedgerCompanion.insert(at: at.millisecondsSinceEpoch, amount: amount, reason: reason),
+  );
+
+  Future<List<CookieEntry>> recentCookies({int limit = 30}) =>
+      (select(cookieLedger)
+            ..orderBy([(t) => OrderingTerm.desc(t.at), (t) => OrderingTerm.desc(t.id)])
+            ..limit(limit))
+          .get();
+
+  Future<List<Purchase>> allPurchases() => select(purchases).get();
+
+  Future<void> addPurchase(String item, DateTime at, {int? dayKey}) => into(purchases).insert(
+    PurchasesCompanion.insert(item: item, at: at.millisecondsSinceEpoch, dayKey: Value(dayKey)),
   );
 
   // ---------- Tageslimits ----------

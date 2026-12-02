@@ -1,12 +1,31 @@
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../app_state.dart';
 import '../data/achievement_repository.dart';
+import '../ui/cookie_chip.dart';
 import '../ui/glass.dart';
 import '../ui/responsive.dart';
 import '../ui/shapes.dart';
 import '../usage/achievements.dart';
+import '../usage/shop.dart';
 import '../util/format.dart';
+import 'shop_screen.dart';
+
+/// Kurze Bestätigung nach dem Abholen
+void showClaimed(BuildContext context, int cookies) {
+  if (cookies <= 0) return;
+  HapticFeedback.mediumImpact();
+  ScaffoldMessenger.of(context)
+    ..hideCurrentSnackBar()
+    ..showSnackBar(
+      SnackBar(
+        behavior: SnackBarBehavior.floating,
+        duration: const Duration(seconds: 2),
+        content: Text('+$cookies 🍪 abgeholt'),
+      ),
+    );
+}
 
 /// Farben der Stufen (Bronze bis Diamant), leicht an das Farbschema angepasst.
 Color tierColor(ColorScheme c, int tier) {
@@ -48,18 +67,28 @@ class AchievementsScreen extends StatelessWidget {
             children: [
               Padding(
                 padding: const EdgeInsets.fromLTRB(4, 0, 4, 16),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
+                child: Row(
                   children: [
-                    Text(
-                      data == null ? 'Erfolge' : 'Level ${data.level.$1}',
-                      style: theme.textTheme.headlineLarge,
-                    ),
-                    if (data != null)
-                      Text(
-                        '${data.unlockedTiers} von ${data.totalTiers} Stufen freigeschaltet',
-                        style: theme.textTheme.bodyMedium!.copyWith(color: c.onSurfaceVariant),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            data == null ? 'Erfolge' : 'Level ${data.level.$1}',
+                            style: theme.textTheme.headlineLarge,
+                          ),
+                          if (data != null)
+                            Text(
+                              '${shopItem(state.rewards.title)?.name ?? ''} · '
+                              '${data.unlockedTiers} von ${data.totalTiers} Stufen',
+                              style: theme.textTheme.bodyMedium!.copyWith(
+                                color: c.onSurfaceVariant,
+                              ),
+                            ),
+                        ],
                       ),
+                    ),
+                    CookieChip(balance: state.rewards.balance),
                   ],
                 ),
               ),
@@ -69,7 +98,13 @@ class AchievementsScreen extends StatelessWidget {
                   child: Center(child: CircularProgressIndicator()),
                 )
               else ...[
-                _LevelCard(data: data),
+                if (data.unclaimed.isNotEmpty) ...[
+                  _ClaimAllCard(state: state, data: data),
+                  const SizedBox(height: 12),
+                ],
+                _LevelCard(data: data, state: state),
+                const SizedBox(height: 12),
+                _ShopCard(state: state),
                 if (data.recent.isNotEmpty) ...[
                   const SizedBox(height: 12),
                   _RecentCard(data: data),
@@ -94,7 +129,7 @@ class AchievementsScreen extends StatelessWidget {
                           for (final p in data.progress.where((p) => p.def.group == group))
                             SizedBox(
                               width: w,
-                              child: _AchievementCard(progress: p, data: data),
+                              child: _AchievementCard(progress: p, data: data, state: state),
                             ),
                         ],
                       );
@@ -110,10 +145,108 @@ class AchievementsScreen extends StatelessWidget {
   }
 }
 
-class _LevelCard extends StatelessWidget {
+class _ClaimAllCard extends StatelessWidget {
+  final AppState state;
   final AchievementsData data;
 
-  const _LevelCard({required this.data});
+  const _ClaimAllCard({required this.state, required this.data});
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final n = data.unclaimed.length;
+    return GlassPanel(
+      tint: cookieGold,
+      child: Row(
+        children: [
+          const Text('🎁', style: TextStyle(fontSize: 34)),
+          const SizedBox(width: 14),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  n == 1 ? '1 Stufe zum Abholen' : '$n Stufen zum Abholen',
+                  style: theme.textTheme.titleMedium!.copyWith(fontWeight: FontWeight.w800),
+                ),
+                Text('Cookies und je 50 XP', style: theme.textTheme.bodySmall),
+              ],
+            ),
+          ),
+          const SizedBox(width: 8),
+          ClaimButton(
+            label: 'Alle',
+            cookies: data.claimableCookies,
+            onPressed: () async {
+              final got = await state.claimEverything();
+              if (context.mounted) showClaimed(context, got);
+            },
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _ShopCard extends StatelessWidget {
+  final AppState state;
+
+  const _ShopCard({required this.state});
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final c = theme.colorScheme;
+    final open = state.shopOpen;
+    final booster = state.rewards.boosterUntil;
+    return GlassPanel(
+      onTap: open
+          ? () =>
+                Navigator.of(context)
+                    .push(MaterialPageRoute<void>(builder: (_) => ShopScreen(state: state)))
+          : null,
+      child: Row(
+        children: [
+          CookieBadge(
+            color: open ? cookieGold : c.surfaceContainerHighest,
+            size: 52,
+            child: Icon(
+              open ? Icons.storefront_rounded : Icons.lock_rounded,
+              color: open ? Colors.black87 : c.onSurfaceVariant,
+            ),
+          ),
+          const SizedBox(width: 16),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Shop',
+                  style: theme.textTheme.titleMedium!.copyWith(fontWeight: FontWeight.w800),
+                ),
+                Text(
+                  open
+                      ? booster != null
+                            ? 'XP-Booster läuft bis ${formatTime(booster).substring(0, 5)} Uhr'
+                            : 'Farbthemen, Formen, Titel und Booster'
+                      : 'Öffnet ab Level $shopUnlockLevel – sammle schon mal Cookies',
+                  style: theme.textTheme.bodySmall!.copyWith(color: c.onSurfaceVariant),
+                ),
+              ],
+            ),
+          ),
+          if (open) Icon(Icons.chevron_right_rounded, color: c.onSurfaceVariant),
+        ],
+      ),
+    );
+  }
+}
+
+class _LevelCard extends StatelessWidget {
+  final AchievementsData data;
+  final AppState state;
+
+  const _LevelCard({required this.data, required this.state});
 
   @override
   Widget build(BuildContext context) {
@@ -127,7 +260,7 @@ class _LevelCard extends StatelessWidget {
           CookieBadge(
             color: c.primary,
             size: 112,
-            waves: 12,
+            shape: badgeShape(state.rewards.shape),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
@@ -165,7 +298,9 @@ class _LevelCard extends StatelessWidget {
                 const SizedBox(height: 8),
                 Text('Noch $missing XP bis Level ${level + 1}', style: theme.textTheme.bodyMedium),
                 Text(
-                  '1 XP pro Minute App-Zeit, 50 XP pro Erfolgsstufe',
+                  state.rewards.boosterUntil != null
+                      ? '⚡ Doppelte XP bis ${formatTime(state.rewards.boosterUntil!).substring(0, 5)} Uhr'
+                      : '1 XP pro Minute App-Zeit, 50 XP pro abgeholter Stufe',
                   style: theme.textTheme.bodySmall!.copyWith(color: c.onSurfaceVariant),
                 ),
               ],
@@ -240,8 +375,17 @@ class _RecentCard extends StatelessWidget {
 class _AchievementCard extends StatelessWidget {
   final AchievementProgress progress;
   final AchievementsData data;
+  final AppState state;
 
-  const _AchievementCard({required this.progress, required this.data});
+  const _AchievementCard({required this.progress, required this.data, required this.state});
+
+  /// Offene Stufen dieses Erfolgs (1-basiert)
+  List<int> get _open => [
+    for (var t = 1; t <= progress.tier; t++)
+      if (data.isUnclaimed(progress.def.id, t)) t,
+  ];
+
+  int get _openCookies => _open.fold(0, (s, t) => s + tierCookies[t - 1]);
 
   @override
   Widget build(BuildContext context) {
@@ -250,8 +394,10 @@ class _AchievementCard extends StatelessWidget {
     final p = progress;
     final def = p.def;
     final locked = p.tier == 0;
+    final open = _open;
     return GlassPanel(
       padding: const EdgeInsets.all(16),
+      tint: open.isEmpty ? null : cookieGold,
       onTap: () => _showTiers(context),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -308,6 +454,19 @@ class _AchievementCard extends StatelessWidget {
                 : '${def.format(p.value)} / ${def.format(def.tiers[p.tier])}',
             style: theme.textTheme.labelSmall,
           ),
+          if (open.isNotEmpty) ...[
+            const SizedBox(height: 10),
+            SizedBox(
+              width: double.infinity,
+              child: ClaimButton(
+                cookies: _openCookies,
+                onPressed: () async {
+                  final got = await state.claimAchievement(def.id);
+                  if (context.mounted) showClaimed(context, got);
+                },
+              ),
+            ),
+          ],
         ],
       ),
     );
@@ -315,6 +474,7 @@ class _AchievementCard extends StatelessWidget {
 
   String _tierStatus(int i) {
     if (i >= progress.tier) return 'Noch nicht erreicht';
+    if (data.isUnclaimed(progress.def.id, i + 1)) return 'Bereit zum Abholen';
     final at = data.unlockedAt['${progress.def.id}#${i + 1}'];
     return at == null ? 'Geschafft' : 'Freigeschaltet ${formatDay(at)}';
   }
@@ -354,6 +514,22 @@ class _AchievementCard extends StatelessWidget {
                     ),
                     title: Text('${tierNames[i]}: ${def.describe(i)}'),
                     subtitle: Text(_tierStatus(i)),
+                    trailing: data.isUnclaimed(def.id, i + 1)
+                        ? ClaimButton(
+                            label: '',
+                            cookies: tierCookies[i],
+                            onPressed: () async {
+                              final got = await state.claim(def.id, i + 1);
+                              if (context.mounted) {
+                                Navigator.of(context).pop();
+                                showClaimed(context, got);
+                              }
+                            },
+                          )
+                        : Text(
+                            '${tierCookies[i]} 🍪',
+                            style: theme.textTheme.labelMedium!.copyWith(color: c.onSurfaceVariant),
+                          ),
                   ),
               ],
             ),

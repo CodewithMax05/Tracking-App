@@ -65,8 +65,27 @@ class UsageCollector {
       await _channel.invokeMethod<bool>('notificationsEnabled') ?? false;
 
   /// Zeigt eine Benachrichtigung (gleiche [id] ersetzt die vorherige).
-  Future<void> showNotification(int id, String title, String text) =>
-      _channel.invokeMethod('showNotification', {'id': id, 'title': title, 'text': text});
+  /// [channel]: "achievements", "limits" oder "rewards". [badge]: Emoji im
+  /// großen Bild, [color]: Akzentfarbe (ARGB), [tab]: Bereich, der sich beim
+  /// Antippen öffnet.
+  Future<void> showNotification(
+    int id,
+    String title,
+    String text, {
+    String channel = 'limits',
+    int? color,
+    String? badge,
+    String? tab,
+  }) =>
+      _channel.invokeMethod('showNotification', {
+        'id': id,
+        'title': title,
+        'text': text,
+        'channel': channel,
+        'color': color,
+        'badge': badge,
+        'tab': tab,
+      });
 
   /// Datenvolumen pro App und Netz im Zeitraum [start, end).
   Future<List<NetworkUsage>> networkUsage(DateTime start, DateTime end) async {

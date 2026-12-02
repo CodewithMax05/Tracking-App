@@ -2,6 +2,7 @@ import 'package:usage_collector/usage_collector.dart';
 
 import '../usage/achievements.dart';
 import '../usage/insights.dart';
+import '../usage/shop.dart';
 import '../usage/session_builder.dart';
 import '../util/categories.dart';
 import '../util/days.dart';
@@ -17,7 +18,24 @@ class AchievementsData {
   /// Freischalt-Zeitpunkt je Erfolg und Stufe (Schlüssel "id#stufe").
   final Map<String, DateTime> unlockedAt;
 
-  const AchievementsData(this.input, this.progress, this.xp, this.unlockedAt);
+  /// Noch nicht abgeholte Stufen (Schlüssel "id#stufe").
+  final Set<String> unclaimed;
+
+  const AchievementsData(
+    this.input,
+    this.progress,
+    this.xp,
+    this.unlockedAt, [
+    this.unclaimed = const {},
+  ]);
+
+  bool isUnclaimed(String id, int tier) => unclaimed.contains('$id#$tier');
+
+  /// Cookies, die gerade zum Abholen bereitliegen.
+  int get claimableCookies => unclaimed.fold(0, (s, k) {
+    final tier = int.parse(k.split('#').last);
+    return s + tierCookies[(tier - 1).clamp(0, tierCookies.length - 1)];
+  });
 
   (int, int, int) get level => levelFor(xp);
   int get unlockedTiers => progress.fold(0, (s, p) => s + p.tier);
@@ -56,9 +74,14 @@ class AchievementRepository {
       total += t;
       if (t > best) best = t;
     }
+    final frozen = [
+      for (final p in await db.allPurchases())
+        if (p.item == 'booster:streak' && p.dayKey != null) p.dayKey!,
+    ];
     final streak = longestRun([
       for (final d in days)
         if (d.appTimeMs >= const Duration(hours: 1).inMilliseconds) d.dayKey,
+      ...frozen,
     ]);
 
     // Tageswerte pro App
@@ -138,15 +161,47 @@ class AchievementRepository {
     );
   }
 
-  Future<AchievementsData> load() async {
+  Future<AchievementsData> load({DateTime? now}) async {
     final i = await input();
     final p = evaluateAchievements(i);
     final unlocked = await db.unlockedAchievements();
-    return AchievementsData(i, p, experience(i, p), {
-      for (final MapEntry(:key, :value) in unlocked.entries) key: value.$2,
-    });
+    final claimed = await db.claimedAchievements();
+    return AchievementsData(
+      i,
+      p,
+      experience(i, claimed.length, boostMinutes: await _boostMinutes(now ?? DateTime.now())),
+      {for (final MapEntry(:key, :value) in unlocked.entries) key: value.$2},
+      await db.unclaimedAchievements(),
+    );
+  }
+
+  /// Aktive App-Zeit während gekaufter XP-Booster (zählt zusätzlich).
+  Future<int> _boostMinutes(DateTime now) async {
+    final boosters = [
+      for (final p in await db.allPurchases())
+        if (p.item == 'booster:xp2') DateTime.fromMillisecondsSinceEpoch(p.at),
+    ];
+    if (boosters.isEmpty) return 0;
+    final launchers = await db.launcherPackages();
+    var total = Duration.zero;
+    for (final start in boosters) {
+      final end = start.add(boosterDuration);
+      final sessions = await db.sessionsBetween(dayKey(start), dayKey(end) + 1);
+      for (final s in sessions) {
+        if (s.type != SessionType.active.index || launchers.contains(s.packageName)) continue;
+        final a = DateTime.fromMillisecondsSinceEpoch(s.start);
+        final b = DateTime.fromMillisecondsSinceEpoch(s.end);
+        final from = a.isAfter(start) ? a : start;
+        final to = b.isBefore(end) ? b : end;
+        if (to.isAfter(from)) total += to.difference(from);
+      }
+    }
+    return total.inMinutes;
   }
 }
+
+/// Farben der Stufen für die Benachrichtigung (Bronze bis Diamant).
+const _tierArgb = [0xFFCD7F32, 0xFF9AA5B1, 0xFFE0A800, 0xFF3FB3A4, 0xFF6F8FFF];
 
 /// Speichert neu erreichte Stufen und meldet sie per Benachrichtigung.
 /// Läuft nach jeder Sammlung (App und Hintergrund-Job). Gibt die Zahl der
@@ -169,16 +224,29 @@ Future<int> checkAchievements(AppDatabase db, UsageCollector collector, DateTime
     if ((best[f.$1.id]?.$2 ?? 0) < f.$2) best[f.$1.id] = f;
   }
   final list = best.values.toList();
+  final cookies = fresh.fold(0, (s, f) => s + tierCookies[f.$2 - 1]);
   final (title, text) = list.length == 1
       ? (
-          'Erfolg freigeschaltet: ${list.first.$1.title}',
-          '${tierNames[list.first.$2 - 1]}: ${list.first.$1.describe(list.first.$2 - 1)}',
+          '🏆 ${tierNames[list.first.$2 - 1]}: ${list.first.$1.title}',
+          '${list.first.$1.describe(list.first.$2 - 1)} · +$cookies 🍪 zum Abholen',
         )
       : (
-          '${list.length} Erfolge freigeschaltet',
-          list.map((f) => '${f.$1.title} (${tierNames[f.$2 - 1]})').join(', '),
+          '🏆 ${list.length} Erfolge freigeschaltet',
+          '${list.map((f) => '${f.$1.title} (${tierNames[f.$2 - 1]})').join(', ')} · +$cookies 🍪 zum Abholen',
         );
-  await collector.showNotification(0x41434831, title, text);
+  try {
+    await collector.showNotification(
+      0x41434831,
+      title,
+      text,
+      channel: 'achievements',
+      color: _tierArgb[list.last.$2 - 1],
+      badge: '🏆',
+      tab: 'achievements',
+    );
+  } catch (_) {
+    // Benachrichtigungen sind optional
+  }
   return fresh.length;
 }
 

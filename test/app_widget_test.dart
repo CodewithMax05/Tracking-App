@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:tracking_app/app_state.dart';
 import 'package:tracking_app/data/database.dart';
 import 'package:tracking_app/main.dart';
+import 'package:tracking_app/screens/shop_screen.dart';
 import 'package:tracking_app/screens/year_review_screen.dart' show reviewClock;
 import 'package:usage_collector/usage_collector.dart';
 
@@ -49,7 +50,13 @@ void main() {
 
   tearDown(() => db.close());
 
-  Future<void> start(WidgetTester tester, {bool landscape = false, bool onboarding = false}) async {
+  Future<AppState> start(
+    WidgetTester tester, {
+    bool landscape = false,
+    bool onboarding = false,
+    FakeSystem? system,
+    Map<String, String> meta = const {},
+  }) async {
     tester.view.physicalSize = landscape ? const Size(2400, 1080) : const Size(1080, 2400);
     tester.view.devicePixelRatio = 2.75;
     addTearDown(tester.view.reset);
@@ -57,9 +64,12 @@ void main() {
       await tester.runAsync(() async {
         await db.setMeta('onboardingDone', '1');
         await db.setMeta('tourDone', '1');
+        for (final e in meta.entries) {
+          await db.setMeta(e.key, e.value);
+        }
       });
     }
-    final state = AppState(db, collector: android, system: FakeSystem());
+    final state = AppState(db, collector: android, system: system ?? FakeSystem());
     await tester.pumpWidget(TrackingApp(state: state));
     // Datenbankzugriffe laufen echt asynchron
     await tester.runAsync(() async {
@@ -74,7 +84,53 @@ void main() {
       }
     });
     await tester.pump(const Duration(seconds: 1));
+    return state;
   }
+
+  testWidgets('Level-Feier mit Klang, Erfolge-Seite und Shop', (tester) async {
+    final system = FakeSystem();
+    // So tun, als wäre seit dem letzten Öffnen ein Level dazugekommen
+    final state = await start(
+      tester,
+      system: system,
+      meta: {'levelCredited': '0', 'levelSeen': '0'},
+    );
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(find.text('LEVEL UP!'), findsOneWidget);
+    expect(find.text('Level ${state.level} erreicht!'), findsOneWidget);
+    expect(system.sounds, contains('levelup'));
+    await tester.pump(const Duration(seconds: 3));
+    await tester.tap(find.text('Weiter'));
+    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 100)));
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.text('LEVEL UP!'), findsNothing);
+    expect(state.pendingLevelUp, isNull);
+    expect(await tester.runAsync(() => db.getMeta('levelSeen')), '${state.level}');
+    expect(state.rewards.balance, greaterThan(0), reason: 'Level-Cookies gutgeschrieben');
+
+    // Erfolge-Seite: Kontostand und gesperrter Shop
+    await tester.tap(find.byIcon(Icons.emoji_events_outlined));
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.text('🍪 ${state.rewards.balance}'), findsOneWidget);
+    expect(find.textContaining('Öffnet ab Level 5'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+
+    // Shop direkt öffnen (wäre erst ab Level 5 erreichbar)
+    tester
+        .state<NavigatorState>(find.byType(Navigator).first)
+        .push(MaterialPageRoute<void>(builder: (_) => ShopScreen(state: state)));
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.text('Farbthemen'), findsOneWidget);
+    expect(find.text('Aktiv'), findsWidgets, reason: 'Standard-Thema ist angelegt');
+    await tester.tap(find.text('Sunset'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(find.textContaining('ab Level 5'), findsWidgets);
+    expect(tester.takeException(), isNull);
+  });
 
   testWidgets('Übersicht, Woche, Monat, Apps und Mehr werden angezeigt', (tester) async {
     await start(tester);

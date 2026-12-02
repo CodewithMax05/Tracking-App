@@ -2636,8 +2636,17 @@ class $AchievementsTable extends Achievements
     type: DriftSqlType.int,
     requiredDuringInsert: true,
   );
+  static const VerificationMeta _claimedAtMeta = const VerificationMeta('claimedAt');
   @override
-  List<GeneratedColumn> get $columns => [id, tier, unlockedAt];
+  late final GeneratedColumn<int> claimedAt = GeneratedColumn<int>(
+    'claimed_at',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [id, tier, unlockedAt, claimedAt];
   @override
   String get aliasedName => _alias ?? actualTableName;
   @override
@@ -2668,6 +2677,12 @@ class $AchievementsTable extends Achievements
     } else if (isInserting) {
       context.missing(_unlockedAtMeta);
     }
+    if (data.containsKey('claimed_at')) {
+      context.handle(
+        _claimedAtMeta,
+        claimedAt.isAcceptableOrUnknown(data['claimed_at']!, _claimedAtMeta),
+      );
+    }
     return context;
   }
 
@@ -2683,6 +2698,10 @@ class $AchievementsTable extends Achievements
         DriftSqlType.int,
         data['${effectivePrefix}unlocked_at'],
       )!,
+      claimedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}claimed_at'],
+      ),
     );
   }
 
@@ -2698,18 +2717,34 @@ class UnlockedAchievement extends DataClass implements Insertable<UnlockedAchiev
 
   /// ms seit 1970
   final int unlockedAt;
-  const UnlockedAchievement({required this.id, required this.tier, required this.unlockedAt});
+
+  /// Wann abgeholt (ms seit 1970), null = noch nicht (seit Schema 9)
+  final int? claimedAt;
+  const UnlockedAchievement({
+    required this.id,
+    required this.tier,
+    required this.unlockedAt,
+    this.claimedAt,
+  });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
     final map = <String, Expression>{};
     map['id'] = Variable<String>(id);
     map['tier'] = Variable<int>(tier);
     map['unlocked_at'] = Variable<int>(unlockedAt);
+    if (!nullToAbsent || claimedAt != null) {
+      map['claimed_at'] = Variable<int>(claimedAt);
+    }
     return map;
   }
 
   AchievementsCompanion toCompanion(bool nullToAbsent) {
-    return AchievementsCompanion(id: Value(id), tier: Value(tier), unlockedAt: Value(unlockedAt));
+    return AchievementsCompanion(
+      id: Value(id),
+      tier: Value(tier),
+      unlockedAt: Value(unlockedAt),
+      claimedAt: claimedAt == null && nullToAbsent ? const Value.absent() : Value(claimedAt),
+    );
   }
 
   factory UnlockedAchievement.fromJson(Map<String, dynamic> json, {ValueSerializer? serializer}) {
@@ -2718,6 +2753,7 @@ class UnlockedAchievement extends DataClass implements Insertable<UnlockedAchiev
       id: serializer.fromJson<String>(json['id']),
       tier: serializer.fromJson<int>(json['tier']),
       unlockedAt: serializer.fromJson<int>(json['unlockedAt']),
+      claimedAt: serializer.fromJson<int?>(json['claimedAt']),
     );
   }
   @override
@@ -2727,19 +2763,27 @@ class UnlockedAchievement extends DataClass implements Insertable<UnlockedAchiev
       'id': serializer.toJson<String>(id),
       'tier': serializer.toJson<int>(tier),
       'unlockedAt': serializer.toJson<int>(unlockedAt),
+      'claimedAt': serializer.toJson<int?>(claimedAt),
     };
   }
 
-  UnlockedAchievement copyWith({String? id, int? tier, int? unlockedAt}) => UnlockedAchievement(
+  UnlockedAchievement copyWith({
+    String? id,
+    int? tier,
+    int? unlockedAt,
+    Value<int?> claimedAt = const Value.absent(),
+  }) => UnlockedAchievement(
     id: id ?? this.id,
     tier: tier ?? this.tier,
     unlockedAt: unlockedAt ?? this.unlockedAt,
+    claimedAt: claimedAt.present ? claimedAt.value : this.claimedAt,
   );
   UnlockedAchievement copyWithCompanion(AchievementsCompanion data) {
     return UnlockedAchievement(
       id: data.id.present ? data.id.value : this.id,
       tier: data.tier.present ? data.tier.value : this.tier,
       unlockedAt: data.unlockedAt.present ? data.unlockedAt.value : this.unlockedAt,
+      claimedAt: data.claimedAt.present ? data.claimedAt.value : this.claimedAt,
     );
   }
 
@@ -2748,37 +2792,42 @@ class UnlockedAchievement extends DataClass implements Insertable<UnlockedAchiev
     return (StringBuffer('UnlockedAchievement(')
           ..write('id: $id, ')
           ..write('tier: $tier, ')
-          ..write('unlockedAt: $unlockedAt')
+          ..write('unlockedAt: $unlockedAt, ')
+          ..write('claimedAt: $claimedAt')
           ..write(')'))
         .toString();
   }
 
   @override
-  int get hashCode => Object.hash(id, tier, unlockedAt);
+  int get hashCode => Object.hash(id, tier, unlockedAt, claimedAt);
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
       (other is UnlockedAchievement &&
           other.id == this.id &&
           other.tier == this.tier &&
-          other.unlockedAt == this.unlockedAt);
+          other.unlockedAt == this.unlockedAt &&
+          other.claimedAt == this.claimedAt);
 }
 
 class AchievementsCompanion extends UpdateCompanion<UnlockedAchievement> {
   final Value<String> id;
   final Value<int> tier;
   final Value<int> unlockedAt;
+  final Value<int?> claimedAt;
   final Value<int> rowid;
   const AchievementsCompanion({
     this.id = const Value.absent(),
     this.tier = const Value.absent(),
     this.unlockedAt = const Value.absent(),
+    this.claimedAt = const Value.absent(),
     this.rowid = const Value.absent(),
   });
   AchievementsCompanion.insert({
     required String id,
     required int tier,
     required int unlockedAt,
+    this.claimedAt = const Value.absent(),
     this.rowid = const Value.absent(),
   }) : id = Value(id),
        tier = Value(tier),
@@ -2787,12 +2836,14 @@ class AchievementsCompanion extends UpdateCompanion<UnlockedAchievement> {
     Expression<String>? id,
     Expression<int>? tier,
     Expression<int>? unlockedAt,
+    Expression<int>? claimedAt,
     Expression<int>? rowid,
   }) {
     return RawValuesInsertable({
       if (id != null) 'id': id,
       if (tier != null) 'tier': tier,
       if (unlockedAt != null) 'unlocked_at': unlockedAt,
+      if (claimedAt != null) 'claimed_at': claimedAt,
       if (rowid != null) 'rowid': rowid,
     });
   }
@@ -2801,12 +2852,14 @@ class AchievementsCompanion extends UpdateCompanion<UnlockedAchievement> {
     Value<String>? id,
     Value<int>? tier,
     Value<int>? unlockedAt,
+    Value<int?>? claimedAt,
     Value<int>? rowid,
   }) {
     return AchievementsCompanion(
       id: id ?? this.id,
       tier: tier ?? this.tier,
       unlockedAt: unlockedAt ?? this.unlockedAt,
+      claimedAt: claimedAt ?? this.claimedAt,
       rowid: rowid ?? this.rowid,
     );
   }
@@ -2823,6 +2876,9 @@ class AchievementsCompanion extends UpdateCompanion<UnlockedAchievement> {
     if (unlockedAt.present) {
       map['unlocked_at'] = Variable<int>(unlockedAt.value);
     }
+    if (claimedAt.present) {
+      map['claimed_at'] = Variable<int>(claimedAt.value);
+    }
     if (rowid.present) {
       map['rowid'] = Variable<int>(rowid.value);
     }
@@ -2835,6 +2891,7 @@ class AchievementsCompanion extends UpdateCompanion<UnlockedAchievement> {
           ..write('id: $id, ')
           ..write('tier: $tier, ')
           ..write('unlockedAt: $unlockedAt, ')
+          ..write('claimedAt: $claimedAt, ')
           ..write('rowid: $rowid')
           ..write(')'))
         .toString();
@@ -3048,6 +3105,541 @@ class CategoryChoicesCompanion extends UpdateCompanion<CategoryChoice> {
   }
 }
 
+class $CookieLedgerTable extends CookieLedger with TableInfo<$CookieLedgerTable, CookieEntry> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $CookieLedgerTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<int> id = GeneratedColumn<int>(
+    'id',
+    aliasedName,
+    false,
+    hasAutoIncrement: true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways('PRIMARY KEY AUTOINCREMENT'),
+  );
+  static const VerificationMeta _atMeta = const VerificationMeta('at');
+  @override
+  late final GeneratedColumn<int> at = GeneratedColumn<int>(
+    'at',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _amountMeta = const VerificationMeta('amount');
+  @override
+  late final GeneratedColumn<int> amount = GeneratedColumn<int>(
+    'amount',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _reasonMeta = const VerificationMeta('reason');
+  @override
+  late final GeneratedColumn<String> reason = GeneratedColumn<String>(
+    'reason',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [id, at, amount, reason];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'cookie_ledger';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<CookieEntry> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    }
+    if (data.containsKey('at')) {
+      context.handle(_atMeta, at.isAcceptableOrUnknown(data['at']!, _atMeta));
+    } else if (isInserting) {
+      context.missing(_atMeta);
+    }
+    if (data.containsKey('amount')) {
+      context.handle(_amountMeta, amount.isAcceptableOrUnknown(data['amount']!, _amountMeta));
+    } else if (isInserting) {
+      context.missing(_amountMeta);
+    }
+    if (data.containsKey('reason')) {
+      context.handle(_reasonMeta, reason.isAcceptableOrUnknown(data['reason']!, _reasonMeta));
+    } else if (isInserting) {
+      context.missing(_reasonMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  CookieEntry map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return CookieEntry(
+      id: attachedDatabase.typeMapping.read(DriftSqlType.int, data['${effectivePrefix}id'])!,
+      at: attachedDatabase.typeMapping.read(DriftSqlType.int, data['${effectivePrefix}at'])!,
+      amount: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}amount'],
+      )!,
+      reason: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}reason'],
+      )!,
+    );
+  }
+
+  @override
+  $CookieLedgerTable createAlias(String alias) {
+    return $CookieLedgerTable(attachedDatabase, alias);
+  }
+}
+
+class CookieEntry extends DataClass implements Insertable<CookieEntry> {
+  final int id;
+
+  /// ms seit 1970
+  final int at;
+
+  /// Positiv = verdient, negativ = ausgegeben
+  final int amount;
+
+  /// Grund, z. B. "Nutzung", "Erfolg", "Level 6", "Kauf: Sunset"
+  final String reason;
+  const CookieEntry({
+    required this.id,
+    required this.at,
+    required this.amount,
+    required this.reason,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<int>(id);
+    map['at'] = Variable<int>(at);
+    map['amount'] = Variable<int>(amount);
+    map['reason'] = Variable<String>(reason);
+    return map;
+  }
+
+  CookieLedgerCompanion toCompanion(bool nullToAbsent) {
+    return CookieLedgerCompanion(
+      id: Value(id),
+      at: Value(at),
+      amount: Value(amount),
+      reason: Value(reason),
+    );
+  }
+
+  factory CookieEntry.fromJson(Map<String, dynamic> json, {ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return CookieEntry(
+      id: serializer.fromJson<int>(json['id']),
+      at: serializer.fromJson<int>(json['at']),
+      amount: serializer.fromJson<int>(json['amount']),
+      reason: serializer.fromJson<String>(json['reason']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<int>(id),
+      'at': serializer.toJson<int>(at),
+      'amount': serializer.toJson<int>(amount),
+      'reason': serializer.toJson<String>(reason),
+    };
+  }
+
+  CookieEntry copyWith({int? id, int? at, int? amount, String? reason}) => CookieEntry(
+    id: id ?? this.id,
+    at: at ?? this.at,
+    amount: amount ?? this.amount,
+    reason: reason ?? this.reason,
+  );
+  CookieEntry copyWithCompanion(CookieLedgerCompanion data) {
+    return CookieEntry(
+      id: data.id.present ? data.id.value : this.id,
+      at: data.at.present ? data.at.value : this.at,
+      amount: data.amount.present ? data.amount.value : this.amount,
+      reason: data.reason.present ? data.reason.value : this.reason,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('CookieEntry(')
+          ..write('id: $id, ')
+          ..write('at: $at, ')
+          ..write('amount: $amount, ')
+          ..write('reason: $reason')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(id, at, amount, reason);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is CookieEntry &&
+          other.id == this.id &&
+          other.at == this.at &&
+          other.amount == this.amount &&
+          other.reason == this.reason);
+}
+
+class CookieLedgerCompanion extends UpdateCompanion<CookieEntry> {
+  final Value<int> id;
+  final Value<int> at;
+  final Value<int> amount;
+  final Value<String> reason;
+  const CookieLedgerCompanion({
+    this.id = const Value.absent(),
+    this.at = const Value.absent(),
+    this.amount = const Value.absent(),
+    this.reason = const Value.absent(),
+  });
+  CookieLedgerCompanion.insert({
+    this.id = const Value.absent(),
+    required int at,
+    required int amount,
+    required String reason,
+  }) : at = Value(at),
+       amount = Value(amount),
+       reason = Value(reason);
+  static Insertable<CookieEntry> custom({
+    Expression<int>? id,
+    Expression<int>? at,
+    Expression<int>? amount,
+    Expression<String>? reason,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (at != null) 'at': at,
+      if (amount != null) 'amount': amount,
+      if (reason != null) 'reason': reason,
+    });
+  }
+
+  CookieLedgerCompanion copyWith({
+    Value<int>? id,
+    Value<int>? at,
+    Value<int>? amount,
+    Value<String>? reason,
+  }) {
+    return CookieLedgerCompanion(
+      id: id ?? this.id,
+      at: at ?? this.at,
+      amount: amount ?? this.amount,
+      reason: reason ?? this.reason,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<int>(id.value);
+    }
+    if (at.present) {
+      map['at'] = Variable<int>(at.value);
+    }
+    if (amount.present) {
+      map['amount'] = Variable<int>(amount.value);
+    }
+    if (reason.present) {
+      map['reason'] = Variable<String>(reason.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('CookieLedgerCompanion(')
+          ..write('id: $id, ')
+          ..write('at: $at, ')
+          ..write('amount: $amount, ')
+          ..write('reason: $reason')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $PurchasesTable extends Purchases with TableInfo<$PurchasesTable, Purchase> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $PurchasesTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<int> id = GeneratedColumn<int>(
+    'id',
+    aliasedName,
+    false,
+    hasAutoIncrement: true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways('PRIMARY KEY AUTOINCREMENT'),
+  );
+  static const VerificationMeta _itemMeta = const VerificationMeta('item');
+  @override
+  late final GeneratedColumn<String> item = GeneratedColumn<String>(
+    'item',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _atMeta = const VerificationMeta('at');
+  @override
+  late final GeneratedColumn<int> at = GeneratedColumn<int>(
+    'at',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _dayKeyMeta = const VerificationMeta('dayKey');
+  @override
+  late final GeneratedColumn<int> dayKey = GeneratedColumn<int>(
+    'day_key',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [id, item, at, dayKey];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'purchases';
+  @override
+  VerificationContext validateIntegrity(Insertable<Purchase> instance, {bool isInserting = false}) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    }
+    if (data.containsKey('item')) {
+      context.handle(_itemMeta, item.isAcceptableOrUnknown(data['item']!, _itemMeta));
+    } else if (isInserting) {
+      context.missing(_itemMeta);
+    }
+    if (data.containsKey('at')) {
+      context.handle(_atMeta, at.isAcceptableOrUnknown(data['at']!, _atMeta));
+    } else if (isInserting) {
+      context.missing(_atMeta);
+    }
+    if (data.containsKey('day_key')) {
+      context.handle(_dayKeyMeta, dayKey.isAcceptableOrUnknown(data['day_key']!, _dayKeyMeta));
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  Purchase map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return Purchase(
+      id: attachedDatabase.typeMapping.read(DriftSqlType.int, data['${effectivePrefix}id'])!,
+      item: attachedDatabase.typeMapping.read(DriftSqlType.string, data['${effectivePrefix}item'])!,
+      at: attachedDatabase.typeMapping.read(DriftSqlType.int, data['${effectivePrefix}at'])!,
+      dayKey: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}day_key'],
+      ),
+    );
+  }
+
+  @override
+  $PurchasesTable createAlias(String alias) {
+    return $PurchasesTable(attachedDatabase, alias);
+  }
+}
+
+class Purchase extends DataClass implements Insertable<Purchase> {
+  final int id;
+  final String item;
+
+  /// ms seit 1970
+  final int at;
+
+  /// Für Artikel, die für einen Tag gelten (Serien-Schutz)
+  final int? dayKey;
+  const Purchase({required this.id, required this.item, required this.at, this.dayKey});
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<int>(id);
+    map['item'] = Variable<String>(item);
+    map['at'] = Variable<int>(at);
+    if (!nullToAbsent || dayKey != null) {
+      map['day_key'] = Variable<int>(dayKey);
+    }
+    return map;
+  }
+
+  PurchasesCompanion toCompanion(bool nullToAbsent) {
+    return PurchasesCompanion(
+      id: Value(id),
+      item: Value(item),
+      at: Value(at),
+      dayKey: dayKey == null && nullToAbsent ? const Value.absent() : Value(dayKey),
+    );
+  }
+
+  factory Purchase.fromJson(Map<String, dynamic> json, {ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return Purchase(
+      id: serializer.fromJson<int>(json['id']),
+      item: serializer.fromJson<String>(json['item']),
+      at: serializer.fromJson<int>(json['at']),
+      dayKey: serializer.fromJson<int?>(json['dayKey']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<int>(id),
+      'item': serializer.toJson<String>(item),
+      'at': serializer.toJson<int>(at),
+      'dayKey': serializer.toJson<int?>(dayKey),
+    };
+  }
+
+  Purchase copyWith({int? id, String? item, int? at, Value<int?> dayKey = const Value.absent()}) =>
+      Purchase(
+        id: id ?? this.id,
+        item: item ?? this.item,
+        at: at ?? this.at,
+        dayKey: dayKey.present ? dayKey.value : this.dayKey,
+      );
+  Purchase copyWithCompanion(PurchasesCompanion data) {
+    return Purchase(
+      id: data.id.present ? data.id.value : this.id,
+      item: data.item.present ? data.item.value : this.item,
+      at: data.at.present ? data.at.value : this.at,
+      dayKey: data.dayKey.present ? data.dayKey.value : this.dayKey,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('Purchase(')
+          ..write('id: $id, ')
+          ..write('item: $item, ')
+          ..write('at: $at, ')
+          ..write('dayKey: $dayKey')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(id, item, at, dayKey);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is Purchase &&
+          other.id == this.id &&
+          other.item == this.item &&
+          other.at == this.at &&
+          other.dayKey == this.dayKey);
+}
+
+class PurchasesCompanion extends UpdateCompanion<Purchase> {
+  final Value<int> id;
+  final Value<String> item;
+  final Value<int> at;
+  final Value<int?> dayKey;
+  const PurchasesCompanion({
+    this.id = const Value.absent(),
+    this.item = const Value.absent(),
+    this.at = const Value.absent(),
+    this.dayKey = const Value.absent(),
+  });
+  PurchasesCompanion.insert({
+    this.id = const Value.absent(),
+    required String item,
+    required int at,
+    this.dayKey = const Value.absent(),
+  }) : item = Value(item),
+       at = Value(at);
+  static Insertable<Purchase> custom({
+    Expression<int>? id,
+    Expression<String>? item,
+    Expression<int>? at,
+    Expression<int>? dayKey,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (item != null) 'item': item,
+      if (at != null) 'at': at,
+      if (dayKey != null) 'day_key': dayKey,
+    });
+  }
+
+  PurchasesCompanion copyWith({
+    Value<int>? id,
+    Value<String>? item,
+    Value<int>? at,
+    Value<int?>? dayKey,
+  }) {
+    return PurchasesCompanion(
+      id: id ?? this.id,
+      item: item ?? this.item,
+      at: at ?? this.at,
+      dayKey: dayKey ?? this.dayKey,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<int>(id.value);
+    }
+    if (item.present) {
+      map['item'] = Variable<String>(item.value);
+    }
+    if (at.present) {
+      map['at'] = Variable<int>(at.value);
+    }
+    if (dayKey.present) {
+      map['day_key'] = Variable<int>(dayKey.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('PurchasesCompanion(')
+          ..write('id: $id, ')
+          ..write('item: $item, ')
+          ..write('at: $at, ')
+          ..write('dayKey: $dayKey')
+          ..write(')'))
+        .toString();
+  }
+}
+
 abstract class _$AppDatabase extends GeneratedDatabase {
   _$AppDatabase(QueryExecutor e) : super(e);
   $AppDatabaseManager get managers => $AppDatabaseManager(this);
@@ -3061,6 +3653,8 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   late final $NetworkUsagesTable networkUsages = $NetworkUsagesTable(this);
   late final $AchievementsTable achievements = $AchievementsTable(this);
   late final $CategoryChoicesTable categoryChoices = $CategoryChoicesTable(this);
+  late final $CookieLedgerTable cookieLedger = $CookieLedgerTable(this);
+  late final $PurchasesTable purchases = $PurchasesTable(this);
   late final Index rawEventsTimestamp = Index(
     'raw_events_timestamp',
     'CREATE INDEX raw_events_timestamp ON raw_events (timestamp)',
@@ -3084,6 +3678,8 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     networkUsages,
     achievements,
     categoryChoices,
+    cookieLedger,
+    purchases,
     rawEventsTimestamp,
     sessionsDay,
   ];
@@ -4428,12 +5024,14 @@ typedef $$AchievementsTableCreateCompanionBuilder = AchievementsCompanion Functi
   required String id,
   required int tier,
   required int unlockedAt,
+  Value<int?> claimedAt,
   Value<int> rowid,
 });
 typedef $$AchievementsTableUpdateCompanionBuilder = AchievementsCompanion Function({
   Value<String> id,
   Value<int> tier,
   Value<int> unlockedAt,
+  Value<int?> claimedAt,
   Value<int> rowid,
 });
 
@@ -4453,6 +5051,9 @@ class $$AchievementsTableFilterComposer extends Composer<_$AppDatabase, $Achieve
 
   ColumnFilters<int> get unlockedAt =>
       $composableBuilder(column: $table.unlockedAt, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<int> get claimedAt =>
+      $composableBuilder(column: $table.claimedAt, builder: (column) => ColumnFilters(column));
 }
 
 class $$AchievementsTableOrderingComposer extends Composer<_$AppDatabase, $AchievementsTable> {
@@ -4471,6 +5072,9 @@ class $$AchievementsTableOrderingComposer extends Composer<_$AppDatabase, $Achie
 
   ColumnOrderings<int> get unlockedAt =>
       $composableBuilder(column: $table.unlockedAt, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<int> get claimedAt =>
+      $composableBuilder(column: $table.claimedAt, builder: (column) => ColumnOrderings(column));
 }
 
 class $$AchievementsTableAnnotationComposer extends Composer<_$AppDatabase, $AchievementsTable> {
@@ -4489,6 +5093,9 @@ class $$AchievementsTableAnnotationComposer extends Composer<_$AppDatabase, $Ach
 
   GeneratedColumn<int> get unlockedAt =>
       $composableBuilder(column: $table.unlockedAt, builder: (column) => column);
+
+  GeneratedColumn<int> get claimedAt =>
+      $composableBuilder(column: $table.claimedAt, builder: (column) => column);
 }
 
 class $$AchievementsTableTableManager
@@ -4518,22 +5125,32 @@ class $$AchievementsTableTableManager
           createOrderingComposer: () => $$AchievementsTableOrderingComposer($db: db, $table: table),
           createComputedFieldComposer: () =>
               $$AchievementsTableAnnotationComposer($db: db, $table: table),
-          updateCompanionCallback: ({
-            Value<String> id = const Value.absent(),
-            Value<int> tier = const Value.absent(),
-            Value<int> unlockedAt = const Value.absent(),
-            Value<int> rowid = const Value.absent(),
-          }) => AchievementsCompanion(id: id, tier: tier, unlockedAt: unlockedAt, rowid: rowid),
+          updateCompanionCallback:
+              ({
+                Value<String> id = const Value.absent(),
+                Value<int> tier = const Value.absent(),
+                Value<int> unlockedAt = const Value.absent(),
+                Value<int?> claimedAt = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => AchievementsCompanion(
+                id: id,
+                tier: tier,
+                unlockedAt: unlockedAt,
+                claimedAt: claimedAt,
+                rowid: rowid,
+              ),
           createCompanionCallback:
               ({
                 required String id,
                 required int tier,
                 required int unlockedAt,
+                Value<int?> claimedAt = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => AchievementsCompanion.insert(
                 id: id,
                 tier: tier,
                 unlockedAt: unlockedAt,
+                claimedAt: claimedAt,
                 rowid: rowid,
               ),
           withReferenceMapper: (p0) => p0
@@ -4702,6 +5319,280 @@ typedef $$CategoryChoicesTableProcessedTableManager =
       CategoryChoice,
       PrefetchHooks Function()
     >;
+typedef $$CookieLedgerTableCreateCompanionBuilder = CookieLedgerCompanion Function({
+  Value<int> id,
+  required int at,
+  required int amount,
+  required String reason,
+});
+typedef $$CookieLedgerTableUpdateCompanionBuilder = CookieLedgerCompanion Function({
+  Value<int> id,
+  Value<int> at,
+  Value<int> amount,
+  Value<String> reason,
+});
+
+class $$CookieLedgerTableFilterComposer extends Composer<_$AppDatabase, $CookieLedgerTable> {
+  $$CookieLedgerTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<int> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<int> get at =>
+      $composableBuilder(column: $table.at, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<int> get amount =>
+      $composableBuilder(column: $table.amount, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get reason =>
+      $composableBuilder(column: $table.reason, builder: (column) => ColumnFilters(column));
+}
+
+class $$CookieLedgerTableOrderingComposer extends Composer<_$AppDatabase, $CookieLedgerTable> {
+  $$CookieLedgerTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<int> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<int> get at =>
+      $composableBuilder(column: $table.at, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<int> get amount =>
+      $composableBuilder(column: $table.amount, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get reason =>
+      $composableBuilder(column: $table.reason, builder: (column) => ColumnOrderings(column));
+}
+
+class $$CookieLedgerTableAnnotationComposer extends Composer<_$AppDatabase, $CookieLedgerTable> {
+  $$CookieLedgerTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<int> get id => $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<int> get at => $composableBuilder(column: $table.at, builder: (column) => column);
+
+  GeneratedColumn<int> get amount =>
+      $composableBuilder(column: $table.amount, builder: (column) => column);
+
+  GeneratedColumn<String> get reason =>
+      $composableBuilder(column: $table.reason, builder: (column) => column);
+}
+
+class $$CookieLedgerTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $CookieLedgerTable,
+          CookieEntry,
+          $$CookieLedgerTableFilterComposer,
+          $$CookieLedgerTableOrderingComposer,
+          $$CookieLedgerTableAnnotationComposer,
+          $$CookieLedgerTableCreateCompanionBuilder,
+          $$CookieLedgerTableUpdateCompanionBuilder,
+          (CookieEntry, BaseReferences<_$AppDatabase, $CookieLedgerTable, CookieEntry>),
+          CookieEntry,
+          PrefetchHooks Function()
+        > {
+  $$CookieLedgerTableTableManager(_$AppDatabase db, $CookieLedgerTable table)
+    : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () => $$CookieLedgerTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () => $$CookieLedgerTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$CookieLedgerTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback: ({
+            Value<int> id = const Value.absent(),
+            Value<int> at = const Value.absent(),
+            Value<int> amount = const Value.absent(),
+            Value<String> reason = const Value.absent(),
+          }) => CookieLedgerCompanion(id: id, at: at, amount: amount, reason: reason),
+          createCompanionCallback: ({
+            Value<int> id = const Value.absent(),
+            required int at,
+            required int amount,
+            required String reason,
+          }) => CookieLedgerCompanion.insert(id: id, at: at, amount: amount, reason: reason),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$CookieLedgerTable, CookieEntry>(table),
+                  BaseReferences<_$AppDatabase, $CookieLedgerTable, CookieEntry>(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$CookieLedgerTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $CookieLedgerTable,
+      CookieEntry,
+      $$CookieLedgerTableFilterComposer,
+      $$CookieLedgerTableOrderingComposer,
+      $$CookieLedgerTableAnnotationComposer,
+      $$CookieLedgerTableCreateCompanionBuilder,
+      $$CookieLedgerTableUpdateCompanionBuilder,
+      (CookieEntry, BaseReferences<_$AppDatabase, $CookieLedgerTable, CookieEntry>),
+      CookieEntry,
+      PrefetchHooks Function()
+    >;
+typedef $$PurchasesTableCreateCompanionBuilder = PurchasesCompanion Function({
+  Value<int> id,
+  required String item,
+  required int at,
+  Value<int?> dayKey,
+});
+typedef $$PurchasesTableUpdateCompanionBuilder = PurchasesCompanion Function({
+  Value<int> id,
+  Value<String> item,
+  Value<int> at,
+  Value<int?> dayKey,
+});
+
+class $$PurchasesTableFilterComposer extends Composer<_$AppDatabase, $PurchasesTable> {
+  $$PurchasesTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<int> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get item =>
+      $composableBuilder(column: $table.item, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<int> get at =>
+      $composableBuilder(column: $table.at, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<int> get dayKey =>
+      $composableBuilder(column: $table.dayKey, builder: (column) => ColumnFilters(column));
+}
+
+class $$PurchasesTableOrderingComposer extends Composer<_$AppDatabase, $PurchasesTable> {
+  $$PurchasesTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<int> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get item =>
+      $composableBuilder(column: $table.item, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<int> get at =>
+      $composableBuilder(column: $table.at, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<int> get dayKey =>
+      $composableBuilder(column: $table.dayKey, builder: (column) => ColumnOrderings(column));
+}
+
+class $$PurchasesTableAnnotationComposer extends Composer<_$AppDatabase, $PurchasesTable> {
+  $$PurchasesTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<int> get id => $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get item =>
+      $composableBuilder(column: $table.item, builder: (column) => column);
+
+  GeneratedColumn<int> get at => $composableBuilder(column: $table.at, builder: (column) => column);
+
+  GeneratedColumn<int> get dayKey =>
+      $composableBuilder(column: $table.dayKey, builder: (column) => column);
+}
+
+class $$PurchasesTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $PurchasesTable,
+          Purchase,
+          $$PurchasesTableFilterComposer,
+          $$PurchasesTableOrderingComposer,
+          $$PurchasesTableAnnotationComposer,
+          $$PurchasesTableCreateCompanionBuilder,
+          $$PurchasesTableUpdateCompanionBuilder,
+          (Purchase, BaseReferences<_$AppDatabase, $PurchasesTable, Purchase>),
+          Purchase,
+          PrefetchHooks Function()
+        > {
+  $$PurchasesTableTableManager(_$AppDatabase db, $PurchasesTable table)
+    : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () => $$PurchasesTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () => $$PurchasesTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$PurchasesTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback: ({
+            Value<int> id = const Value.absent(),
+            Value<String> item = const Value.absent(),
+            Value<int> at = const Value.absent(),
+            Value<int?> dayKey = const Value.absent(),
+          }) => PurchasesCompanion(id: id, item: item, at: at, dayKey: dayKey),
+          createCompanionCallback: ({
+            Value<int> id = const Value.absent(),
+            required String item,
+            required int at,
+            Value<int?> dayKey = const Value.absent(),
+          }) => PurchasesCompanion.insert(id: id, item: item, at: at, dayKey: dayKey),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$PurchasesTable, Purchase>(table),
+                  BaseReferences<_$AppDatabase, $PurchasesTable, Purchase>(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$PurchasesTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $PurchasesTable,
+      Purchase,
+      $$PurchasesTableFilterComposer,
+      $$PurchasesTableOrderingComposer,
+      $$PurchasesTableAnnotationComposer,
+      $$PurchasesTableCreateCompanionBuilder,
+      $$PurchasesTableUpdateCompanionBuilder,
+      (Purchase, BaseReferences<_$AppDatabase, $PurchasesTable, Purchase>),
+      Purchase,
+      PrefetchHooks Function()
+    >;
 
 class $AppDatabaseManager {
   final _$AppDatabase _db;
@@ -4721,4 +5612,7 @@ class $AppDatabaseManager {
       $$AchievementsTableTableManager(_db, _db.achievements);
   $$CategoryChoicesTableTableManager get categoryChoices =>
       $$CategoryChoicesTableTableManager(_db, _db.categoryChoices);
+  $$CookieLedgerTableTableManager get cookieLedger =>
+      $$CookieLedgerTableTableManager(_db, _db.cookieLedger);
+  $$PurchasesTableTableManager get purchases => $$PurchasesTableTableManager(_db, _db.purchases);
 }

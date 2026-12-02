@@ -4,6 +4,7 @@ import 'package:workmanager/workmanager.dart';
 
 import '../data/achievement_repository.dart';
 import '../data/harvester.dart';
+import '../data/rewards.dart';
 import '../data/insights_repository.dart';
 import '../data/secure_db.dart';
 
@@ -27,6 +28,8 @@ void callbackDispatcher() {
       if (result != null) {
         await checkLimits(db, collector, DateTime.now());
         await checkAchievements(db, collector, DateTime.now());
+        final credit = await creditCookies(db, collector, DateTime.now());
+        await notifyLevelUp(collector, credit.newLevels);
         await updateHomeWidget(db, collector, DateTime.now());
       }
       return true;

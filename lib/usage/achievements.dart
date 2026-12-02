@@ -273,9 +273,10 @@ List<AchievementProgress> evaluateAchievements(AchievementInput input) => [
     }(),
 ];
 
-/// Erfahrungspunkte: 1 pro Minute App-Zeit, 50 pro freigeschalteter Stufe.
-int experience(AchievementInput input, List<AchievementProgress> progress) =>
-    input.totalAppTime.inMinutes + 50 * progress.fold(0, (s, p) => s + p.tier);
+/// Erfahrungspunkte: 1 pro Minute App-Zeit, 50 pro abgeholter Erfolgsstufe,
+/// dazu [boostMinutes] (App-Zeit während eines XP-Boosters zählt doppelt).
+int experience(AchievementInput input, int claimedTiers, {int boostMinutes = 0}) =>
+    input.totalAppTime.inMinutes + 50 * claimedTiers + boostMinutes;
 
 /// XP, ab denen [level] erreicht ist: Level 2 ab 100, 3 ab 300, 4 ab 600, ...
 int xpForLevel(int level) => 50 * level * (level - 1);

@@ -83,6 +83,9 @@ class GlassPanel extends StatelessWidget {
   /// Feiner heller Rand.
   final bool border;
 
+  /// Optionale Akzentfarbe (z. B. Gold für "Abholen"): färbt Glas und Rand.
+  final Color? tint;
+
   const GlassPanel({
     super.key,
     required this.child,
@@ -92,13 +95,15 @@ class GlassPanel extends StatelessWidget {
     this.opacity = 0.55,
     this.onTap,
     this.border = true,
+    this.tint,
   });
 
   @override
   Widget build(BuildContext context) {
     final c = Theme.of(context).colorScheme;
     final dark = Theme.of(context).brightness == Brightness.dark;
-    final tint = dark ? c.surfaceContainerHigh : c.surfaceContainerLowest;
+    final base = dark ? c.surfaceContainerHigh : c.surfaceContainerLowest;
+    final glass = tint == null ? base : Color.lerp(base, tint, dark ? 0.22 : 0.3)!;
 
     Widget content = Padding(padding: padding, child: child);
     if (onTap != null) {
@@ -119,12 +124,14 @@ class GlassPanel extends StatelessWidget {
               begin: Alignment.topLeft,
               end: Alignment.bottomRight,
               colors: [
-                tint.withValues(alpha: (opacity + 0.15).clamp(0, 1)),
-                tint.withValues(alpha: opacity),
+                glass.withValues(alpha: (opacity + 0.15).clamp(0, 1)),
+                glass.withValues(alpha: opacity),
               ],
             ),
             border: !border
                 ? null
+                : tint != null
+                ? Border.all(color: tint!.withValues(alpha: 0.8), width: 1.5)
                 : Border.all(color: Colors.white.withValues(alpha: dark ? 0.10 : 0.6), width: 1),
           ),
           child: content,

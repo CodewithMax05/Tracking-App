@@ -132,7 +132,8 @@ void main() {
       final data = await AchievementRepository(db).load();
       expect(data.unlockedTiers, first);
       expect(data.recent, isNotEmpty);
-      expect(data.xp, 270 + 50 * first);
+      expect(data.xp, 270, reason: 'Stufen bringen erst nach dem Abholen XP');
+      expect(data.unclaimed, hasLength(first));
 
       // Widget bekommt App-Zeit des Tages, Level und Nr. 1
       await updateHomeWidget(db, android, t(2, 20));

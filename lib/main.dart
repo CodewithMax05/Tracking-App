@@ -22,20 +22,31 @@ class TrackingApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return MaterialApp(
-      title: 'GetAddicted',
-      // Die App ist auf Deutsch, auch Kalender und Datumsangaben
-      locale: const Locale('de'),
-      supportedLocales: const [Locale('de')],
-      localizationsDelegates: const [
-        GlobalMaterialLocalizations.delegate,
-        GlobalWidgetsLocalizations.delegate,
-        GlobalCupertinoLocalizations.delegate,
-      ],
-      debugShowCheckedModeBanner: false,
-      theme: buildTheme(Brightness.light),
-      darkTheme: buildTheme(Brightness.dark),
-      home: ShellScreen(state: state),
+    // Farbthema aus dem Shop; "Mitternacht" ist immer dunkel
+    return ListenableBuilder(
+      listenable: state,
+      builder: (context, _) {
+        final item = state.themeItem;
+        final seed = item.seed ?? seedColor;
+        final midnight = item.id == 'theme:midnight';
+        return MaterialApp(
+          title: 'GetAddicted',
+          // Die App ist auf Deutsch, auch Kalender und Datumsangaben
+          locale: const Locale('de'),
+          supportedLocales: const [Locale('de')],
+          localizationsDelegates: const [
+            GlobalMaterialLocalizations.delegate,
+            GlobalWidgetsLocalizations.delegate,
+            GlobalCupertinoLocalizations.delegate,
+          ],
+          debugShowCheckedModeBanner: false,
+          theme: midnight
+              ? buildTheme(Brightness.dark, seed: seed, amoled: true)
+              : buildTheme(Brightness.light, seed: seed),
+          darkTheme: buildTheme(Brightness.dark, seed: seed, amoled: midnight),
+          home: ShellScreen(state: state),
+        );
+      },
     );
   }
 }

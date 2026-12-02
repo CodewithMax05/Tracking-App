@@ -4,6 +4,9 @@ import android.Manifest
 import android.app.AppOpsManager
 import android.content.ComponentName
 import android.content.Intent
+import android.media.AudioManager
+import android.media.MediaPlayer
+import android.os.Bundle
 import android.net.Uri
 import android.os.Handler
 import android.os.Looper
@@ -26,6 +29,34 @@ import io.flutter.plugin.common.MethodChannel
  * Der Kanal hier enthält nur, was eine sichtbare Activity braucht.
  */
 class MainActivity : FlutterFragmentActivity() {
+
+    /** Bereich, den eine angetippte Benachrichtigung öffnen soll. */
+    private var pendingTab: String? = null
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        pendingTab = intent?.getStringExtra("getaddicted.tab")
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        intent.getStringExtra("getaddicted.tab")?.let { pendingTab = it }
+    }
+
+    /** Kurzer Klang (res/raw), nicht im Lautlos- oder Vibrationsmodus. */
+    private fun playSound(name: String) {
+        val audio = getSystemService(AudioManager::class.java)
+        if (audio.ringerMode != AudioManager.RINGER_MODE_NORMAL) return
+        val res = when (name) {
+            "levelup" -> R.raw.levelup
+            "coin" -> R.raw.coin
+            else -> return
+        }
+        MediaPlayer.create(this, res)?.apply {
+            setOnCompletionListener { it.release() }
+            start()
+        }
+    }
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
@@ -52,6 +83,14 @@ class MainActivity : FlutterFragmentActivity() {
                     // wieder schließen, sobald die Berechtigung erteilt ist
                     "openGuided" -> {
                         openGuided(call.argument<String>("what") ?: "usage", call.argument<String>("hint"))
+                        result.success(null)
+                    }
+                    "takeLaunchTab" -> {
+                        result.success(pendingTab)
+                        pendingTab = null
+                    }
+                    "playSound" -> {
+                        playSound(call.argument<String>("name") ?: "")
                         result.success(null)
                     }
                     else -> result.notImplemented()

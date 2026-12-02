@@ -120,12 +120,16 @@ class GlassNavBar extends StatelessWidget {
   final ValueChanged<int> onSelected;
   final bool vertical;
 
+  /// Ziele mit Hinweis-Punkt (z. B. Erfolge zum Abholen)
+  final Set<int> badges;
+
   const GlassNavBar({
     super.key,
     required this.items,
     required this.selected,
     required this.onSelected,
     this.vertical = false,
+    this.badges = const {},
   });
 
   @override
@@ -143,6 +147,7 @@ class GlassNavBar extends StatelessWidget {
             label: items[i].$3,
             selected: i == selected,
             vertical: vertical,
+            badge: badges.contains(i),
             onTap: () => onSelected(i),
             colors: c,
             style: vertical ? theme.textTheme.labelSmall! : theme.textTheme.labelLarge!,
@@ -209,6 +214,7 @@ class _NavItem extends StatelessWidget {
   final String label;
   final bool selected;
   final bool vertical;
+  final bool badge;
   final VoidCallback onTap;
   final ColorScheme colors;
   final TextStyle style;
@@ -218,6 +224,7 @@ class _NavItem extends StatelessWidget {
     required this.label,
     required this.selected,
     required this.vertical,
+    this.badge = false,
     required this.onTap,
     required this.colors,
     required this.style,
@@ -250,7 +257,12 @@ class _NavItem extends StatelessWidget {
                 direction: vertical ? Axis.vertical : Axis.horizontal,
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Icon(icon, color: fg),
+                  Badge(
+                    isLabelVisible: badge,
+                    smallSize: 9,
+                    backgroundColor: const Color(0xFFF2C14E),
+                    child: Icon(icon, color: fg),
+                  ),
                   if (selected) ...[
                     SizedBox(width: vertical ? 0 : 8, height: vertical ? 2 : 0),
                     Text(
