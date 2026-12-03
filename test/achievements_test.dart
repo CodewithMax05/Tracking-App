@@ -35,6 +35,23 @@ void main() {
     expect(of('social').tier, 0);
   });
 
+  test('Erreichte Stufe bleibt bis zum Abholen stehen (5 / 5 statt 6 / 10)', () {
+    final p = evaluateAchievements(const AchievementInput(totalAppTime: Duration(hours: 12)));
+    final total = p.firstWhere((x) => x.def.id == 'screen_total'); // Ziele 1 h, 10 h, 50 h …
+    // 1 h und 10 h erreicht, nichts abgeholt: 10 h / 10 h, voll, bereit
+    var s = total.shown(2);
+    expect((s.index, s.value, s.goal, s.fraction, s.ready), (1, 600, 600, 1.0, true));
+    // Nur 1 h offen (10 h schon abgeholt) wäre: 1 h / 1 h
+    s = total.shown(1);
+    expect((s.value, s.goal), (60, 60));
+    // Alles abgeholt: weiter zur nächsten Stufe, echter Wert
+    s = total.shown(0);
+    expect((s.index, s.value, s.goal, s.ready), (2, 720, 3000, false));
+    expect(s.fraction, closeTo(720 / 3000, 0.001));
+    // Kein Rekordjäger mehr (ein früher Riesen-Rekord wäre nie zu schlagen)
+    expect(p.any((x) => x.def.id == 'records'), isFalse);
+  });
+
   test('Kategorie-Erfolge zählen Zeit pro Kategorie', () {
     final p = evaluateAchievements(
       const AchievementInput(

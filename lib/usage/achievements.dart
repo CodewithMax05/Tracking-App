@@ -48,9 +48,6 @@ class AchievementInput {
   /// Tage, an denen die goldene Stunde mindestens 15 min genutzt wurde
   final int goldenHoursUsed;
 
-  /// Wie oft ein neuer Tagesrekord aufgestellt wurde
-  final int recordDays;
-
   /// Meiste App-Zeit an einem Wochenende (Sa + So)
   final Duration bestWeekend;
 
@@ -80,7 +77,6 @@ class AchievementInput {
     this.categoryTime = const {},
     this.daysUsed = 0,
     this.goldenHoursUsed = 0,
-    this.recordDays = 0,
     this.bestWeekend = Duration.zero,
     this.maxCategoriesPerDay = 0,
     this.shopItemsOwned = 0,
@@ -271,15 +267,6 @@ final achievementDefs = <AchievementDef>[
     value: (i) => i.goldenHoursUsed,
   ),
   AchievementDef(
-    id: 'records',
-    title: 'Rekordjäger',
-    description: '{}× neuer Tagesrekord',
-    icon: Icons.trending_up_rounded,
-    unit: AchievementUnit.count,
-    tiers: const [1, 3, 5, 10, 20],
-    value: (i) => i.recordDays,
-  ),
-  AchievementDef(
     id: 'weekend',
     title: 'Wochenend-Held',
     description: '{} App-Zeit an einem Wochenende',
@@ -357,6 +344,26 @@ class AchievementProgress {
   double get fraction {
     if (complete) return 1;
     return (value / def.tiers[tier]).clamp(0.0, 1.0).toDouble();
+  }
+
+  /// Was die Karte zeigt. Ist eine Stufe erreicht, aber noch nicht
+  /// abgeholt ([highestOpenTier], 1-basiert, 0 = keine), bleibt sie stehen
+  /// ("5 / 5"), bis man abholt; erst dann geht es mit der nächsten weiter
+  /// ("6 / 10"). Gezählt wird trotzdem weiter ([value] bleibt echt).
+  /// index = Stufe (0-basiert), goal = null bei "alles geschafft".
+  ({int index, num value, num? goal, double fraction, bool ready}) shown(int highestOpenTier) {
+    if (highestOpenTier > 0) {
+      final goal = def.tiers[highestOpenTier - 1];
+      return (
+        index: highestOpenTier - 1,
+        value: value > goal ? goal : value,
+        goal: goal,
+        fraction: 1,
+        ready: true,
+      );
+    }
+    if (complete) return (index: tier, value: value, goal: null, fraction: 1, ready: false);
+    return (index: tier, value: value, goal: def.tiers[tier], fraction: fraction, ready: false);
   }
 }
 

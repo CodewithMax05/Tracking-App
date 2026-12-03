@@ -97,8 +97,7 @@ class AchievementRepository {
     }
 
     var total = Duration.zero, best = Duration.zero;
-    var longest = 0, night = 0, early = 0, golden = 0, daysUsed = 0, records = 0;
-    var runningBest = 0;
+    var longest = 0, night = 0, early = 0, golden = 0, daysUsed = 0;
     final byDay = <int, int>{};
     for (final d in days) {
       final t = Duration(milliseconds: d.appTimeMs);
@@ -110,13 +109,6 @@ class AchievementRepository {
       if ((d.nightMs ?? 0) > night) night = d.nightMs!;
       if ((d.earlyMs ?? 0) > early) early = d.earlyMs!;
       if ((d.goldenMs ?? 0) >= const Duration(minutes: 15).inMilliseconds) golden++;
-      // Neuer Tagesrekord: mehr als alle Tage davor (ab 30 min, nicht der erste Tag)
-      if (runningBest > 0 &&
-          d.appTimeMs > runningBest &&
-          d.appTimeMs >= const Duration(minutes: 30).inMilliseconds) {
-        records++;
-      }
-      if (d.appTimeMs > runningBest) runningBest = d.appTimeMs;
     }
 
     // Bestes Wochenende (Samstag + Sonntag)
@@ -221,7 +213,6 @@ class AchievementRepository {
       categoryTime: categoryTime,
       daysUsed: daysUsed,
       goldenHoursUsed: golden,
-      recordDays: records,
       bestWeekend: Duration(milliseconds: weekend),
       maxCategoriesPerDay: maxOf(categoriesPerDay.values.map((s) => s.length)),
       shopItemsOwned: owned.length,

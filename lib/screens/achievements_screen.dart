@@ -441,6 +441,11 @@ class _AchievementCard extends StatelessWidget {
     final def = p.def;
     final locked = p.tier == 0;
     final open = _open;
+    // Erreichte, noch nicht abgeholte Stufe bleibt bis zum Abholen stehen
+    final shown = p.shown(open.isEmpty ? 0 : open.last);
+    final ready = shown.ready;
+    final shownIndex = shown.index;
+    final goal = shown.goal;
     return GlassPanel(
       padding: const EdgeInsets.all(16),
       tint: open.isEmpty ? null : cookieGold,
@@ -491,11 +496,11 @@ class _AchievementCard extends StatelessWidget {
             style: theme.textTheme.titleMedium!.copyWith(fontWeight: FontWeight.w800),
           ),
           Text(
-            p.complete
+            goal == null
                 ? 'Alle Stufen geschafft!'
-                : p.tier == 5
-                ? 'Legende: ${def.describe(p.tier)}'
-                : def.describe(p.tier),
+                : shownIndex == 5
+                ? 'Legende: ${def.describe(shownIndex)}'
+                : def.describe(shownIndex),
             maxLines: 2,
             style: theme.textTheme.bodySmall!.copyWith(color: c.onSurfaceVariant),
           ),
@@ -503,17 +508,19 @@ class _AchievementCard extends StatelessWidget {
           ClipRRect(
             borderRadius: BorderRadius.circular(4),
             child: LinearProgressIndicator(
-              value: p.fraction,
+              value: shown.fraction,
               minHeight: 6,
-              color: p.complete ? tierColor(c, def.tiers.length) : c.primary,
+              color: ready
+                  ? tierColor(c, open.last)
+                  : p.complete
+                  ? tierColor(c, def.tiers.length)
+                  : c.primary,
               backgroundColor: c.surfaceContainerHighest.withValues(alpha: 0.6),
             ),
           ),
           const SizedBox(height: 4),
           Text(
-            p.complete
-                ? def.format(p.value)
-                : '${def.format(p.value)} / ${def.format(def.tiers[p.tier])}',
+            goal == null ? def.format(p.value) : '${def.format(shown.value)} / ${def.format(goal)}',
             style: theme.textTheme.labelSmall,
           ),
           if (open.isNotEmpty) ...[
