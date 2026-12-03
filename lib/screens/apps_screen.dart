@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../app_state.dart';
+import '../ui/coach_tour.dart';
 import '../ui/glass.dart';
 import '../ui/period_header.dart';
 import '../ui/period_strip.dart';
@@ -80,13 +81,17 @@ class _AppsScreenState extends State<AppsScreen> {
                             padding: const EdgeInsets.fromLTRB(12, 8, 8, 8),
                             child: Column(
                               children: [
-                                for (final a in apps)
-                                  AppUsageRow(
-                                    state: state,
-                                    app: a,
-                                    fraction: maxKey == 0 ? 0 : key(a) / maxKey,
-                                    subtitle: _subtitle(state, a),
-                                    value: _sort == _Sort.background ? a.service : null,
+                                for (final (i, a) in apps.indexed)
+                                  KeyedSubtree(
+                                    // Erste App: Ziel für den Rundgang
+                                    key: i == 0 ? TourTargets.firstApp : null,
+                                    child: AppUsageRow(
+                                      state: state,
+                                      app: a,
+                                      fraction: maxKey == 0 ? 0 : key(a) / maxKey,
+                                      subtitle: _subtitle(state, a),
+                                      value: _sort == _Sort.background ? a.service : null,
+                                    ),
                                   ),
                               ],
                             ),

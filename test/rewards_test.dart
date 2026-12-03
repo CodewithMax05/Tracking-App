@@ -222,7 +222,7 @@ void main() {
       expect(r.goldenAt(t(2, 21, 10))?.end, t(2, 22), reason: 'läuft 60 min ab Kauf');
     });
 
-    test('Testmodus: alles weg nach dem Ausschalten, echte Gutschriften bleiben', () async {
+    test('Reste des alten Testmodus: alles weg, echte Gutschriften bleiben', () async {
       await creditCookies(db, android, t(2, 20));
       final before = await db.cookieBalance();
       final owned = (await loadRewards(db, t(2, 20))).owned;
@@ -230,7 +230,7 @@ void main() {
       final start = t(2, 21).millisecondsSinceEpoch;
       await db.setMeta('testMode', '$start');
       await db.addCookiesOnce('test:cookies', 10000, 'Testmodus', t(2, 21));
-      await grantSpecials(db, 30, 30, t(2, 21), all: true);
+      await grantSpecials(db, 30, 30, t(2, 21));
       expect(await buyItem(db, shopItem('theme:neon')!, 30, t(2, 21, 5)), isNull);
       expect((await loadRewards(db, t(2, 21, 5))).theme, 'theme:neon');
       // Echte Nutzung während des Tests
@@ -240,8 +240,9 @@ void main() {
       await db.setMeta('levelCredited', '9');
       await db.setMeta('levelSeen', '9');
 
-      await endTestMode(db, t(2, 22));
+      expect(await removeTestModeLeftovers(db, t(2, 22)), isTrue);
       expect(await db.getMeta('testMode'), isNull);
+      expect(await removeTestModeLeftovers(db, t(2, 23)), isFalse, reason: 'nur einmal');
       expect(await db.hasCookieRef('level:9'), isFalse, reason: 'Test-Level zurückgenommen');
       expect(int.parse((await db.getMeta('levelSeen'))!), lessThan(9));
       final r = await loadRewards(db, t(2, 22));

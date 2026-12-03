@@ -5,9 +5,12 @@ import 'package:material_ui/material_ui.dart';
 import 'package:tracking_app/app_state.dart';
 import 'package:tracking_app/data/database.dart';
 import 'package:tracking_app/main.dart';
+import 'package:tracking_app/security/app_lock.dart';
 import 'package:tracking_app/screens/achievements_screen.dart';
+import 'package:tracking_app/screens/privacy_screen.dart';
 import 'package:tracking_app/screens/shop_screen.dart';
 import 'package:tracking_app/screens/year_review_screen.dart' show reviewClock;
+import 'package:tracking_app/ui/coach_tour.dart';
 import 'package:usage_collector/usage_collector.dart';
 
 import 'fakes.dart';
@@ -56,11 +59,15 @@ void main() {
     bool landscape = false,
     bool onboarding = false,
     FakeSystem? system,
+    AppLock? lock,
     Map<String, String> meta = const {},
   }) async {
     tester.view.physicalSize = landscape ? const Size(2400, 1080) : const Size(1080, 2400);
     tester.view.devicePixelRatio = 2.75;
     addTearDown(tester.view.reset);
+    // Feste Uhr für den Jahresrückblick: ohne Dezember-Karte oben, sonst
+    // hingen die Tests vom Monat ab
+    reviewClock = () => DateTime(DateTime.now().year, 6, 15);
     if (!onboarding) {
       await tester.runAsync(() async {
         await db.setMeta('onboardingDone', '1');
@@ -70,7 +77,7 @@ void main() {
         }
       });
     }
-    final state = AppState(db, collector: android, system: system ?? FakeSystem());
+    final state = AppState(db, collector: android, system: system ?? FakeSystem(), lock: lock);
     await tester.pumpWidget(TrackingApp(state: state));
     // Datenbankzugriffe laufen echt asynchron
     await tester.runAsync(() async {
@@ -267,7 +274,19 @@ void main() {
     expect(find.text('Danke fürs Mitzählen!'), findsOneWidget);
     await tester.tap(find.byTooltip('Schließen'));
     await tester.pump(const Duration(seconds: 1));
-    reviewClock = DateTime.now;
+    // Im Dezember steht der Rückblick auch in der Tagesansicht ganz oben
+    await tester.tap(find.text('Tag'));
+    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 300)));
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.text('Jahresrückblick $year'), findsOneWidget);
+    expect(find.text('Stand heute. Wächst bis Silvester mit.'), findsOneWidget);
+    reviewClock = () => DateTime(year, 6, 15);
+    await tester.tap(find.byTooltip('Aktualisieren'));
+    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 300)));
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.text('Jahresrückblick $year'), findsNothing, reason: 'nur Dezember/Januar');
     await tester.tap(find.byIcon(Icons.insights_outlined));
     await tester.pump(const Duration(seconds: 1));
 
@@ -292,8 +311,40 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('App-Sperre: offene Unterseiten verschwinden beim erneuten Sperren', (tester) async {
+    final lock = _FakeLock();
+    final state = await start(tester, lock: lock, meta: {'appLock': '1'});
+    await tester.pump(const Duration(seconds: 1));
+    expect(state.locked, isFalse, reason: 'Fake-Entsperren klappt');
+    // Unterseite öffnen: Datenschutz
+    await tester.tap(find.byIcon(Icons.settings_outlined));
+    await tester.pump(const Duration(seconds: 1));
+    await tester.ensureVisible(find.text('Datenschutz', skipOffstage: false));
+    await tester.pump();
+    await tester.tap(find.text('Datenschutz'));
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.byType(PrivacyScreen), findsOneWidget);
+
+    // In den Hintergrund, Sperrzeit abgelaufen, Entsperren schlägt fehl
+    state.lockDelay = Duration.zero;
+    lock.ok = false;
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
+    await tester.pump();
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await tester.pump();
+    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 200)));
+    await tester.pump(const Duration(seconds: 1));
+    expect(state.locked, isTrue);
+    expect(find.byType(PrivacyScreen), findsNothing, reason: 'nichts über der Sperre');
+    expect(find.text('Entsperren'), findsOneWidget);
+
+    // Fremde App startet mit unsinnigem Ziel: wird ignoriert
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('Quermodus: Navigation links, Karten in zwei Spalten', (tester) async {
-    await start(tester, landscape: true);
+    final state = await start(tester, landscape: true);
     // Navigationsleiste steht links, nicht unten
     expect(tester.getCenter(find.byIcon(Icons.apps_outlined)).dx, lessThan(100));
     // "Über den Tag" (links) und "Meistgenutzt" (rechts) nebeneinander
@@ -313,6 +364,37 @@ void main() {
       await tester.pump(const Duration(seconds: 1));
       expect(tester.takeException(), isNull);
     }
+
+    // Rundgang aus den Einstellungen: auch quer ohne Überlauf, jede Stelle
+    // wird gefunden und hervorgehoben
+    state.replayTour();
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.text('Kurzer Rundgang'), findsOneWidget);
+    for (var i = 0; i < appTourSteps.length - 1; i++) {
+      await tester.tap(find.text('Weiter'));
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+      expect(tester.takeException(), isNull);
+      final step = appTourSteps[i + 1];
+      if (step.target != null) {
+        expect(step.target!.currentContext, isNotNull, reason: step.title);
+      }
+    }
+    // Zurück und Abbrechen
+    await tester.tap(
+      find.descendant(of: find.byType(CoachTour), matching: find.byTooltip('Zurück')),
+    );
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+    expect(
+      find.descendant(of: find.byType(CoachTour), matching: find.text('Einstellungen')),
+      findsOneWidget,
+    );
+    await tester.tap(find.byTooltip('Rundgang beenden'));
+    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 100)));
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.byType(CoachTour), findsNothing);
   });
 
   testWidgets('Einrichtung: Schritte, Überspringen, Abschluss', (tester) async {
@@ -344,15 +426,31 @@ void main() {
     await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 500)));
     await tester.pump();
     await tester.pump(const Duration(seconds: 1));
-    // Rundgang: durchblättern bis "Fertig"
-    expect(find.text('Rundgang 1/6'), findsOneWidget);
-    for (var i = 0; i < 5; i++) {
+    // Rundgang mit Lichtkegel: führt durch alle Tabs bis "Alles bereit!"
+    expect(find.text('Kurzer Rundgang'), findsOneWidget);
+    const expected = [
+      'Zeitraum wählen',
+      'Deine Übersicht',
+      'Alle Apps',
+      'Auswertung',
+      'Level und XP',
+      'Cookies 🍪',
+      'Shop',
+      'Einstellungen',
+      'Alles bereit!',
+    ];
+    for (final title in expected) {
       await tester.tap(find.text('Weiter'));
       await tester.pump();
       await tester.pump(const Duration(seconds: 1));
+      expect(tester.takeException(), isNull);
+      expect(
+        find.descendant(of: find.byType(CoachTour), matching: find.text(title)),
+        findsOneWidget,
+        reason: title,
+      );
     }
-    expect(find.text('Tipp: Widget'), findsOneWidget);
-    await tester.tap(find.text('Fertig'));
+    await tester.tap(find.text('Los geht’s'));
     await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 300)));
     await tester.pump();
     await tester.pump(const Duration(seconds: 1));
@@ -361,4 +459,15 @@ void main() {
     expect(await tester.runAsync(() => db.getMeta('tourDone')), '1');
     expect(tester.takeException(), isNull);
   });
+}
+
+/// App-Sperre ohne echten System-Dialog.
+class _FakeLock extends AppLock {
+  bool ok = true;
+
+  @override
+  Future<bool> isSupported() async => true;
+
+  @override
+  Future<bool> authenticate(String reason) async => ok;
 }

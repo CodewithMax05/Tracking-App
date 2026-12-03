@@ -760,6 +760,20 @@ class _Summary extends StatelessWidget {
 /// Uhr für die Freischaltung des Rückblicks (in Tests ersetzbar).
 DateTime Function() reviewClock = DateTime.now;
 
+/// Rückblick, der in der Übersicht ganz oben steht: im Dezember der des
+/// laufenden Jahres (live), im Januar der fertige des Vorjahres. Nur wenn es
+/// für das Jahr Daten gibt ([dayTotals]: App-Zeit pro dayKey).
+int? featuredReviewYear(DateTime now, Map<int, Duration> dayTotals) {
+  final year = switch (now.month) {
+    12 => now.year,
+    1 => now.year - 1,
+    _ => null,
+  };
+  if (year == null) return null;
+  final hasData = dayTotals.entries.any((e) => e.key ~/ 10000 == year && e.value > Duration.zero);
+  return hasData ? year : null;
+}
+
 /// Karte in der Jahresansicht. Vor dem 1.12. ein Vorgeschmack mit
 /// Countdown, im Dezember live ("Stand heute"), für vergangene Jahre der
 /// dauerhaft gespeicherte Rückblick.
@@ -767,7 +781,15 @@ class YearReviewTeaser extends StatelessWidget {
   final AppState state;
   final int year;
 
-  const YearReviewTeaser({super.key, required this.state, required this.year});
+  /// Ganz oben in der Übersicht: mit Glanz, damit man sie nicht übersieht
+  final bool featured;
+
+  const YearReviewTeaser({
+    super.key,
+    required this.state,
+    required this.year,
+    this.featured = false,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -784,7 +806,7 @@ class YearReviewTeaser extends StatelessWidget {
     ).difference(DateTime(now.year, now.month, now.day)).inDays;
     final fg = available ? c.onPrimary : c.onSurfaceVariant;
 
-    return ClipRRect(
+    final card = ClipRRect(
       borderRadius: BorderRadius.circular(32),
       child: Material(
         child: Ink(
@@ -846,5 +868,67 @@ class YearReviewTeaser extends StatelessWidget {
         ),
       ),
     );
+    return featured && available ? _Shine(child: card) : card;
   }
+}
+
+/// Glanzstreifen, der alle paar Sekunden über die Karte wandert.
+class _Shine extends StatefulWidget {
+  final Widget child;
+
+  const _Shine({required this.child});
+
+  @override
+  State<_Shine> createState() => _ShineState();
+}
+
+class _ShineState extends State<_Shine> with SingleTickerProviderStateMixin {
+  late final _anim = AnimationController(vsync: this, duration: const Duration(milliseconds: 3600))
+    ..repeat();
+
+  @override
+  void dispose() {
+    _anim.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => Stack(
+    children: [
+      widget.child,
+      Positioned.fill(
+        child: IgnorePointer(
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(32),
+            child: AnimatedBuilder(
+              animation: _anim,
+              builder: (context, _) {
+                // Streifen im ersten Drittel der Runde, danach Pause
+                final p = -0.3 + 1.6 * (_anim.value * 3).clamp(0.0, 1.0);
+                if (p < -0.15 || p > 1.15) return const SizedBox.shrink();
+                return DecoratedBox(
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                      begin: Alignment.topLeft,
+                      end: Alignment.bottomRight,
+                      colors: [
+                        Colors.white.withValues(alpha: 0),
+                        Colors.white.withValues(alpha: 0.32),
+                        Colors.white.withValues(alpha: 0),
+                      ],
+                      stops: [
+                        (p - 0.14).clamp(0.0, 1.0),
+                        p.clamp(0.0, 1.0),
+                        (p + 0.14).clamp(0.0, 1.0),
+                      ],
+                    ),
+                  ),
+                );
+              },
+            ),
+          ),
+        ),
+      ),
+    ],
+  );
 }

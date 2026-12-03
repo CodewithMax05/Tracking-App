@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../app_state.dart';
 import '../data/achievement_repository.dart';
+import '../ui/coach_tour.dart';
 import '../ui/cookie_chip.dart';
 import '../ui/glass.dart';
 import '../ui/level_badge.dart';
@@ -63,6 +64,9 @@ class AchievementsScreen extends StatelessWidget {
           onRefresh: state.refresh,
           edgeOffset: MediaQuery.paddingOf(context).top,
           child: ListView(
+            // Karten weiter unten (Shop) auch im Quermodus schon aufbauen,
+            // damit der Rundgang sie findet
+            scrollCacheExtent: const ScrollCacheExtent.pixels(1200),
             padding: EdgeInsets.fromLTRB(
               16,
               MediaQuery.paddingOf(context).top + 8,
@@ -93,20 +97,10 @@ class AchievementsScreen extends StatelessWidget {
                         ],
                       ),
                     ),
-                    if (state.testMode) ...[
-                      Chip(
-                        label: const Text('TEST'),
-                        visualDensity: VisualDensity.compact,
-                        backgroundColor: c.tertiaryContainer,
-                        labelStyle: TextStyle(
-                          color: c.onTertiaryContainer,
-                          fontWeight: FontWeight.w900,
-                        ),
-                        side: BorderSide.none,
-                      ),
-                      const SizedBox(width: 6),
-                    ],
-                    CookieChip(balance: state.rewards.balance),
+                    KeyedSubtree(
+                      key: TourTargets.cookies,
+                      child: CookieChip(balance: state.rewards.balance),
+                    ),
                   ],
                 ),
               ),
@@ -124,11 +118,11 @@ class AchievementsScreen extends StatelessWidget {
                   _ClaimAllCard(state: state, data: data),
                   const SizedBox(height: 12),
                 ],
-                _LevelCard(data: data, state: state),
+                KeyedSubtree(key: TourTargets.level, child: _LevelCard(data: data, state: state)),
                 const SizedBox(height: 12),
                 StreakCard(state: state, data: data),
                 const SizedBox(height: 12),
-                _ShopCard(state: state),
+                KeyedSubtree(key: TourTargets.shop, child: _ShopCard(state: state)),
                 if (data.recent.isNotEmpty) ...[
                   const SizedBox(height: 12),
                   _RecentCard(data: data),

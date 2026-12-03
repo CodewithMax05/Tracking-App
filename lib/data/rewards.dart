@@ -281,35 +281,35 @@ Future<bool> notifyGoldenHour(AppDatabase db, UsageCollector collector, DateTime
   return true;
 }
 
-/// Testmodus beenden: Test-Cookies, Käufe und Freischaltungen seit dem
-/// Start löschen und Level zurücknehmen, die nur durch Test-Käufe
-/// ("Sammlerstück"-Stufen) erreicht wurden.
-Future<void> endTestMode(AppDatabase db, DateTime now) async {
-  final start = int.tryParse(await db.getMeta('testMode') ?? '');
+/// Reste des früheren Testmodus (nur in Test-Versionen vom 02.12.2026)
+/// entfernen: Test-Cookies, Käufe und Freischaltungen seit dem Start und
+/// Level, die nur durch Test-Käufe ("Sammlerstück"-Stufen) erreicht wurden.
+/// Gibt zurück, ob etwas aufzuräumen war. Kann nichts freischalten.
+Future<bool> removeTestModeLeftovers(AppDatabase db, DateTime now) async {
+  final marker = await db.getMeta('testMode');
+  if (marker == null) return false;
+  final start = int.tryParse(marker);
   if (start != null) {
     await db.deleteTestData(start);
     final level = (await AchievementRepository(db).load(now: now)).level.$1;
     await db.rollbackLevelsAbove(level, start);
   }
   await db.customStatement("DELETE FROM meta WHERE key = 'testMode'");
+  return true;
 }
 
-/// Spezialbelohnungen freischalten, deren Bedingung erfüllt ist
-/// ([all] = Testmodus: alle).
+/// Spezialbelohnungen freischalten, deren Bedingung erfüllt ist.
 Future<List<ShopItem>> grantSpecials(
   AppDatabase db,
   int level,
   int bestStreak,
-  DateTime now, {
-  bool all = false,
-}) async {
+  DateTime now,
+) async {
   final owned = {for (final p in await db.allPurchases()) p.item};
   final reviewSeen = await db.getMeta('reviewSeen') != null;
   final out = <ShopItem>[];
   for (final item in shopItems.where((i) => i.special != null && !owned.contains(i.id))) {
-    final ok =
-        all ||
-        switch (item.special!) {
+    final ok = switch (item.special!) {
           Special.level => level >= item.minLevel,
           Special.streak30 => bestStreak >= 30,
           Special.december => now.month == 12,

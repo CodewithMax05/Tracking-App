@@ -721,8 +721,8 @@ class AppDatabase extends _$AppDatabase {
         return amount - before;
       });
 
-  /// Testmodus beenden: Test-Cookies, alle Käufe und Freischaltungen seit
-  /// [startMs] entfernen. Echte Gutschriften (Nutzung, Erfolge, Aufgaben)
+  /// Reste des früheren Testmodus: Test-Cookies, alle Käufe und
+  /// Freischaltungen seit [startMs] entfernen. Echte Gutschriften (Nutzung, Erfolge, Aufgaben)
   /// aus der Testzeit bleiben.
   Future<void> deleteTestData(int startMs) => transaction(() async {
     await (delete(cookieLedger)..where(

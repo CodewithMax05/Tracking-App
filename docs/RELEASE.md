@@ -74,6 +74,6 @@ Texte und Antworten für die Formulare: `docs/PLAY_STORE.md`.
 4. Berechtigungs-Erklärungen: `QUERY_ALL_PACKAGES`, Nutzungszugriff, Benachrichtigungszugriff
 5. Interner Test → Geschlossener Test (Google verlangt für neue Entwicklerkonten einen geschlossenen Test mit mehreren Testern über 14 Tage) → Produktion
 
-## Vor dem Store-Release: Testmodus abschalten
+## Testmodus
 
-In `lib/version.dart` muss `testModeAvailable = false` stehen (Stand 02.12.2026: ist aus). Sonst kann jeder in den Einstellungen den Testmodus (10.000 Cookies, alles freigeschaltet) einschalten. War der Testmodus auf einem Gerät noch an, räumt die App die Testdaten beim nächsten Start selbst auf.
+Den Testmodus (10.000 Cookies, alles freigeschaltet) gibt es seit 03.12.2026 nicht mehr im Code. War er auf einem Gerät mit einer alten Test-Version noch an, räumt die App die Testdaten beim nächsten Start selbst auf (`removeTestModeLeftovers`).

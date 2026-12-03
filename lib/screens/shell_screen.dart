@@ -2,6 +2,7 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../app_state.dart';
+import '../ui/coach_tour.dart';
 import '../ui/glass.dart';
 import '../ui/level_up.dart';
 import '../ui/responsive.dart';
@@ -15,7 +16,6 @@ import 'insights_screen.dart';
 import 'lock_screen.dart';
 import 'more_screen.dart';
 import 'onboarding_screen.dart';
-import 'tour_screen.dart';
 import 'year_review_screen.dart';
 
 /// Grundgerüst: prüft die Berechtigung, sammelt beim Öffnen neue Daten und
@@ -61,7 +61,11 @@ class _ShellScreenState extends State<ShellScreen> with WidgetsBindingObserver {
   Future<void> _openLaunchTab() async {
     final name = await state.system.takeLaunchTab();
     if (name == null || !mounted) return;
-    final review = name.startsWith('review:') ? int.tryParse(name.substring(7)) : null;
+    // Andere Apps können die App mit beliebigen Extras starten: nur
+    // bekannte Ziele und plausible Jahre annehmen
+    var review = name.startsWith('review:') ? int.tryParse(name.substring(7)) : null;
+    if (review != null && (review < 2020 || review > DateTime.now().year)) review = null;
+    if (name.startsWith('review:') && review == null) return;
     final tab = review != null ? 0 : _tabNames[name];
     if (tab == null) return;
     // Offene Unterseiten (z. B. Shop, App-Details) schließen
@@ -71,6 +75,8 @@ class _ShellScreenState extends State<ShellScreen> with WidgetsBindingObserver {
       _pendingReview = review;
     });
   }
+
+  void _closeSubpages() => Navigator.of(context).popUntil((route) => route.isFirst);
 
   /// Rückblick aus einer Benachrichtigung: Jahresansicht zeigen und den
   /// Rückblick darüber öffnen. Läuft erst, wenn die App entsperrt ist.
@@ -112,6 +118,9 @@ class _ShellScreenState extends State<ShellScreen> with WidgetsBindingObserver {
   @override
   void didChangeAppLifecycleState(AppLifecycleState s) {
     if (s == AppLifecycleState.resumed) {
+      // Wieder gesperrt? Dann offene Unterseiten (Shop, Rohdaten, Dialoge …)
+      // sofort schließen, sonst lägen sie über der Sperre
+      if (state.relockIfDue()) _closeSubpages();
       state.resume();
       _openLaunchTab();
     }
@@ -130,9 +139,12 @@ class _ShellScreenState extends State<ShellScreen> with WidgetsBindingObserver {
         if (state.hasPermission == false || !state.onboardingDone) {
           return OnboardingScreen(state: state);
         }
-        if (state.locked) return LockScreen(state: state);
-        // Kurzer Rundgang einmal nach der Einrichtung
-        if (!state.tourDone) return TourScreen(onDone: state.finishTour);
+        if (state.locked) {
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            if (mounted && state.locked) _closeSubpages();
+          });
+          return LockScreen(state: state);
+        }
         _maybeCelebrate();
         _maybeOpenReview();
         final wide = isWide(context);
@@ -207,6 +219,18 @@ class _ShellScreenState extends State<ShellScreen> with WidgetsBindingObserver {
                   ),
                   if (state.error != null) _errorBanner(context),
                   if (!wide) Positioned(left: 0, right: 0, bottom: 0, child: nav),
+                  // Rundgang einmal nach der Einrichtung (und auf Wunsch
+                  // aus den Einstellungen): liegt über allem
+                  if (!state.tourDone)
+                    Positioned.fill(
+                      child: CoachTour(
+                        steps: appTourSteps,
+                        onTab: (i) {
+                          if (_tab != i) setState(() => _tab = i);
+                        },
+                        onDone: state.finishTour,
+                      ),
+                    ),
                 ],
               ),
             ),

@@ -18,7 +18,6 @@ import 'util/days.dart';
 import 'usage/period.dart';
 import 'usage/period_stats.dart';
 import 'usage/shop.dart';
-import 'version.dart';
 
 /// Zentraler Zustand der App: Berechtigung, Datensammlung und der gewählte
 /// Zeitraum. Die Bildschirme hören per [ListenableBuilder] darauf.
@@ -91,9 +90,6 @@ class AppState extends ChangeNotifier {
 
   /// Klänge bei Level-Aufstieg und Abholen
   bool soundsOn = true;
-
-  /// Testmodus: alles freigeschaltet, 10.000 Test-Cookies (nur zum Testen)
-  bool testMode = false;
   Map<String, int> limits = {};
   bool notificationsEnabled = true;
 
@@ -147,6 +143,20 @@ class AppState extends ChangeNotifier {
     _backgroundSince ??= DateTime.now();
   }
 
+  /// Bei der Rückkehr in die App: Ist die Sperrzeit abgelaufen, sofort
+  /// (synchron) sperren. So kann die Shell offene Unterseiten schließen,
+  /// bevor sie noch einmal zu sehen sind. Gibt zurück, ob gesperrt ist.
+  bool relockIfDue() {
+    if (_lockLoaded &&
+        !_authenticating &&
+        lockEnabled &&
+        _backgroundSince != null &&
+        DateTime.now().difference(_backgroundSince!) >= lockDelay) {
+      locked = true;
+    }
+    return locked;
+  }
+
   /// Beim Start und bei jeder Rückkehr in die App.
   Future<void> resume() async {
     if (_authenticating) return;
@@ -163,15 +173,14 @@ class AppState extends ChangeNotifier {
       }
       locked = lockEnabled;
       await system.setSecureScreen(lockEnabled);
-      // Testmodus wird nicht (mehr) angeboten: übrig gebliebene Testdaten
-      // entfernen, sonst bliebe er ohne Schalter für immer an
-      if (!testModeAvailable && await db.getMeta('testMode') != null) {
-        await setTestMode(false);
+      // Den früheren Testmodus gibt es nicht mehr: übrig gebliebene
+      // Testdaten (Test-Cookies, Freischaltungen) einmalig entfernen
+      if (await removeTestModeLeftovers(db, DateTime.now())) {
+        await _afterRewardChange();
+        await system.setLauncherIcon(rewards.appIcon.split(':').last);
       }
-    } else if (lockEnabled &&
-        _backgroundSince != null &&
-        DateTime.now().difference(_backgroundSince!) >= lockDelay) {
-      locked = true;
+    } else {
+      relockIfDue();
     }
     _backgroundSince = null;
     final ok = await collector.hasPermission();
@@ -236,7 +245,6 @@ class AppState extends ChangeNotifier {
     final newQuests = await loadQuests(db, now);
     final levelSeen = int.tryParse(await db.getMeta('levelSeen') ?? '');
     final sounds = await db.getMeta('soundsOn') != '0';
-    final test = await db.getMeta('testMode') != null;
     final notif = await collector.notificationsEnabled();
     final media = await collector.mediaAccessGranted();
     if (id != _loadId) return;
@@ -245,7 +253,6 @@ class AppState extends ChangeNotifier {
     rewards = newRewards;
     quests = newQuests;
     soundsOn = sounds;
-    testMode = test;
     // Neues Level seit dem letzten Mal? Dann feiern (auch wenn es im
     // Hintergrund erreicht wurde)
     final level = newAchievements.level.$1;
@@ -393,7 +400,7 @@ class AppState extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Rundgang erneut zeigen (Einstellungen).
+  /// Rundgang erneut zeigen (Einstellungen). Startet in der Übersicht.
   void replayTour() {
     tourDone = false;
     notifyListeners();
@@ -401,11 +408,8 @@ class AppState extends ChangeNotifier {
 
   // ---------- Cookies & Shop ----------
 
-  /// Level für Shop-Freigaben (im Testmodus mindestens 30).
-  int get level {
-    final real = achievements?.level.$1 ?? 1;
-    return testMode && real < 30 ? 30 : real;
-  }
+  /// Aktuelles Level (für Shop-Freigaben).
+  int get level => achievements?.level.$1 ?? 1;
 
   bool get shopOpen => level >= shopUnlockLevel;
 
@@ -432,22 +436,6 @@ class AppState extends ChangeNotifier {
     if (!soundsOn) return;
     final pack = rewards.sounds == 'sounds:retro' ? 'retro_' : '';
     await system.playSound('$pack$name');
-  }
-
-  /// Testmodus ein/aus. Beim Ausschalten wird alles entfernt, was im
-  /// Testmodus dazukam (Test-Cookies, Käufe, Freischaltungen).
-  Future<void> setTestMode(bool on) async {
-    final now = DateTime.now();
-    if (on) {
-      await db.setMeta('testMode', '${now.millisecondsSinceEpoch}');
-      await db.addCookiesOnce('test:cookies', 10000, 'Testmodus', now);
-      await grantSpecials(db, 30, 30, now, all: true);
-    } else {
-      await endTestMode(db, now);
-    }
-    await _afterRewardChange();
-    // Gekauftes App-Icon ist evtl. weg: auf das (wieder) gültige umstellen
-    if (!on) await system.setLauncherIcon(rewards.appIcon.split(':').last);
   }
 
   Future<void> setSounds(bool on) async {

@@ -16,6 +16,7 @@ import '../usage/period_stats.dart';
 import '../util/categories.dart';
 import '../util/format.dart';
 import 'app_detail_screen.dart';
+import '../ui/coach_tour.dart';
 import 'year_review_screen.dart';
 
 /// Übersicht (M3): Gesamtzeit, Verlauf, Zeitstrahl, Top-Apps, Kategorien.
@@ -53,7 +54,9 @@ class _DashboardScreenState extends State<DashboardScreen> {
               slivers: [
                 SliverSafeArea(
                   bottom: false,
-                  sliver: SliverToBoxAdapter(child: PeriodHeader(state: state)),
+                  sliver: SliverToBoxAdapter(
+                    child: KeyedSubtree(key: TourTargets.period, child: PeriodHeader(state: state)),
+                  ),
                 ),
                 if (data == null)
                   const SliverFillRemaining(child: Center(child: CircularProgressIndicator()))
@@ -72,13 +75,28 @@ class _DashboardScreenState extends State<DashboardScreen> {
 
   /// Hochkant untereinander, quer / auf Tablets in zwei Spalten.
   Widget _cards(BuildContext context, PeriodData data) {
-    if (data.isEmpty) return _emptyCard(context);
+    // Im Dezember (und Januar) steht der Jahresrückblick ganz oben, egal
+    // welcher Zeitraum gewählt ist
+    final featured = featuredReviewYear(reviewClock(), state.dayTotals);
+    final featuredCard = featured == null
+        ? null
+        : YearReviewTeaser(state: state, year: featured, featured: true);
+    if (data.isEmpty) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (featuredCard != null) ...[featuredCard, const SizedBox(height: 12)],
+          _emptyCard(context),
+        ],
+      );
+    }
     final visibleApps = data.apps.where((a) => !state.isLauncher(a.package)).toList();
     return TwoColumns(
       left: [
+        ?featuredCard,
         if (state.goldenNow) _goldenCard(context),
-        _heroCard(context, data, visibleApps),
-        if (data.period.kind == PeriodKind.year)
+        KeyedSubtree(key: TourTargets.hero, child: _heroCard(context, data, visibleApps)),
+        if (data.period.kind == PeriodKind.year && data.period.start.year != featured)
           YearReviewTeaser(state: state, year: data.period.start.year),
         _chartCard(context, data),
         if (data.period.kind == PeriodKind.day && (data.sessions?.isNotEmpty ?? false))

@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../app_state.dart';
 import '../data/database.dart' show totalLimitKey;
 import '../data/insights_repository.dart';
+import '../ui/coach_tour.dart';
 import '../ui/app_icon.dart';
 import '../ui/charts.dart';
 import '../ui/glass.dart';
@@ -61,7 +62,10 @@ class InsightsScreen extends StatelessWidget {
               else ...[
                 TwoColumns(
                   left: [
-                    _WeekCompareCard(state: state, data: data),
+                    KeyedSubtree(
+                      key: TourTargets.insights,
+                      child: _WeekCompareCard(state: state, data: data),
+                    ),
                     _TrendCard(data: data),
                     _LimitsCard(state: state, data: data),
                   ],
