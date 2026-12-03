@@ -32,6 +32,11 @@ class _MoreScreenState extends State<MoreScreen> {
   int? _size;
   int? _firstStats;
 
+  /// Versteckte Entwickler-Optionen (7× auf die Version tippen)
+  bool _dev = false;
+  bool _devLoaded = false;
+  int _versionTaps = 0;
+
   AppState get state => widget.state;
 
   Future<void> _load() async {
@@ -41,6 +46,7 @@ class _MoreScreenState extends State<MoreScreen> {
     final last = await db.lastHarvest();
     final bg = await db.lastHarvestBy('Hintergrund');
     final days = await db.computedDays();
+    final dev = await db.getMeta('devMode') == '1';
     int? size;
     try {
       size = await databaseSize();
@@ -54,6 +60,10 @@ class _MoreScreenState extends State<MoreScreen> {
       _lastBackground = bg;
       _size = size;
       _firstStats = days.isEmpty ? null : days.reduce((a, b) => a < b ? a : b);
+      // Nur einmal aus der DB übernehmen: ein späteres Neuladen darf ein
+      // gerade umgeschaltetes "an/aus" nicht überschreiben
+      if (!_devLoaded) _dev = dev;
+      _devLoaded = true;
     });
   }
 
@@ -116,16 +126,18 @@ class _MoreScreenState extends State<MoreScreen> {
                           'Rohdaten werden nach 90 Tagen gelöscht, Statistiken und Erfolge bleiben.',
                           style: theme.textTheme.bodySmall!.copyWith(color: c.onSurfaceVariant),
                         ),
-                        const SizedBox(height: 8),
-                        Text(
-                          'Letzte Sammlung: ${_when(_last?.time)}'
-                          '${_last == null ? '' : ' (${_last!.source}, +${_last!.inserted})'}',
-                          style: theme.textTheme.bodySmall,
-                        ),
-                        Text(
-                          'Letzte Hintergrund-Sammlung: ${_when(_lastBackground)}',
-                          style: theme.textTheme.bodySmall,
-                        ),
+                        if (_dev) ...[
+                          const SizedBox(height: 8),
+                          Text(
+                            'Letzte Sammlung: ${_when(_last?.time)}'
+                            '${_last == null ? '' : ' (${_last!.source}, +${_last!.inserted})'}',
+                            style: theme.textTheme.bodySmall,
+                          ),
+                          Text(
+                            'Letzte Hintergrund-Sammlung: ${_when(_lastBackground)}',
+                            style: theme.textTheme.bodySmall,
+                          ),
+                        ],
                       ],
                     ),
                   ),
@@ -156,36 +168,11 @@ class _MoreScreenState extends State<MoreScreen> {
                   ),
                   _tile(
                     context,
-                    Icons.schedule_rounded,
-                    'Hintergrund-Sammlung testen',
-                    'Startet den Hintergrund-Job einmal sofort',
-                    () async {
-                      await runBackgroundHarvestOnce();
-                      if (!context.mounted) return;
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(
-                          content: Text('Gestartet. In ein paar Sekunden "Jetzt sammeln" tippen.'),
-                        ),
-                      );
-                    },
-                  ),
-                  _tile(
-                    context,
                     Icons.music_note_rounded,
                     'Medien & Benachrichtigungen: ${state.mediaAccess ? 'an' : 'aus'}',
                     'Erkennt Musik/Videos im Hintergrund und zählt Benachrichtigungen pro App. '
                         'Liest dabei keine Inhalte.',
                     state.collector.openMediaAccessSettings,
-                  ),
-                  _tile(
-                    context,
-                    Icons.data_object_rounded,
-                    'Rohdaten ansehen',
-                    'Sitzungen, Events und Vergleich mit Android',
-                    () {
-                      Navigator.of(context)
-                          .push(MaterialPageRoute(builder: (_) => DiagnoseScreen(db: state.db)));
-                    },
                   ),
                   _tile(
                     context,
@@ -201,6 +188,7 @@ class _MoreScreenState extends State<MoreScreen> {
             _securityCard(context),
             const SizedBox(height: 12),
             _aboutCard(context),
+            if (_dev) ...[const SizedBox(height: 12), _devCard(context)],
           ],
         );
       },
@@ -262,6 +250,73 @@ class _MoreScreenState extends State<MoreScreen> {
             ),
             title: const Text('GetAddicted'),
             subtitle: const Text('Version $appVersion'),
+            // 7× tippen: Entwickler-Optionen ein-/ausblenden (wie bei Android)
+            onTap: () {
+              if (++_versionTaps < 7) return;
+              _versionTaps = 0;
+              _setDev(!_dev);
+            },
+          ),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _setDev(bool on) async {
+    await state.db.setMeta('devMode', on ? '1' : '0');
+    if (!mounted) return;
+    setState(() {
+      _dev = on;
+      _devLoaded = true;
+    });
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(on ? 'Entwickler-Optionen an' : 'Entwickler-Optionen aus')),
+    );
+  }
+
+  /// Werkzeuge zum Testen der Datenerfassung, für normale Nutzer versteckt.
+  Widget _devCard(BuildContext context) {
+    final theme = Theme.of(context);
+    return GlassPanel(
+      padding: const EdgeInsets.symmetric(vertical: 8),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(20, 8, 20, 4),
+            child: Text('Entwickler', style: theme.textTheme.titleMedium),
+          ),
+          _tile(
+            context,
+            Icons.schedule_rounded,
+            'Hintergrund-Sammlung testen',
+            'Startet den stündlichen Hintergrund-Job einmal sofort',
+            () async {
+              await runBackgroundHarvestOnce();
+              if (!context.mounted) return;
+              ScaffoldMessenger.of(context).showSnackBar(
+                const SnackBar(
+                  content: Text('Gestartet. In ein paar Sekunden "Jetzt sammeln" tippen.'),
+                ),
+              );
+            },
+          ),
+          _tile(
+            context,
+            Icons.data_object_rounded,
+            'Rohdaten ansehen',
+            'Sitzungen, Events und Vergleich mit Android',
+            () {
+              Navigator.of(context)
+                  .push(MaterialPageRoute(builder: (_) => DiagnoseScreen(db: state.db)));
+            },
+          ),
+          _tile(
+            context,
+            Icons.visibility_off_rounded,
+            'Entwickler-Optionen ausblenden',
+            'Wieder einblenden: 7× auf die Version tippen',
+            () => _setDev(false),
           ),
         ],
       ),

@@ -88,7 +88,7 @@ Aktueller Stand (02.12.2026): **M0 bis M5 erledigt, M6 vorbereitet** (Signierung
 - Tageslimits: Tabelle `app_limits` (Schema 3). `checkLimits()` läuft nach jeder Sammlung (App + Hintergrund-Job), Benachrichtigung einmal pro App und Tag (Meta `limitNotified:<pkg>`), Kanal "limits", auf dem Sperrbildschirm ohne App-Namen. Genauigkeit = Sammel-Intervall (ca. stündlich).
 - Benachrichtigungs-Berechtigung (Android 13+): Dialog über MainActivity-Kanal `com.getaddicted.app/system` (`requestNotificationPermission`), wird beim ersten Limit gefragt.
 - **Verschlüsselung:** `hooks: user_defines: sqlite3: source: sqlite3mc` in pubspec.yaml (SQLite3MultipleCiphers, ChaCha20-Poly1305, auch WAL verschlüsselt). Schlüssel: 32 Zufallsbytes, AES-GCM-verpackt mit Keystore-Schlüssel (`DatabaseKeyStore.kt`, ohne User-Auth, damit der Hintergrund-Job ihn nutzen kann), in SharedPreferences `secure_db`. Öffnen nur über `openSecureDatabase()` (secure_db.dart); `AppDatabase` hat keinen Standard-Konstruktor mehr. Alte Klartext-DB wird beim Start per `PRAGMA rekey` verschlüsselt (im Emulator geprüft, Daten blieben).
-- Folge für Debugging: `adb ... cat app_flutter/tracking.sqlite` liefert nur noch verschlüsselte Bytes. Zum Ansehen "Mehr → Rohdaten ansehen" nutzen.
+- Folge für Debugging: `adb ... cat app_flutter/tracking.sqlite` liefert nur noch verschlüsselte Bytes. Zum Ansehen "Rohdaten ansehen" nutzen (seit 1.0.3 in den Entwickler-Optionen: 7× auf die Version tippen).
 - Manifest: `allowBackup=false`, `fullBackupContent=false`, `dataExtractionRules` (nichts sichern/übertragen), keine INTERNET-Berechtigung (nur Debug-Manifest hat sie für Flutter-Tools), `PRAGMA secure_delete=ON`.
 - App-Sperre (optional, "Mehr"): local_auth (Biometrie oder Geräte-PIN), MainActivity ist jetzt `FlutterFragmentActivity`. Sperrt beim Start und nach ≥ 30 s im Hintergrund; setzt `FLAG_SECURE` (keine Screenshots, App-Übersicht leer). Im Emulator testen: `adb shell locksettings set-pin 1234`, PIN per `adb shell input text 1234` + Enter, danach `adb shell locksettings clear --old 1234`. Screenshots sind bei aktiver Sperre schwarz (gewollt).
 - Quermodus: ab 600 dp Breite Navigationsleiste links (`GlassNavBar(vertical: true)`), ab 640 dp Inhaltsbreite zwei Spalten (`TwoColumns`), Kopfzeile einzeilig. SafeArea links/rechts wegen Kamera-Aussparung.
@@ -240,6 +240,12 @@ Aktueller Stand (02.12.2026): **M0 bis M5 erledigt, M6 vorbereitet** (Signierung
 - **Cookie-Menü:** Antippen des Cookie-Zählers (Erfolge, mit kleinem Pfeil) öffnet `MenuAnchor` mit "Was sind Cookies?" (`showCookieInfo`: alle Verdienstwege mit Beträgen aus den Konstanten, "Zum Shop") und "Zum Shop" (bzw. "Shop ab Level 5").
 - **Rund um die Uhr** (id `day_cycle`) ersetzt Nachteule und Frühaufsteher: eine Tageszeit pro Stufe, der Reihe nach (`dayCycleWindows`: Nachts 22–24 1 h, Abends 18–22 2 h, Nachmittags 14–18 2 h, Mittags 12–14 1 h, Früh 8–9 45 min, Legende ganz früh 1–3 1 h), jeweils an einem Tag. Allgemein: `AchievementDef.tierValue` (eigener Wert je Stufe) + `tierDescriptions`, `AchievementProgress.tierValues`/`valueAt`. Daten: `daily_stats.hourly_sec` (Schema 11, 24 Stundenwerte in Sekunden, `encodeHourly`/`decodeHourly` in aggregator.dart, ältere Tage werden aus den Sitzungen nachgetragen). Detail-Blatt zeigt je Stufe "bisher X".
 - Abgeschaffte Erfolge: `deleteAchievementsExcept` löscht nur noch **offene** Stufen; abgeholte bleiben (unsichtbar) stehen, damit XP und Level nicht sinken.
+
+### Feinschliff Übersicht und Einstellungen (03.12.2026, Version 1.0.3)
+
+- Benachrichtigungen-Karte ohne Messenger-Hinweis; Datenvolumen: "Werte sind daher ungenau".
+- Kategorien-Diagramm: `groupSmallCategories` (dashboard_screen.dart) zeigt höchstens 5 Kategorien mit mindestens 1 % einzeln, der Rest wird zu "Weitere (n)" (eine einzelne kleine bleibt einzeln). Prozente jetzt von der Gesamtzeit (vorher nur der 6 gezeigten).
+- **Entwickler-Optionen** (versteckt, 7× auf "Version" in Einstellungen tippen, Meta `devMode`): "Hintergrund-Sammlung testen" (startet den stündlichen WorkManager-Job einmal sofort, nur zum Testen der Erfassung), "Rohdaten ansehen" und die Zeilen "Letzte (Hintergrund-)Sammlung". Für normale Nutzer ausgeblendet. Zum Debuggen bei Testern: Entwickler-Optionen einschalten lassen.
 
 ## Code-Struktur
 

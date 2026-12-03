@@ -827,10 +827,6 @@ class _DashboardScreenState extends State<DashboardScreen> {
                 ],
               ),
             ),
-          Text(
-            'Bei Messengern wie WhatsApp oder Discord entspricht das ungefähr den Nachrichten.',
-            style: theme.textTheme.bodySmall!.copyWith(color: c.onSurfaceVariant),
-          ),
         ],
       ),
     );
@@ -1120,7 +1116,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
               ),
             ),
           Text(
-            'Android zählt Daten in ca. 2-Stunden-Blöcken, die Werte sind daher ungefähr.',
+            'Android zählt Daten in ca. 2-Stunden-Blöcken, die Werte sind daher ungenau.',
             style: theme.textTheme.bodySmall!.copyWith(color: c.onSurfaceVariant),
           ),
         ],
@@ -1139,6 +1135,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
       ..sort((a, b) => b.value.compareTo(a.value));
     if (sorted.isEmpty) return const SizedBox.shrink();
     final palette = chartPalette(c);
+    final (shown, rest) = groupSmallCategories(sorted);
     return GlassPanel(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -1146,8 +1143,16 @@ class _DashboardScreenState extends State<DashboardScreen> {
           _title(context, 'Kategorien'),
           DonutWithLegend(
             entries: [
-              for (final (i, e) in sorted.take(6).indexed)
+              for (final (i, e) in shown.indexed)
                 (categoryName(e.key), categoryIcon(e.key), e.value, palette[i % palette.length]),
+              // Kleine Kategorien zusammengefasst, damit die Liste kurz bleibt
+              if (rest.isNotEmpty)
+                (
+                  'Weitere (${rest.length})',
+                  Icons.more_horiz_rounded,
+                  rest.fold(Duration.zero, (s, e) => s + e.value),
+                  c.outline,
+                ),
             ],
           ),
         ],
@@ -1238,4 +1243,23 @@ class AppUsageRow extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Kategorien für das Kreisdiagramm aufteilen: einzeln, was mindestens 1 %
+/// ausmacht (höchstens 5), der Rest wird zu "Weitere" zusammengefasst. Eine
+/// einzelne kleine Kategorie bleibt einzeln (zusammenfassen lohnt erst ab
+/// zwei). [sorted] = größte zuerst.
+(List<MapEntry<int, Duration>>, List<MapEntry<int, Duration>>) groupSmallCategories(
+  List<MapEntry<int, Duration>> sorted,
+) {
+  const maxShown = 5;
+  final total = sorted.fold(Duration.zero, (s, e) => s + e.value);
+  final shown = <MapEntry<int, Duration>>[];
+  final rest = <MapEntry<int, Duration>>[];
+  for (final e in sorted) {
+    final big = total > Duration.zero && e.value.inMilliseconds * 100 >= total.inMilliseconds;
+    (big && shown.length < maxShown ? shown : rest).add(e);
+  }
+  if (rest.length == 1) return ([...shown, ...rest], const []);
+  return (shown, rest);
 }

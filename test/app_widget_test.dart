@@ -9,10 +9,12 @@ import 'package:tracking_app/data/database.dart';
 import 'package:tracking_app/main.dart';
 import 'package:tracking_app/security/app_lock.dart';
 import 'package:tracking_app/screens/achievements_screen.dart';
+import 'package:tracking_app/screens/dashboard_screen.dart' show groupSmallCategories;
 import 'package:tracking_app/screens/privacy_screen.dart';
 import 'package:tracking_app/screens/shop_screen.dart';
 import 'package:tracking_app/screens/year_review_screen.dart' show reviewClock;
 import 'package:tracking_app/ui/coach_tour.dart';
+import 'package:tracking_app/version.dart';
 import 'package:tracking_app/usage/period.dart';
 import 'package:tracking_app/usage/year_review.dart';
 import 'package:usage_collector/usage_collector.dart';
@@ -352,6 +354,43 @@ void main() {
     expect(find.text('NEU'), findsNothing);
     // Übrig bleibt höchstens der Punkt an "Erfolge" (etwas zum Abholen)
     expect(visibleBadges().length, state.hasClaimable ? 1 : 0);
+    expect(tester.takeException(), isNull);
+  });
+
+  test('Kategorien: kleine (< 1 %) werden zu "Weitere" zusammengefasst', () {
+    MapEntry<int, Duration> e(int cat, int min) => MapEntry(cat, Duration(minutes: min));
+    // 95 %, 3 %, dazu drei Kategorien unter 1 %
+    var (shown, rest) = groupSmallCategories([e(1, 950), e(2, 30), e(3, 8), e(4, 7), e(5, 5)]);
+    expect(shown.map((x) => x.key), [1, 2]);
+    expect(rest.map((x) => x.key), [3, 4, 5]);
+    // Nur eine kleine: bleibt einzeln
+    (shown, rest) = groupSmallCategories([e(1, 990), e(2, 5)]);
+    expect(shown.map((x) => x.key), [1, 2]);
+    expect(rest, isEmpty);
+    // Höchstens 5 einzeln, auch wenn mehr über 1 % liegen
+    (shown, rest) = groupSmallCategories([for (var i = 0; i < 8; i++) e(i, 100)]);
+    expect(shown, hasLength(5));
+    expect(rest, hasLength(3));
+  });
+
+  testWidgets('Einstellungen: Entwickler-Optionen erst nach 7× Tippen', (tester) async {
+    await start(tester);
+    await tester.tap(find.byIcon(Icons.settings_outlined));
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.text('Hintergrund-Sammlung testen', skipOffstage: false), findsNothing);
+    expect(find.text('Rohdaten ansehen', skipOffstage: false), findsNothing);
+    final version = find.text('Version $appVersion', skipOffstage: false);
+    expect(version, findsOneWidget);
+    await tester.ensureVisible(version);
+    await tester.pump();
+    for (var i = 0; i < 7; i++) {
+      await tester.tap(version);
+      await tester.pump();
+    }
+    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 200)));
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.text('Hintergrund-Sammlung testen', skipOffstage: false), findsOneWidget);
+    expect(find.text('Rohdaten ansehen', skipOffstage: false), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 
