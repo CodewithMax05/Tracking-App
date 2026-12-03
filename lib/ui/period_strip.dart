@@ -9,7 +9,10 @@ import '../usage/period.dart';
 class PeriodStrip extends StatefulWidget {
   final AppState state;
 
-  const PeriodStrip({super.key, required this.state});
+  /// Punkt am Jahr mit neuem, fertigem Jahresrückblick
+  final bool reviewMarks;
+
+  const PeriodStrip({super.key, required this.state, this.reviewMarks = false});
 
   @override
   State<PeriodStrip> createState() => _PeriodStripState();
@@ -149,12 +152,21 @@ class _PeriodStripState extends State<PeriodStrip> {
                       ),
                     ),
                     const SizedBox(height: 4),
-                    Text(
-                      top,
-                      maxLines: 1,
-                      style: theme.textTheme.labelMedium!.copyWith(
-                        fontWeight: FontWeight.w800,
-                        color: selected ? c.onPrimary : c.onSurface,
+                    Badge(
+                      isLabelVisible:
+                          widget.reviewMarks &&
+                          p.kind == PeriodKind.year &&
+                          p.start.year == s.newReviewYear,
+                      smallSize: 8,
+                      offset: const Offset(6, -4),
+                      backgroundColor: const Color(0xFFF2C14E),
+                      child: Text(
+                        top,
+                        maxLines: 1,
+                        style: theme.textTheme.labelMedium!.copyWith(
+                          fontWeight: FontWeight.w800,
+                          color: selected ? c.onPrimary : c.onSurface,
+                        ),
                       ),
                     ),
                     if (bottom.isNotEmpty)

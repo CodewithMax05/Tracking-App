@@ -110,6 +110,11 @@ class AchievementsScreen extends StatelessWidget {
                   child: Center(child: CircularProgressIndicator()),
                 )
               else ...[
+                KeyedSubtree(
+                  key: TourTargets.level,
+                  child: _LevelCard(data: data, state: state),
+                ),
+                const SizedBox(height: 12),
                 if (state.quests case final q?) ...[
                   QuestCard(state: state, day: q),
                   const SizedBox(height: 12),
@@ -118,11 +123,12 @@ class AchievementsScreen extends StatelessWidget {
                   _ClaimAllCard(state: state, data: data),
                   const SizedBox(height: 12),
                 ],
-                KeyedSubtree(key: TourTargets.level, child: _LevelCard(data: data, state: state)),
-                const SizedBox(height: 12),
                 StreakCard(state: state, data: data),
                 const SizedBox(height: 12),
-                KeyedSubtree(key: TourTargets.shop, child: _ShopCard(state: state)),
+                KeyedSubtree(
+                  key: TourTargets.shop,
+                  child: _ShopCard(state: state),
+                ),
                 if (data.recent.isNotEmpty) ...[
                   const SizedBox(height: 12),
                   _RecentCard(data: data),
@@ -540,11 +546,15 @@ class _AchievementCard extends StatelessWidget {
     showModalBottomSheet<void>(
       context: context,
       showDragHandle: true,
+      // So hoch wie nötig (alle sechs Stufen), höchstens 85 % des
+      // Bildschirms; passt es nicht (quer), lässt sich die Liste scrollen
+      isScrollControlled: true,
+      constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(context).height * 0.85),
       builder: (context) {
         final theme = Theme.of(context);
         final c = theme.colorScheme;
         return SafeArea(
-          child: Padding(
+          child: SingleChildScrollView(
             padding: const EdgeInsets.fromLTRB(24, 0, 24, 24),
             child: Column(
               mainAxisSize: MainAxisSize.min,

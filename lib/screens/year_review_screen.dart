@@ -55,6 +55,8 @@ class _YearReviewScreenState extends State<YearReviewScreen> with TickerProvider
     YearReviewRepository(widget.state.db).load(widget.year).then((r) {
       if (!mounted) return;
       widget.state.icons.ensure(r.topApps.take(5).map((a) => a.$1));
+      // Fertiger Rückblick angesehen: Markierung "NEU" weg
+      if (r.savedAt != null) widget.state.markReviewOpened(r.year);
       setState(() => _review = r);
       _timer.forward(from: 0);
     });
@@ -215,12 +217,7 @@ class _YearReviewScreenState extends State<YearReviewScreen> with TickerProvider
             color: Colors.white,
             size: 150,
             waves: 12,
-            child: AppIcon(
-              cache: state.icons,
-              package: top.$1,
-              label: name(top.$1),
-              size: 88,
-            ),
+            child: AppIcon(cache: state.icons, package: top.$1, label: name(top.$1), size: 88),
           ),
           title: name(top.$1),
           body:
@@ -761,17 +758,15 @@ class _Summary extends StatelessWidget {
 DateTime Function() reviewClock = DateTime.now;
 
 /// Rückblick, der in der Übersicht ganz oben steht: im Dezember der des
-/// laufenden Jahres (live), im Januar der fertige des Vorjahres. Nur wenn es
-/// für das Jahr Daten gibt ([dayTotals]: App-Zeit pro dayKey).
+/// laufenden Jahres (live). Nur wenn es für das Jahr Daten gibt
+/// ([dayTotals]: App-Zeit pro dayKey). Nach Silvester markiert stattdessen
+/// ein Punkt den fertigen Rückblick im alten Jahr (`AppState.newReviewYear`).
 int? featuredReviewYear(DateTime now, Map<int, Duration> dayTotals) {
-  final year = switch (now.month) {
-    12 => now.year,
-    1 => now.year - 1,
-    _ => null,
-  };
-  if (year == null) return null;
-  final hasData = dayTotals.entries.any((e) => e.key ~/ 10000 == year && e.value > Duration.zero);
-  return hasData ? year : null;
+  if (now.month != 12) return null;
+  final hasData = dayTotals.entries.any(
+    (e) => e.key ~/ 10000 == now.year && e.value > Duration.zero,
+  );
+  return hasData ? now.year : null;
 }
 
 /// Karte in der Jahresansicht. Vor dem 1.12. ein Vorgeschmack mit
@@ -799,6 +794,8 @@ class YearReviewTeaser extends StatelessWidget {
     final from = reviewAvailableFrom(year);
     final available = !now.isBefore(from);
     final finished = now.year > year;
+    // Nach Silvester fertig geworden und noch nicht angesehen
+    final isNew = state.newReviewYear == year;
     final daysLeft = DateTime(
       from.year,
       from.month,
@@ -843,15 +840,40 @@ class YearReviewTeaser extends StatelessWidget {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(
-                          'Jahresrückblick $year',
-                          style: theme.textTheme.titleLarge!.copyWith(
-                            color: available ? fg : c.onSurface,
-                          ),
+                        Row(
+                          children: [
+                            Flexible(
+                              child: Text(
+                                'Jahresrückblick $year',
+                                style: theme.textTheme.titleLarge!.copyWith(
+                                  color: available ? fg : c.onSurface,
+                                ),
+                              ),
+                            ),
+                            if (isNew) ...[
+                              const SizedBox(width: 8),
+                              Container(
+                                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                                decoration: BoxDecoration(
+                                  color: const Color(0xFFF2C14E),
+                                  borderRadius: BorderRadius.circular(8),
+                                ),
+                                child: Text(
+                                  'NEU',
+                                  style: theme.textTheme.labelSmall!.copyWith(
+                                    color: Colors.black87,
+                                    fontWeight: FontWeight.w900,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ],
                         ),
                         Text(
                           !available
                               ? 'Ab 1. Dezember verfügbar, noch $daysLeft ${daysLeft == 1 ? 'Tag' : 'Tage'}'
+                              : isNew
+                              ? 'Jetzt komplett mit dem ganzen Dezember.'
                               : finished
                               ? 'Top-Apps, Rekorde, Nutzungstyp. Dauerhaft gespeichert.'
                               : 'Stand heute. Wächst bis Silvester mit.',

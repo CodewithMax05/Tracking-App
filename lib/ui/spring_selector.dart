@@ -11,11 +11,15 @@ class SpringSelector extends StatefulWidget {
   final int selected;
   final ValueChanged<int> onChanged;
 
+  /// Einträge mit Hinweis-Punkt (z. B. "Jahr", wenn ein Rückblick wartet)
+  final Set<int> badges;
+
   const SpringSelector({
     super.key,
     required this.labels,
     required this.selected,
     required this.onChanged,
+    this.badges = const {},
   });
 
   @override
@@ -92,7 +96,13 @@ class _SpringSelectorState extends State<SpringSelector> with SingleTickerProvid
                                       ? FontWeight.w800
                                       : FontWeight.w600,
                                 ),
-                                child: Text(widget.labels[i]),
+                                child: Badge(
+                                  isLabelVisible: widget.badges.contains(i),
+                                  smallSize: 8,
+                                  offset: const Offset(6, -4),
+                                  backgroundColor: const Color(0xFFF2C14E),
+                                  child: Text(widget.labels[i]),
+                                ),
                               ),
                             ),
                           ),

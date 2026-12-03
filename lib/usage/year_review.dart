@@ -185,7 +185,12 @@ class YearReview {
   factory YearReview.fromJson(Map<String, Object?> j) {
     DateTime? day(Object? s) => s == null ? null : DateTime.parse(s as String);
     Duration ms(Object? v) => Duration(milliseconds: (v as num?)?.toInt() ?? 0);
-    List<Duration> list(Object? l) => [for (final v in (l as List? ?? const [])) ms(v)];
+    // Feste Länge (24 Stunden, 12 Monate, 7 Tage), auch bei unvollständig
+    // gespeicherten Daten, sonst stürzt die Auswertung ab
+    List<Duration> list(Object? l, int n) {
+      final v = [for (final x in (l as List? ?? const [])) ms(x)];
+      return [for (var i = 0; i < n; i++) i < v.length ? v[i] : Duration.zero];
+    }
     List<Object?>? pair(Object? v) => v as List<Object?>?;
     final best = pair(j['bestDay']);
     final longest = pair(j['longestSession']);
@@ -213,9 +218,9 @@ class YearReview {
           (e[0] as int, ms(e[1])),
       ],
       bestDay: best == null ? null : (day(best[0])!, ms(best[1])),
-      months: list(j['months']),
-      weekdays: list(j['weekdays']),
-      hourly: list(j['hourly']),
+      months: list(j['months'], 12),
+      weekdays: list(j['weekdays'], 7),
+      hourly: list(j['hourly'], 24),
       longestSession: longest == null ? null : (longest[0] as String, ms(longest[1])),
       topNotifier: notifier == null ? null : (notifier[0] as String, notifier[1] as int),
       mostOpened: opened == null ? null : (opened[0] as String, opened[1] as int),

@@ -160,8 +160,9 @@ class _ShellScreenState extends State<ShellScreen> with WidgetsBindingObserver {
           selected: _tab,
           onSelected: (i) => setState(() => _tab = i),
           items: items,
-          // Punkt am Erfolge-Symbol, solange es etwas abzuholen gibt
-          badges: {if (state.hasClaimable) 3},
+          // Punkt am Erfolge-Symbol, solange es etwas abzuholen gibt, und an
+          // der Übersicht, solange ein fertiger Jahresrückblick wartet
+          badges: {if (state.newReviewYear != null) 0, if (state.hasClaimable) 3},
           rainbow: state.themeItem.id == 'theme:rainbow',
         );
         final pages = IndexedStack(

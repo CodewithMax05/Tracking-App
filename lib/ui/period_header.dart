@@ -12,7 +12,11 @@ import 'spring_selector.dart';
 class PeriodHeader extends StatelessWidget {
   final AppState state;
 
-  const PeriodHeader({super.key, required this.state});
+  /// Markierung für einen neuen, fertigen Jahresrückblick zeigen (nur in
+  /// der Übersicht, dort steht der Rückblick)
+  final bool reviewMarks;
+
+  const PeriodHeader({super.key, required this.state, this.reviewMarks = false});
 
   @override
   Widget build(BuildContext context) {
@@ -85,6 +89,7 @@ class PeriodHeader extends StatelessWidget {
       labels: const ['Tag', 'Woche', 'Monat', 'Jahr'],
       selected: state.kind.index,
       onChanged: (i) => state.setKind(PeriodKind.values[i]),
+      badges: {if (reviewMarks && state.newReviewYear != null) PeriodKind.year.index},
     );
 
     return LayoutBuilder(
@@ -118,7 +123,7 @@ class PeriodHeader extends StatelessWidget {
                     ),
             ),
             const SizedBox(height: 8),
-            PeriodStrip(state: state),
+            PeriodStrip(state: state, reviewMarks: reviewMarks),
           ],
         );
       },

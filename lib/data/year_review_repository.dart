@@ -14,6 +14,9 @@ import 'database.dart';
 /// Meta-Schlüssel für den dauerhaft gespeicherten Rückblick eines Jahres.
 String yearReviewKey(int year) => 'yearReview:$year';
 
+/// Meta-Schlüssel: fertiger Rückblick wurde angesehen (Markierung weg).
+String yearReviewSeenKey(int year) => 'yearReviewSeen:$year';
+
 /// Ab wann der Rückblick eines Jahres verfügbar ist: 1. Dezember. Bis
 /// Silvester wird er live berechnet und wächst mit, danach bleibt er
 /// dauerhaft gespeichert.

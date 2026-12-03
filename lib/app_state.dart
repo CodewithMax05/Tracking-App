@@ -11,6 +11,7 @@ import 'data/insights_repository.dart';
 import 'data/pipeline.dart';
 import 'data/quests.dart';
 import 'data/stats_repository.dart';
+import 'data/year_review_repository.dart';
 import 'security/app_lock.dart';
 import 'ui/app_icon.dart';
 import 'util/categories.dart';
@@ -90,6 +91,10 @@ class AppState extends ChangeNotifier {
 
   /// Klänge bei Level-Aufstieg und Abholen
   bool soundsOn = true;
+
+  /// Jahr, dessen Rückblick nach Silvester fertig gespeichert, aber noch
+  /// nicht angesehen wurde (Markierung wie bei Erfolgen zum Abholen)
+  int? newReviewYear;
   Map<String, int> limits = {};
   bool notificationsEnabled = true;
 
@@ -245,6 +250,12 @@ class AppState extends ChangeNotifier {
     final newQuests = await loadQuests(db, now);
     final levelSeen = int.tryParse(await db.getMeta('levelSeen') ?? '');
     final sounds = await db.getMeta('soundsOn') != '0';
+    final lastYear = now.year - 1;
+    final savedReview = await db.getMeta(yearReviewKey(lastYear));
+    final reviewSeen = await db.getMeta(yearReviewSeenKey(lastYear));
+    final newReview = savedReview != null && savedReview != 'none' && reviewSeen == null
+        ? lastYear
+        : null;
     final notif = await collector.notificationsEnabled();
     final media = await collector.mediaAccessGranted();
     if (id != _loadId) return;
@@ -253,6 +264,7 @@ class AppState extends ChangeNotifier {
     rewards = newRewards;
     quests = newQuests;
     soundsOn = sounds;
+    newReviewYear = newReview;
     // Neues Level seit dem letzten Mal? Dann feiern (auch wenn es im
     // Hintergrund erreicht wurde)
     final level = newAchievements.level.$1;
@@ -480,6 +492,14 @@ class AppState extends ChangeNotifier {
   }
 
   /// Jahresrückblick bis zum Ende angesehen: schaltet eine Belohnung frei.
+  /// Fertigen Rückblick geöffnet: Markierung entfernen.
+  Future<void> markReviewOpened(int year) async {
+    if (newReviewYear != year) return;
+    await db.setMeta(yearReviewSeenKey(year), '${DateTime.now().millisecondsSinceEpoch}');
+    newReviewYear = null;
+    notifyListeners();
+  }
+
   Future<void> markReviewSeen() async {
     if (await db.getMeta('reviewSeen') != null) return;
     await db.setMeta('reviewSeen', '${DateTime.now().year}');

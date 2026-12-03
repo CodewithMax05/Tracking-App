@@ -55,7 +55,10 @@ class _DashboardScreenState extends State<DashboardScreen> {
                 SliverSafeArea(
                   bottom: false,
                   sliver: SliverToBoxAdapter(
-                    child: KeyedSubtree(key: TourTargets.period, child: PeriodHeader(state: state)),
+                    child: KeyedSubtree(
+                      key: TourTargets.period,
+                      child: PeriodHeader(state: state, reviewMarks: true),
+                    ),
                   ),
                 ),
                 if (data == null)
@@ -75,17 +78,24 @@ class _DashboardScreenState extends State<DashboardScreen> {
 
   /// Hochkant untereinander, quer / auf Tablets in zwei Spalten.
   Widget _cards(BuildContext context, PeriodData data) {
-    // Im Dezember (und Januar) steht der Jahresrückblick ganz oben, egal
-    // welcher Zeitraum gewählt ist
+    // Im Dezember steht der Jahresrückblick ganz oben, egal welcher
+    // Zeitraum gewählt ist
     final featured = featuredReviewYear(reviewClock(), state.dayTotals);
     final featuredCard = featured == null
         ? null
         : YearReviewTeaser(state: state, year: featured, featured: true);
     if (data.isEmpty) {
+      // Fertiger Rückblick eines alten Jahres bleibt erreichbar
+      final savedReview =
+          data.period.kind == PeriodKind.year && data.period.start.year == state.newReviewYear;
       return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           if (featuredCard != null) ...[featuredCard, const SizedBox(height: 12)],
+          if (savedReview) ...[
+            YearReviewTeaser(state: state, year: data.period.start.year),
+            const SizedBox(height: 12),
+          ],
           _emptyCard(context),
         ],
       );
@@ -279,8 +289,10 @@ class _DashboardScreenState extends State<DashboardScreen> {
         onTap: () => showModalBottomSheet<void>(
           context: context,
           showDragHandle: true,
+          isScrollControlled: true,
+          constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(context).height * 0.85),
           builder: (context) => SafeArea(
-            child: Padding(
+            child: SingleChildScrollView(
               padding: const EdgeInsets.fromLTRB(24, 0, 24, 24),
               child: Column(
                 mainAxisSize: MainAxisSize.min,

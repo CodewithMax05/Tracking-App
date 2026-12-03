@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:drift/drift.dart' show driftRuntimeOptions;
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -11,6 +13,8 @@ import 'package:tracking_app/screens/privacy_screen.dart';
 import 'package:tracking_app/screens/shop_screen.dart';
 import 'package:tracking_app/screens/year_review_screen.dart' show reviewClock;
 import 'package:tracking_app/ui/coach_tour.dart';
+import 'package:tracking_app/usage/period.dart';
+import 'package:tracking_app/usage/year_review.dart';
 import 'package:usage_collector/usage_collector.dart';
 
 import 'fakes.dart';
@@ -308,6 +312,46 @@ void main() {
     await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 200)));
     await tester.pump(const Duration(seconds: 1));
     expect(find.text('Einstellungen'), findsWidgets);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('Fertiger Rückblick vom Vorjahr: Markierung bis zum Ansehen', (tester) async {
+    final last = DateTime.now().year - 1;
+    final saved = YearReview(
+      year: last,
+      daysWithData: 1,
+      total: const Duration(hours: 2),
+      topApps: const [('com.example.chat', Duration(hours: 2))],
+    ).toJson(savedAt: DateTime(last + 1, 1, 1));
+    final state = await start(tester, meta: {'yearReview:$last': jsonEncode(saved)});
+    expect(state.newReviewYear, last);
+    Iterable<Badge> visibleBadges() =>
+        tester.widgetList<Badge>(find.byType(Badge)).where((b) => b.isLabelVisible);
+    // Punkte an "Übersicht" (Leiste) und "Jahr" (Auswahl)
+    expect(visibleBadges().length, greaterThanOrEqualTo(2));
+
+    // Altes Jahr öffnen: Karte mit "NEU", Antippen zeigt den gespeicherten Stand
+    await tester.tap(find.text('Jahr'));
+    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 300)));
+    await tester.pump();
+    await tester.runAsync(
+      () => state.jumpTo(Period.containing(PeriodKind.year, DateTime(last, 6))),
+    );
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.text('NEU'), findsOneWidget);
+    await tester.tap(find.text('Jahresrückblick $last'));
+    await tester.pump();
+    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 300)));
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.text('Dein Jahr auf dem Bildschirm'), findsOneWidget);
+    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 100)));
+    expect(state.newReviewYear, isNull, reason: 'angesehen');
+    await tester.tap(find.byTooltip('Schließen'));
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.text('NEU'), findsNothing);
+    // Übrig bleibt höchstens der Punkt an "Erfolge" (etwas zum Abholen)
+    expect(visibleBadges().length, state.hasClaimable ? 1 : 0);
     expect(tester.takeException(), isNull);
   });
 
