@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../app_state.dart';
 import '../data/achievement_repository.dart';
+import '../data/quests.dart' show questBonus, questReward;
 import '../ui/coach_tour.dart';
 import '../ui/cookie_chip.dart';
 import '../ui/glass.dart';
@@ -99,7 +100,7 @@ class AchievementsScreen extends StatelessWidget {
                     ),
                     KeyedSubtree(
                       key: TourTargets.cookies,
-                      child: CookieChip(balance: state.rewards.balance),
+                      child: _CookieMenu(state: state),
                     ),
                   ],
                 ),
@@ -569,7 +570,9 @@ class _AchievementCard extends StatelessWidget {
               children: [
                 Text(def.title, style: theme.textTheme.headlineSmall),
                 Text(
-                  'Aktuell: ${def.format(progress.value)}',
+                  def.tierValue != null
+                      ? 'Jede Stufe eine andere Tageszeit, an einem Tag geschafft'
+                      : 'Aktuell: ${def.format(progress.value)}',
                   style: theme.textTheme.bodyMedium!.copyWith(color: c.onSurfaceVariant),
                 ),
                 const SizedBox(height: 12),
@@ -587,7 +590,11 @@ class _AchievementCard extends StatelessWidget {
                       ),
                     ),
                     title: Text('${tierNames[i]}: ${def.describe(i)}'),
-                    subtitle: Text(_tierStatus(i)),
+                    subtitle: Text(
+                      def.tierValue != null && i >= progress.tier
+                          ? '${_tierStatus(i)} · bisher ${def.format(progress.valueAt(i))}'
+                          : _tierStatus(i),
+                    ),
                     trailing: data.isUnclaimed(def.id, i + 1)
                         ? ClaimButton(
                             label: '',
@@ -612,4 +619,143 @@ class _AchievementCard extends StatelessWidget {
       },
     );
   }
+}
+
+/// Cookie-Zähler oben rechts: Antippen öffnet ein kleines Menü mit
+/// Erklärung und Weg zum Shop.
+class _CookieMenu extends StatelessWidget {
+  final AppState state;
+
+  const _CookieMenu({required this.state});
+
+  @override
+  Widget build(BuildContext context) {
+    final open = state.shopOpen;
+    return MenuAnchor(
+      alignmentOffset: const Offset(0, 6),
+      style: MenuStyle(
+        shape: WidgetStatePropertyAll(
+          RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+        ),
+      ),
+      menuChildren: [
+        MenuItemButton(
+          leadingIcon: const Icon(Icons.info_outline_rounded),
+          onPressed: () => showCookieInfo(context, state),
+          child: const Text('Was sind Cookies?'),
+        ),
+        MenuItemButton(
+          leadingIcon: Icon(open ? Icons.storefront_rounded : Icons.lock_rounded),
+          onPressed: open ? () => _openShop(context, state) : null,
+          child: Text(open ? 'Zum Shop' : 'Shop ab Level $shopUnlockLevel'),
+        ),
+      ],
+      builder: (context, controller, _) => Semantics(
+        button: true,
+        label: '${state.rewards.balance} Cookies, Menü',
+        child: GestureDetector(
+          onTap: () => controller.isOpen ? controller.close() : controller.open(),
+          child: CookieChip(balance: state.rewards.balance, menu: true),
+        ),
+      ),
+    );
+  }
+}
+
+void _openShop(BuildContext context, AppState state) =>
+    Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => ShopScreen(state: state)));
+
+/// Erklärung von unten: wie man Cookies bekommt und wofür.
+void showCookieInfo(BuildContext context, AppState state) {
+  showModalBottomSheet<void>(
+    context: context,
+    showDragHandle: true,
+    isScrollControlled: true,
+    constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(context).height * 0.85),
+    builder: (context) {
+      final theme = Theme.of(context);
+      final c = theme.colorScheme;
+      Widget row(IconData icon, String text, String amount) => Padding(
+        padding: const EdgeInsets.symmetric(vertical: 6),
+        child: Row(
+          children: [
+            Container(
+              width: 36,
+              height: 36,
+              decoration: BoxDecoration(
+                color: cookieGold.withValues(alpha: 0.25),
+                shape: BoxShape.circle,
+              ),
+              child: Icon(icon, size: 20, color: c.onSurface),
+            ),
+            const SizedBox(width: 12),
+            Expanded(child: Text(text, style: theme.textTheme.bodyMedium)),
+            const SizedBox(width: 8),
+            Text(amount, style: theme.textTheme.labelLarge!.copyWith(fontWeight: FontWeight.w800)),
+          ],
+        ),
+      );
+      final open = state.shopOpen;
+      return SafeArea(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(24, 0, 24, 24),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Expanded(child: Text('Cookies 🍪', style: theme.textTheme.headlineSmall)),
+                  CookieChip(balance: state.rewards.balance),
+                ],
+              ),
+              const SizedBox(height: 4),
+              Text(
+                'Deine Währung in GetAddicted. Je mehr du dein Handy nutzt, desto mehr bekommst du.',
+                style: theme.textTheme.bodyMedium!.copyWith(color: c.onSurfaceVariant),
+              ),
+              const SizedBox(height: 16),
+              Text('So bekommst du Cookies', style: theme.textTheme.titleMedium),
+              const SizedBox(height: 4),
+              row(Icons.schedule_rounded, 'Jede volle Stunde App-Zeit', '+$cookiesPerHour'),
+              row(Icons.wb_sunny_rounded, 'In der goldenen Stunde zählt alles doppelt', '×2'),
+              row(
+                Icons.emoji_events_rounded,
+                'Erfolgsstufe abholen',
+                '+${tierCookies.first} bis +${tierCookies.last}',
+              ),
+              row(
+                Icons.task_alt_rounded,
+                'Tagesaufgabe (alle drei: +$questBonus extra)',
+                '+$questReward',
+              ),
+              row(Icons.military_tech_rounded, 'Level-Aufstieg', '+${levelCookies(1)} × Level'),
+              row(Icons.trending_up_rounded, 'Neuer Tagesrekord', '+$recordBonus'),
+              const SizedBox(height: 16),
+              Text('Wofür?', style: theme.textTheme.titleMedium),
+              const SizedBox(height: 4),
+              Text(
+                'Im Shop gibt es Farbthemen, App-Icons, Rahmen, Effekte und Booster. '
+                '${open ? '' : 'Der Shop öffnet ab Level $shopUnlockLevel.'}',
+                style: theme.textTheme.bodyMedium,
+              ),
+              const SizedBox(height: 16),
+              SizedBox(
+                width: double.infinity,
+                child: FilledButton.icon(
+                  onPressed: open
+                      ? () {
+                          Navigator.of(context).pop();
+                          _openShop(context, state);
+                        }
+                      : null,
+                  icon: Icon(open ? Icons.storefront_rounded : Icons.lock_rounded),
+                  label: Text(open ? 'Zum Shop' : 'Shop ab Level $shopUnlockLevel'),
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
+    },
+  );
 }

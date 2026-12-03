@@ -18,8 +18,10 @@ class AchievementInput {
   final Duration longestSession;
   final int maxAppsPerDay;
   final int totalApps;
-  final Duration bestNight;
-  final Duration bestEarly;
+
+  /// Meiste App-Zeit an einem Tag in den Tageszeiten von "Rund um die Uhr"
+  /// (gleiche Reihenfolge wie [dayCycleWindows])
+  final List<Duration> bestWindows;
   final int maxNotificationsPerDay;
   final Duration totalMedia;
 
@@ -64,8 +66,7 @@ class AchievementInput {
     this.longestSession = Duration.zero,
     this.maxAppsPerDay = 0,
     this.totalApps = 0,
-    this.bestNight = Duration.zero,
-    this.bestEarly = Duration.zero,
+    this.bestWindows = const [],
     this.maxNotificationsPerDay = 0,
     this.totalMedia = Duration.zero,
     this.totalBytes = 0,
@@ -103,6 +104,13 @@ class AchievementDef {
   /// Abschnitt auf der Erfolge-Seite.
   final String group;
 
+  /// Optional: eigener Wert je Stufe (z. B. "Rund um die Uhr": Zeit in der
+  /// Tageszeit der Stufe). Die Stufen werden dann der Reihe nach geschafft.
+  final num Function(AchievementInput input, int tierIndex)? tierValue;
+
+  /// Optional: eigene Beschreibung je Stufe (`{}` = Ziel der Stufe).
+  final List<String>? tierDescriptions;
+
   const AchievementDef({
     required this.id,
     required this.title,
@@ -112,6 +120,8 @@ class AchievementDef {
     required this.tiers,
     required this.value,
     this.group = 'Allgemein',
+    this.tierValue,
+    this.tierDescriptions,
   });
 
   String format(num v) => switch (unit) {
@@ -121,13 +131,30 @@ class AchievementDef {
     AchievementUnit.bytes => formatBytes(v.floor()),
   };
 
-  String describe(int tierIndex) =>
-      description.replaceAll('{}', format(tiers[tierIndex.clamp(0, tiers.length - 1)]));
+  String describe(int tierIndex) {
+    final i = tierIndex.clamp(0, tiers.length - 1);
+    return (tierDescriptions?[i] ?? description).replaceAll('{}', format(tiers[i]));
+  }
 }
+
+/// Tageszeiten für "Rund um die Uhr", eine pro Stufe: (Name, von, bis Uhr,
+/// Ziel in Minuten an einem Tag). Erst nachts, dann immer früher am Tag,
+/// zuletzt mitten in der Nacht.
+const dayCycleWindows = [
+  ('Nachts', 22, 24, 60),
+  ('Abends', 18, 22, 120),
+  ('Nachmittags', 14, 18, 120),
+  ('Mittags', 12, 14, 60),
+  ('Früh', 8, 9, 45),
+  ('Ganz früh', 1, 3, 60),
+];
 
 const tierNames = ['Bronze', 'Silber', 'Gold', 'Platin', 'Diamant', 'Legende'];
 
 int _min(Duration d) => d.inMinutes;
+
+Duration _window(AchievementInput i, int index) =>
+    index < i.bestWindows.length ? i.bestWindows[index] : Duration.zero;
 
 /// Alle Erfolge. Die App belohnt Nutzung: je mehr Zeit, desto mehr Erfolge.
 final achievementDefs = <AchievementDef>[
@@ -186,22 +213,17 @@ final achievementDefs = <AchievementDef>[
     value: (i) => i.totalApps,
   ),
   AchievementDef(
-    id: 'night_owl',
-    title: 'Nachteule',
-    description: '{} zwischen 0 und 4 Uhr',
-    icon: Icons.nightlight_round,
+    id: 'day_cycle',
+    title: 'Rund um die Uhr',
+    description: '{}',
+    icon: Icons.schedule_rounded,
     unit: AchievementUnit.duration,
-    tiers: const [15, 30, 60, 120, 180],
-    value: (i) => _min(i.bestNight),
-  ),
-  AchievementDef(
-    id: 'early_bird',
-    title: 'Frühaufsteher',
-    description: '{} zwischen 5 und 7 Uhr',
-    icon: Icons.wb_twilight_rounded,
-    unit: AchievementUnit.duration,
-    tiers: const [10, 20, 40, 60, 120],
-    value: (i) => _min(i.bestEarly),
+    tiers: [for (final w in dayCycleWindows) w.$4],
+    value: (i) => _min(_window(i, 0)),
+    tierValue: (i, t) => _min(_window(i, t)),
+    tierDescriptions: [
+      for (final (name, from, to, _) in dayCycleWindows) '$name: {} zwischen $from und $to Uhr',
+    ],
   ),
   AchievementDef(
     id: 'social',
@@ -335,15 +357,23 @@ class AchievementProgress {
   /// Erreichte Stufen (0 = noch keine, 5 bzw. 6 = alle).
   final int tier;
 
-  const AchievementProgress(this.def, this.value, this.tier);
+  /// Wert je Stufe, falls der Erfolg pro Stufe etwas anderes misst
+  /// ([AchievementDef.tierValue]); sonst null = überall [value].
+  final List<num>? tierValues;
+
+  const AchievementProgress(this.def, this.value, this.tier, [this.tierValues]);
 
   bool get complete => tier >= def.tiers.length;
+
+  /// Wert, der für die Stufe [index] (0-basiert) zählt.
+  num valueAt(int index) =>
+      tierValues == null ? value : tierValues![index.clamp(0, tierValues!.length - 1)];
 
   /// Fortschritt zur nächsten Stufe (0..1) als Wert / Ziel – passt zur
   /// Anzeige "1,2 GB / 5 GB". Bei "komplett" 1.
   double get fraction {
     if (complete) return 1;
-    return (value / def.tiers[tier]).clamp(0.0, 1.0).toDouble();
+    return (valueAt(tier) / def.tiers[tier]).clamp(0.0, 1.0).toDouble();
   }
 
   /// Was die Karte zeigt. Ist eine Stufe erreicht, aber noch nicht
@@ -354,22 +384,40 @@ class AchievementProgress {
   ({int index, num value, num? goal, double fraction, bool ready}) shown(int highestOpenTier) {
     if (highestOpenTier > 0) {
       final goal = def.tiers[highestOpenTier - 1];
+      final v = valueAt(highestOpenTier - 1);
       return (
         index: highestOpenTier - 1,
-        value: value > goal ? goal : value,
+        value: v > goal ? goal : v,
         goal: goal,
         fraction: 1,
         ready: true,
       );
     }
     if (complete) return (index: tier, value: value, goal: null, fraction: 1, ready: false);
-    return (index: tier, value: value, goal: def.tiers[tier], fraction: fraction, ready: false);
+    return (
+      index: tier,
+      value: valueAt(tier),
+      goal: def.tiers[tier],
+      fraction: fraction,
+      ready: false,
+    );
   }
 }
 
 List<AchievementProgress> evaluateAchievements(AchievementInput input) => [
   for (final d in allAchievementDefs)
     () {
+      final perTier = d.tierValue;
+      if (perTier != null) {
+        // Stufen der Reihe nach: jede misst ihren eigenen Wert
+        final values = [for (var t = 0; t < d.tiers.length; t++) perTier(input, t)];
+        var tier = 0;
+        while (tier < d.tiers.length && values[tier] >= d.tiers[tier]) {
+          tier++;
+        }
+        final shownValue = values[tier.clamp(0, d.tiers.length - 1)];
+        return AchievementProgress(d, shownValue, tier, values);
+      }
       final v = d.value(input);
       return AchievementProgress(d, v, d.tiers.where((t) => v >= t).length);
     }(),

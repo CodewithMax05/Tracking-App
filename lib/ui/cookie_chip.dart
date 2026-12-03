@@ -8,7 +8,10 @@ class CookieChip extends StatelessWidget {
   final int balance;
   final bool large;
 
-  const CookieChip({super.key, required this.balance, this.large = false});
+  /// Kleiner Pfeil: Antippen öffnet ein Menü
+  final bool menu;
+
+  const CookieChip({super.key, required this.balance, this.large = false, this.menu = false});
 
   @override
   Widget build(BuildContext context) {
@@ -37,7 +40,13 @@ class CookieChip extends StatelessWidget {
           tween: Tween(end: balance.toDouble()),
           duration: const Duration(milliseconds: 900),
           curve: Curves.easeOutCubic,
-          builder: (context, v, _) => Text('🍪 ${v.round()}', style: style),
+          builder: (context, v, _) => Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text('🍪 ${v.round()}', style: style),
+              if (menu) const Icon(Icons.expand_more_rounded, size: 20, color: Colors.black87),
+            ],
+          ),
         ),
       ),
     );

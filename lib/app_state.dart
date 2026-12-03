@@ -68,6 +68,11 @@ class AppState extends ChangeNotifier {
   /// Rundgang nach der Einrichtung gesehen?
   bool tourDone = true;
 
+  /// Die Datenbank ließ sich beim Start nicht öffnen (z. B. Umbau nach
+  /// einem Update fehlgeschlagen). Die Shell zeigt dann eine Fehlerseite
+  /// statt still hängen zu bleiben.
+  String? startupError;
+
   bool lockEnabled = false;
   bool locked = false;
   bool _lockLoaded = false;
@@ -162,27 +167,40 @@ class AppState extends ChangeNotifier {
     return locked;
   }
 
+  /// Einstellungen beim Start laden (wirft, wenn die Datenbank kaputt ist).
+  Future<void> _loadStartup() async {
+    onboardingDone = await db.getMeta('onboardingDone') == '1';
+    // Wer die Einrichtung schon vor dem Rundgang-Update hatte, sieht ihn einmal
+    tourDone = await db.getMeta('tourDone') == '1';
+    lockEnabled = await db.getMeta('appLock') == '1';
+    final delay = int.tryParse(await db.getMeta('appLockDelay') ?? '');
+    // Nur bekannte Werte übernehmen (früher gab es auch "Sofort")
+    if (delay != null && lockDelays.contains(Duration(seconds: delay))) {
+      lockDelay = Duration(seconds: delay);
+    }
+    locked = lockEnabled;
+    await system.setSecureScreen(lockEnabled);
+    // Den früheren Testmodus gibt es nicht mehr: übrig gebliebene
+    // Testdaten (Test-Cookies, Freischaltungen) einmalig entfernen
+    if (await removeTestModeLeftovers(db, DateTime.now())) {
+      await _afterRewardChange();
+      await system.setLauncherIcon(rewards.appIcon.split(':').last);
+    }
+  }
+
   /// Beim Start und bei jeder Rückkehr in die App.
   Future<void> resume() async {
     if (_authenticating) return;
     if (!_lockLoaded) {
       _lockLoaded = true;
-      onboardingDone = await db.getMeta('onboardingDone') == '1';
-      // Wer die Einrichtung schon vor dem Rundgang-Update hatte, sieht ihn einmal
-      tourDone = await db.getMeta('tourDone') == '1';
-      lockEnabled = await db.getMeta('appLock') == '1';
-      final delay = int.tryParse(await db.getMeta('appLockDelay') ?? '');
-      // Nur bekannte Werte übernehmen (früher gab es auch "Sofort")
-      if (delay != null && lockDelays.contains(Duration(seconds: delay))) {
-        lockDelay = Duration(seconds: delay);
-      }
-      locked = lockEnabled;
-      await system.setSecureScreen(lockEnabled);
-      // Den früheren Testmodus gibt es nicht mehr: übrig gebliebene
-      // Testdaten (Test-Cookies, Freischaltungen) einmalig entfernen
-      if (await removeTestModeLeftovers(db, DateTime.now())) {
-        await _afterRewardChange();
-        await system.setLauncherIcon(rewards.appIcon.split(':').last);
+      try {
+        await _loadStartup();
+        startupError = null;
+      } catch (e) {
+        _lockLoaded = false; // beim nächsten Öffnen erneut versuchen
+        startupError = '$e';
+        notifyListeners();
+        return;
       }
     } else {
       relockIfDue();

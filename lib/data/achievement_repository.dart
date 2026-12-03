@@ -74,8 +74,10 @@ class AchievementRepository {
 
     // Tageswerte gesamt
     var days = await db.dailyStatsBetween(0, 1 << 30);
-    if (days.any((d) => d.longestSessionMs == null || d.goldenMs == null)) {
-      for (final d in days.where((d) => d.longestSessionMs == null || d.goldenMs == null)) {
+    bool missing(DailyStat d) =>
+        d.longestSessionMs == null || d.goldenMs == null || d.hourlySec == null;
+    if (days.any(missing)) {
+      for (final d in days.where(missing)) {
         final spans = [
           for (final s in await db.sessionsOf(d.dayKey))
             if (s.type == SessionType.active.index && !launchers.contains(s.packageName))
@@ -91,13 +93,16 @@ class AchievementRepository {
           nightMs: e.night.inMilliseconds,
           earlyMs: e.early.inMilliseconds,
           goldenMs: e.golden.inMilliseconds,
+          hourlySec: encodeHourly(e.hourly),
         );
       }
       days = await db.dailyStatsBetween(0, 1 << 30);
     }
 
     var total = Duration.zero, best = Duration.zero;
-    var longest = 0, night = 0, early = 0, golden = 0, daysUsed = 0;
+    var longest = 0, golden = 0, daysUsed = 0;
+    // Beste Zeit an einem Tag je Tageszeit ("Rund um die Uhr")
+    final bestWindows = List.filled(dayCycleWindows.length, Duration.zero);
     final byDay = <int, int>{};
     for (final d in days) {
       final t = Duration(milliseconds: d.appTimeMs);
@@ -106,8 +111,14 @@ class AchievementRepository {
       if (d.appTimeMs > 0) daysUsed++;
       byDay[d.dayKey] = d.appTimeMs;
       if ((d.longestSessionMs ?? 0) > longest) longest = d.longestSessionMs!;
-      if ((d.nightMs ?? 0) > night) night = d.nightMs!;
-      if ((d.earlyMs ?? 0) > early) early = d.earlyMs!;
+      final hourly = decodeHourly(d.hourlySec);
+      for (final (w, (_, from, to, _)) in dayCycleWindows.indexed) {
+        var sum = Duration.zero;
+        for (var h = from; h < to; h++) {
+          sum += hourly[h];
+        }
+        if (sum > bestWindows[w]) bestWindows[w] = sum;
+      }
       if ((d.goldenMs ?? 0) >= const Duration(minutes: 15).inMilliseconds) golden++;
     }
 
@@ -200,8 +211,7 @@ class AchievementRepository {
       longestSession: Duration(milliseconds: longest),
       maxAppsPerDay: maxOf(appsPerDay.values),
       totalApps: daysPerApp.length,
-      bestNight: Duration(milliseconds: night),
-      bestEarly: Duration(milliseconds: early),
+      bestWindows: bestWindows,
       maxNotificationsPerDay: maxOf(notifPerDay.values),
       totalMedia: media,
       totalBytes: bytes,

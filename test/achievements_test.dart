@@ -52,6 +52,34 @@ void main() {
     expect(p.any((x) => x.def.id == 'records'), isFalse);
   });
 
+  test('Rund um die Uhr: eine Tageszeit pro Stufe, der Reihe nach', () {
+    AchievementProgress cycle(List<int> minutes) => evaluateAchievements(
+      AchievementInput(bestWindows: [for (final m in minutes) Duration(minutes: m)]),
+    ).firstWhere((x) => x.def.id == 'day_cycle');
+    // Nachteule und Frühaufsteher gibt es nicht mehr
+    expect(allAchievementDefs.any((d) => d.id == 'night_owl' || d.id == 'early_bird'), isFalse);
+
+    // Nachts (22–24) 1 h und abends 2 h geschafft, nachmittags erst 30 min
+    var p = cycle([60, 130, 30, 0, 0, 0]);
+    expect(p.tier, 2);
+    expect(p.def.describe(2), 'Nachmittags: 2 h zwischen 14 und 18 Uhr');
+    var s = p.shown(0);
+    expect((s.value, s.goal), (30, 120), reason: 'zählt die Zeit der nächsten Tageszeit');
+    // Bronze und Silber offen: Silber bleibt stehen (2 h / 2 h)
+    s = p.shown(2);
+    expect((s.value, s.goal, s.ready), (120, 120, true));
+
+    // Spätere Tageszeit geschafft, frühere nicht: zählt erst der Reihe nach
+    p = cycle([0, 0, 0, 0, 45, 60]);
+    expect(p.tier, 0);
+    expect(p.def.describe(0), 'Nachts: 1 h zwischen 22 und 24 Uhr');
+
+    // Alles geschafft, Legende = ganz früh (1–3 Uhr)
+    p = cycle([60, 120, 120, 60, 45, 60]);
+    expect(p.complete, isTrue);
+    expect(p.def.describe(5), 'Ganz früh: 1 h zwischen 1 und 3 Uhr');
+  });
+
   test('Kategorie-Erfolge zählen Zeit pro Kategorie', () {
     final p = evaluateAchievements(
       const AchievementInput(
@@ -136,7 +164,10 @@ void main() {
       expect((await AchievementRepository(db).input(now: t(3, 9))).currentStreak, 2);
       expect(input.bestDay, const Duration(hours: 3, minutes: 30));
       expect(input.longestSession, const Duration(hours: 3));
-      expect(input.bestNight, const Duration(minutes: 30));
+      // 1–1:30 Uhr zählt für "Ganz früh" (1–3 Uhr), sonst keine Tageszeit
+      expect(input.bestWindows, hasLength(dayCycleWindows.length));
+      expect(input.bestWindows.last, const Duration(minutes: 30));
+      expect(input.bestWindows.first, Duration.zero, reason: 'nichts zwischen 22 und 24 Uhr');
       expect(input.bestStreak, 2);
       expect(input.bestAppStreak, 2, reason: 'A an zwei Tagen in Folge');
       expect(input.maxNotificationsPerDay, 60);

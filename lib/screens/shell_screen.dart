@@ -132,6 +132,7 @@ class _ShellScreenState extends State<ShellScreen> with WidgetsBindingObserver {
     return ListenableBuilder(
       listenable: state,
       builder: (context, _) {
+        if (state.startupError case final error?) return _StartupError(state: state, error: error);
         if (state.hasPermission == null) {
           return const Scaffold(body: Center(child: CircularProgressIndicator()));
         }
@@ -256,6 +257,62 @@ class _ShellScreenState extends State<ShellScreen> with WidgetsBindingObserver {
               child: Text(
                 'Fehler beim Sammeln: ${state.error}',
                 style: TextStyle(color: c.onErrorContainer),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Die gespeicherten Daten ließen sich nicht öffnen: verständlich erklären,
+/// den Fehlertext zum Weiterschicken zeigen und erneut versuchen lassen.
+/// Löscht bewusst nichts.
+class _StartupError extends StatelessWidget {
+  final AppState state;
+  final String error;
+
+  const _StartupError({required this.state, required this.error});
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final c = theme.colorScheme;
+    return Scaffold(
+      body: GlassBackground(
+        child: SafeArea(
+          child: Center(
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.all(24),
+              child: GlassPanel(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(Icons.storage_rounded, size: 48, color: c.error),
+                    const SizedBox(height: 12),
+                    Text(
+                      'Deine Daten lassen sich gerade nicht öffnen',
+                      textAlign: TextAlign.center,
+                      style: theme.textTheme.titleLarge,
+                    ),
+                    const SizedBox(height: 8),
+                    Text(
+                      'Das kann nach einem Update passieren. Es wurde nichts gelöscht. '
+                      'Bitte schick diesen Text an den Entwickler:',
+                      textAlign: TextAlign.center,
+                      style: theme.textTheme.bodyMedium!.copyWith(color: c.onSurfaceVariant),
+                    ),
+                    const SizedBox(height: 12),
+                    SelectableText(error, style: theme.textTheme.bodySmall),
+                    const SizedBox(height: 16),
+                    FilledButton.icon(
+                      onPressed: state.resume,
+                      icon: const Icon(Icons.refresh_rounded),
+                      label: const Text('Erneut versuchen'),
+                    ),
+                  ],
+                ),
               ),
             ),
           ),

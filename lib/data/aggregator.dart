@@ -2,6 +2,7 @@ import 'package:drift/drift.dart' show Value;
 import 'package:usage_collector/usage_collector.dart';
 
 import '../usage/insights.dart';
+import '../usage/period_stats.dart' show hourlyTotals;
 import '../usage/session_builder.dart';
 import '../usage/shop.dart';
 import '../util/days.dart';
@@ -74,6 +75,7 @@ class DailyAggregator {
         nightMs: Value(extras.night.inMilliseconds),
         earlyMs: Value(extras.early.inMilliseconds),
         goldenMs: Value(extras.golden.inMilliseconds),
+        hourlySec: Value(encodeHourly(extras.hourly)),
       ),
       perApp: [
         for (final a in report.apps.values)
@@ -136,10 +138,8 @@ class DailyAggregator {
 /// Kennzahlen eines Tages für Erfolge (aus den aktiven Sitzungen ohne
 /// Startbildschirm): längste Sitzung, Nutzung 0–4 Uhr, 5–7 Uhr und in der
 /// goldenen Stunde.
-({Duration longest, Duration night, Duration early, Duration golden}) dayExtras(
-  List<TimeSpan> spans,
-  DateTime day,
-) {
+({Duration longest, Duration night, Duration early, Duration golden, List<Duration> hourly})
+dayExtras(List<TimeSpan> spans, DateTime day) {
   var longest = Duration.zero;
   for (final s in spans) {
     if (s.duration > longest) longest = s.duration;
@@ -150,5 +150,18 @@ class DailyAggregator {
     night: usageInWindow(spans, day, 0, 4),
     early: usageInWindow(spans, day, 5, 7),
     golden: usageInWindow(spans, day, h, h + 1),
+    hourly: hourlyTotals(spans, day),
   );
+}
+
+/// 24 Stundenwerte als Text für `daily_stats.hourly_sec` (Sekunden).
+String encodeHourly(List<Duration> hourly) => [for (final d in hourly) d.inSeconds].join(',');
+
+/// Gegenstück zu [encodeHourly]; fehlende Werte = 0.
+List<Duration> decodeHourly(String? text) {
+  final parts = (text ?? '').split(',');
+  return [
+    for (var i = 0; i < 24; i++)
+      Duration(seconds: i < parts.length ? int.tryParse(parts[i]) ?? 0 : 0),
+  ];
 }

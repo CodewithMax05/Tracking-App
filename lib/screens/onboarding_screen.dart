@@ -344,7 +344,17 @@ class _OnboardingScreenState extends State<OnboardingScreen> with WidgetsBinding
       ),
       const SizedBox(height: 28),
       FilledButton.icon(
-        onPressed: state.finishOnboarding,
+        onPressed: () async {
+          try {
+            await state.finishOnboarding();
+          } catch (e) {
+            // Nicht still scheitern: Fehler zeigen (z. B. Datenbank kaputt)
+            if (context.mounted) {
+              ScaffoldMessenger.of(context)
+                  .showSnackBar(SnackBar(content: Text('Speichern fehlgeschlagen: $e')));
+            }
+          }
+        },
         icon: const Icon(Icons.arrow_forward_rounded),
         label: const Text('Los geht’s'),
       ),

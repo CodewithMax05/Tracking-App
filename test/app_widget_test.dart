@@ -1,6 +1,6 @@
 import 'dart:convert';
 
-import 'package:drift/drift.dart' show driftRuntimeOptions;
+import 'package:drift/drift.dart' show LazyDatabase, driftRuntimeOptions;
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -352,6 +352,41 @@ void main() {
     expect(find.text('NEU'), findsNothing);
     // Übrig bleibt höchstens der Punkt an "Erfolge" (etwas zum Abholen)
     expect(visibleBadges().length, state.hasClaimable ? 1 : 0);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('Cookie-Zähler: Menü mit Erklärung und Shop', (tester) async {
+    await start(tester);
+    await tester.tap(find.byIcon(Icons.emoji_events_outlined));
+    await tester.pump(const Duration(seconds: 1));
+    await tester.tap(find.byIcon(Icons.expand_more_rounded));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(find.text('Was sind Cookies?'), findsOneWidget);
+    expect(find.textContaining('Shop'), findsWidgets);
+    await tester.tap(find.text('Was sind Cookies?'));
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.text('So bekommst du Cookies'), findsOneWidget);
+    expect(find.text('Jede volle Stunde App-Zeit'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('Datenbank lässt sich nicht öffnen: Fehlerseite statt Hängen', (tester) async {
+    tester.view.physicalSize = const Size(1080, 2400);
+    tester.view.devicePixelRatio = 2.75;
+    addTearDown(tester.view.reset);
+    final broken = AppDatabase(
+      LazyDatabase(() async => throw StateError('duplicate column name: ref')),
+    );
+    final state = AppState(broken, collector: android, system: FakeSystem());
+    await tester.pumpWidget(TrackingApp(state: state));
+    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 300)));
+    await tester.pump(const Duration(seconds: 1));
+    expect(state.startupError, contains('duplicate column'));
+    expect(find.text('Deine Daten lassen sich gerade nicht öffnen'), findsOneWidget);
+    expect(find.textContaining('duplicate column'), findsOneWidget);
+    expect(find.text('Erneut versuchen'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 

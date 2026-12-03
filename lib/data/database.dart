@@ -100,6 +100,11 @@ class DailyStats extends Table {
   IntColumn get earlyMs => integer().nullable()();
   IntColumn get goldenMs => integer().nullable()();
 
+  /// App-Zeit pro Stunde (24 Werte in Sekunden, mit Komma getrennt; seit
+  /// Schema 11, null = wird aus den Sitzungen nachgeholt). Für den Erfolg
+  /// "Rund um die Uhr" (Zeit in bestimmten Tageszeiten).
+  TextColumn get hourlySec => text().nullable()();
+
   @override
   Set<Column> get primaryKey => {dayKey};
 }
@@ -241,14 +246,21 @@ class AppDatabase extends _$AppDatabase {
   /// 9 = Cookies, Abholen von Erfolgen, Shop, 10 = Schlüssel für
   /// Gutschriften, vorberechnete Tageskennzahlen.
   @override
-  int get schemaVersion => 10;
+  int get schemaVersion => 11;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
     onCreate: (m) => m.createAll(),
+    // Wichtig: drift führt die Schritte NICHT in einer Transaktion aus. Bricht
+    // ein Schritt ab, bleibt die alte Versionsnummer stehen und beim nächsten
+    // Start läuft alles noch einmal. Deshalb muss jeder Schritt wiederholbar
+    // sein: Tabellen mit IF NOT EXISTS (macht createTable), Spalten nur, wenn
+    // sie fehlen (_addColumn). Sonst: "duplicate column" bei jedem Start
+    // (passiert beim Update von Schema 8: createTable(cookieLedger) legte
+    // die Spalte ref schon an, der Schritt für 10 wollte sie noch einmal).
     onUpgrade: (m, from, to) async {
       if (from < 2) {
-        await m.addColumn(apps, apps.isLauncher);
+        await _addColumn(m, apps, apps.isLauncher);
         await m.createTable(sessions);
         await m.createTable(dailyAppStats);
         await m.createTable(dailyStats);
@@ -260,41 +272,46 @@ class AppDatabase extends _$AppDatabase {
         await m.createTable(appLimits);
       }
       if (from < 4) {
-        await m.addColumn(dailyAppStats, dailyAppStats.mediaMs);
+        await _addColumn(m, dailyAppStats, dailyAppStats.mediaMs);
         await m.createTable(networkUsages);
       }
       if (from < 5) {
-        await m.addColumn(dailyAppStats, dailyAppStats.notifications);
+        await _addColumn(m, dailyAppStats, dailyAppStats.notifications);
         await m.createTable(achievements);
       }
       if (from < 6) {
         await m.createTable(categoryChoices);
       }
       if (from < 7) {
-        await m.addColumn(apps, apps.hint);
+        await _addColumn(m, apps, apps.hint);
         // App-Infos neu holen, damit der Hinweis gefüllt wird
         await delete(apps).go();
       }
       if (from < 8) {
-        await m.addColumn(dailyStats, dailyStats.backgroundMs);
+        await _addColumn(m, dailyStats, dailyStats.backgroundMs);
       }
       if (from < 9) {
-        await m.addColumn(achievements, achievements.claimedAt);
+        await _addColumn(m, achievements, achievements.claimedAt);
         await m.createTable(cookieLedger);
         await m.createTable(purchases);
       }
       if (from < 10) {
-        await m.addColumn(cookieLedger, cookieLedger.ref);
-        await m.create(cookieLedgerRef);
+        await _addColumn(m, cookieLedger, cookieLedger.ref);
+        await customStatement(
+          'CREATE UNIQUE INDEX IF NOT EXISTS cookie_ledger_ref ON cookie_ledger (ref)',
+        );
         for (final c in [
           dailyStats.longestSessionMs,
           dailyStats.nightMs,
           dailyStats.earlyMs,
           dailyStats.goldenMs,
         ]) {
-          await m.addColumn(dailyStats, c);
+          await _addColumn(m, dailyStats, c);
         }
         await _migrateLedgerTo10();
+      }
+      if (from < 11) {
+        await _addColumn(m, dailyStats, dailyStats.hourlySec);
       }
     },
     beforeOpen: (details) async {
@@ -305,6 +322,13 @@ class AppDatabase extends _$AppDatabase {
       await customStatement('PRAGMA secure_delete = ON');
     },
   );
+
+  /// Spalte nur anlegen, wenn sie fehlt (Migration wiederholbar).
+  Future<void> _addColumn(Migrator m, TableInfo table, GeneratedColumn column) async {
+    final cols = await customSelect('PRAGMA table_info(${table.actualTableName})').get();
+    if (cols.any((r) => r.read<String>('name') == column.name)) return;
+    await m.addColumn(table, column);
+  }
 
   /// Bisherige Gutschriften auf Schlüssel umstellen: Nutzung als eine Zeile
   /// pro Tag (Betrag = bis dahin verdient), Level mit "level:n".
@@ -489,12 +513,14 @@ class AppDatabase extends _$AppDatabase {
     required int nightMs,
     required int earlyMs,
     required int goldenMs,
+    required String hourlySec,
   }) => (update(dailyStats)..where((t) => t.dayKey.equals(dayKey))).write(
     DailyStatsCompanion(
       longestSessionMs: Value(longestSessionMs),
       nightMs: Value(nightMs),
       earlyMs: Value(earlyMs),
       goldenMs: Value(goldenMs),
+      hourlySec: Value(hourlySec),
     ),
   );
 
@@ -642,9 +668,11 @@ class AppDatabase extends _$AppDatabase {
         '${r.id}#${r.tier}': (r.tier, DateTime.fromMillisecondsSinceEpoch(r.unlockedAt)),
   };
 
-  /// Einträge von Erfolgen löschen, die es nicht mehr gibt.
+  /// Offene Stufen von Erfolgen löschen, die es nicht mehr gibt. Schon
+  /// abgeholte bleiben stehen, damit ihre XP (und damit das Level) erhalten
+  /// bleiben; angezeigt werden sie nicht mehr.
   Future<void> deleteAchievementsExcept(Set<String> ids) =>
-      (delete(achievements)..where((t) => t.id.isNotIn(ids))).go();
+      (delete(achievements)..where((t) => t.id.isNotIn(ids) & t.claimedAt.isNull())).go();
 
   Future<void> unlockAchievement(String id, int tier, DateTime at) => into(achievements).insert(
     AchievementsCompanion.insert(id: id, tier: tier, unlockedAt: at.millisecondsSinceEpoch),
@@ -733,14 +761,12 @@ class AppDatabase extends _$AppDatabase {
     await (delete(cookieLedger)..where((t) => t.ref.equals('test:cookies'))).go();
     await (delete(purchases)..where((t) => t.at.isBiggerOrEqualValue(startMs))).go();
     // "Sammlerstück" zählt Shop-Teile: im Test erreichte Stufen gelten nicht
-    await (delete(cookieLedger)..where(
-          (t) => t.ref.like('claim:shopper#%') & t.at.isBiggerOrEqualValue(startMs),
-        ))
-        .go();
-    await (delete(achievements)..where(
-          (t) => t.id.equals('shopper') & t.unlockedAt.isBiggerOrEqualValue(startMs),
-        ))
-        .go();
+    await (delete(
+      cookieLedger,
+    )..where((t) => t.ref.like('claim:shopper#%') & t.at.isBiggerOrEqualValue(startMs))).go();
+    await (delete(
+      achievements,
+    )..where((t) => t.id.equals('shopper') & t.unlockedAt.isBiggerOrEqualValue(startMs))).go();
   });
 
   /// Level-Aufstiege seit [startMs] zurücknehmen, die über [level] liegen
@@ -748,10 +774,9 @@ class AppDatabase extends _$AppDatabase {
   /// Merker zurücksetzen, damit es beim echten Aufstieg wieder eine Feier
   /// und Cookies gibt.
   Future<void> rollbackLevelsAbove(int level, int startMs) => transaction(() async {
-    final rows = await (select(cookieLedger)..where(
-          (t) => t.ref.like('level:%') & t.at.isBiggerOrEqualValue(startMs),
-        ))
-        .get();
+    final rows = await (select(
+      cookieLedger,
+    )..where((t) => t.ref.like('level:%') & t.at.isBiggerOrEqualValue(startMs))).get();
     for (final r in rows) {
       final n = int.tryParse(r.ref!.substring('level:'.length));
       if (n != null && n > level) {
