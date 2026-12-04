@@ -277,6 +277,12 @@ Aktueller Stand (02.12.2026): **M0 bis M5 erledigt, M6 vorbereitet** (Signierung
 - **Anzeige:** App-Details (Kacheln je nach App, paarweise): "Nachrichten (ca.)" + "Reaktionszeit Ø" (Kommunikation), "Medien abgespielt" + "Wiedergaben", "Scroll-Marathons" (Scroll-Apps). Auswertung: Karte "Scroll-Marathons" (7/14 Tage, längster der letzten 7 Tage mit App und Tag). Neuer Erfolg **Scroll-Marathon** (id `scroll`, 1/10/25/50/100/250). Reels/Shorts zählen geht nicht (bräuchte Bildschirm-Mitlesen per Bedienungshilfe, bewusst ausgeschlossen).
 - Tests: `test/extras_test.dart` (Reaktionszeit, Scroll-Marathons, Aggregator speichert alles pro Tag).
 
+### Höchstlevel 100 und Belohnungen bis 100 (04.12.2026, Version 1.0.8)
+
+- **Level-Formel** (unverändert): Level n ab `50·n·(n−1)` XP, Schritt n→n+1 kostet 100·n XP (progressiv). XP: 1 pro Minute App-Zeit, 50 pro abgeholter Stufe, XP-Booster.
+- **Höchstlevel** `maxLevel = 100` (495.000 XP, achievements.dart): `levelFor` hört bei 100 auf, gibt dann `needed = 0` zurück; XP zählen weiter. Anzeige "Level MAX" (Erfolge-Kopf), "MAX" im Abzeichen, voller Balken, "Höchstes Level erreicht"; Level-Feier "MAX LEVEL!"; Widget "Level MAX" mit vollem Balken. Level-Cookies gibt es höchstens bis 100.
+- **Neue Spezialbelohnungen** (Special.level): L40 Titel "Veteran", L50 Thema "Galaxie" (immer dunkel, AMOLED, funkelnde Sterne `ui/starfield.dart` über `GlassBackground(stars:)`), L60 Rahmen "Diamant" (eisblau, animiert, Glanz), L75 Titel "Ikone" + Level-Feier-Effekt "Diamantregen" (`effect:diamonds`), L100 Titel "MAX" + Rahmen "Unendlich" (Gold → Regenbogen, gegenläufig animiert). Rahmen mit Glanz: `_shiny` (holo, diamond, max). Tests: Höchstlevel (achievements_test), Belohnungen 40–100 (rewards_test).
+
 ## Code-Struktur
 
 - `packages/usage_collector/` – lokales Flutter-Plugin (Kotlin `UsageCollector.kt` + `UsageCollectorPlugin.kt`, `DatabaseKeyStore.kt`, `Notifier.kt`, `MediaListenerService.kt` + `MediaLog.kt`, Dart-Klasse `UsageCollector`, Modelle in `lib/src/models.dart`). Kanal: `com.codewithmax.usage_collector`.

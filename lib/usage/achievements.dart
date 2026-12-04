@@ -444,12 +444,18 @@ int experience(AchievementInput input, int claimedTiers, {int boostMinutes = 0})
 /// XP, ab denen [level] erreicht ist: Level 2 ab 100, 3 ab 300, 4 ab 600, ...
 int xpForLevel(int level) => 50 * level * (level - 1);
 
+/// Höchstes Level (495.000 XP). XP zählen danach weiter, das Level bleibt
+/// und wird als "MAX" angezeigt.
+const maxLevel = 100;
+
 /// (Level, XP im Level, XP bis zum nächsten Level)
 (int, int, int) levelFor(int xp) {
   var level = 1;
-  while (xp >= xpForLevel(level + 1)) {
+  while (level < maxLevel && xp >= xpForLevel(level + 1)) {
     level++;
   }
+  // Ganz oben: kein nächstes Level mehr (needed = 0)
+  if (level >= maxLevel) return (maxLevel, xp - xpForLevel(maxLevel), 0);
   return (level, xp - xpForLevel(level), xpForLevel(level + 1) - xpForLevel(level));
 }
 

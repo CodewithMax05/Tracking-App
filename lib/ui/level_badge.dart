@@ -104,7 +104,11 @@ class FramedBadge extends StatefulWidget {
 class _FramedBadgeState extends State<FramedBadge> with SingleTickerProviderStateMixin {
   AnimationController? _anim;
 
-  bool get _animated => widget.frame == 'frame:holo' || widget.frame == 'frame:flames';
+  bool get _animated =>
+      const {'frame:holo', 'frame:flames', 'frame:diamond', 'frame:max'}.contains(widget.frame);
+
+  /// Rahmen mit wanderndem Glanz
+  bool get _shiny => const {'frame:holo', 'frame:diamond', 'frame:max'}.contains(widget.frame);
 
   @override
   void initState() {
@@ -158,6 +162,32 @@ class _FramedBadgeState extends State<FramedBadge> with SingleTickerProviderStat
       ],
       transform: GradientRotation(t * 2 * math.pi),
     ),
+    'frame:diamond' => SweepGradient(
+      colors: const [
+        Colors.white,
+        Color(0xFFB3E5FC),
+        Color(0xFF4FC3F7),
+        Colors.white,
+        Color(0xFF80DEEA),
+        Color(0xFFE1F5FE),
+        Colors.white,
+      ],
+      transform: GradientRotation(t * 2 * math.pi),
+    ),
+    // Level 100: Gold, das in Regenbogen übergeht
+    'frame:max' => SweepGradient(
+      colors: const [
+        Color(0xFFFFE8A3),
+        Color(0xFFE0A800),
+        Color(0xFFFF5252),
+        Color(0xFF7C4DFF),
+        Color(0xFF40C4FF),
+        Color(0xFF69F0AE),
+        Color(0xFFE0A800),
+        Color(0xFFFFE8A3),
+      ],
+      transform: GradientRotation(-t * 2 * math.pi),
+    ),
     _ => null,
   };
 
@@ -177,9 +207,7 @@ class _FramedBadgeState extends State<FramedBadge> with SingleTickerProviderStat
         child: DecoratedBox(
           decoration: ShapeDecoration(gradient: ring, shape: widget.shape),
           child: Center(
-            child: widget.frame == 'frame:holo'
-                ? _Shimmer(t: t, shape: widget.shape, child: inner)
-                : inner,
+            child: _shiny ? _Shimmer(t: t, shape: widget.shape, child: inner) : inner,
           ),
         ),
       );

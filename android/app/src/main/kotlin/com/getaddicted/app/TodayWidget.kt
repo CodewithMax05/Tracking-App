@@ -49,7 +49,8 @@ class TodayWidget : AppWidgetProvider() {
             v.setInt(R.id.widget_root, "setBackgroundResource", background)
             v.setTextViewText(R.id.widget_extra, extra)
             v.setTextViewText(R.id.widget_time, if (fresh) p.getString("time", "0 min") else "0 min")
-            v.setTextViewText(R.id.widget_level, "Level ${p.getInt("level", 1)}")
+            val level = p.getInt("level", 1)
+            v.setTextViewText(R.id.widget_level, if (level >= 100) "Level MAX" else "Level $level")
             v.setProgressBar(R.id.widget_progress, 100, p.getInt("progress", 0), false)
             val sub = if (fresh) p.getString("sub", null) else null
             v.setTextViewText(R.id.widget_sub, sub ?: "Noch keine Nutzung heute")

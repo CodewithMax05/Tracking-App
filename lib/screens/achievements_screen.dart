@@ -84,7 +84,11 @@ class AchievementsScreen extends StatelessWidget {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            data == null ? 'Erfolge' : 'Level ${data.level.$1}',
+                            data == null
+                                ? 'Erfolge'
+                                : data.level.$1 >= maxLevel
+                                ? 'Level MAX'
+                                : 'Level ${data.level.$1}',
                             style: theme.textTheme.headlineLarge,
                           ),
                           if (data != null)
@@ -293,6 +297,7 @@ class _LevelCard extends StatelessWidget {
     final c = theme.colorScheme;
     final (level, inLevel, needed) = data.level;
     final missing = needed - inLevel;
+    final max = level >= maxLevel;
     return GlassPanel(
       child: Row(
         children: [
@@ -313,8 +318,9 @@ class _LevelCard extends StatelessWidget {
                   ),
                 ),
                 Text(
-                  '$level',
-                  style: theme.textTheme.displaySmall!.copyWith(color: c.onPrimary, height: 1),
+                  max ? 'MAX' : '$level',
+                  style: (max ? theme.textTheme.headlineMedium! : theme.textTheme.displaySmall!)
+                      .copyWith(color: c.onPrimary, height: 1, fontWeight: FontWeight.w900),
                 ),
               ],
             ),
@@ -328,21 +334,26 @@ class _LevelCard extends StatelessWidget {
                 const SizedBox(height: 8),
                 if (state.themeItem.id == 'theme:rainbow')
                   RainbowProgressBar(
-                    value: needed == 0 ? 0 : inLevel / needed,
+                    value: max ? 1 : (needed == 0 ? 0 : inLevel / needed),
                     background: c.surfaceContainerHighest.withValues(alpha: 0.6),
                   )
                 else
                   ClipRRect(
                     borderRadius: BorderRadius.circular(8),
                     child: LinearProgressIndicator(
-                      value: needed == 0 ? 0 : inLevel / needed,
+                      value: max ? 1 : (needed == 0 ? 0 : inLevel / needed),
                       minHeight: 12,
                       color: c.primary,
                       backgroundColor: c.surfaceContainerHighest.withValues(alpha: 0.6),
                     ),
                   ),
                 const SizedBox(height: 8),
-                Text('Noch $missing XP bis Level ${level + 1}', style: theme.textTheme.bodyMedium),
+                Text(
+                  max
+                      ? 'Höchstes Level erreicht. Höher geht es nicht!'
+                      : 'Noch $missing XP bis Level ${level + 1}',
+                  style: theme.textTheme.bodyMedium,
+                ),
                 Text(
                   state.rewards.boosterUntil != null
                       ? '⚡ Doppelte XP bis ${formatTime(state.rewards.boosterUntil!).substring(0, 5)} Uhr'

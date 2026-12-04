@@ -105,6 +105,13 @@ void main() {
     expect(levelFor(650), (4, 50, 400));
   });
 
+  test('Höchstlevel 100: danach zählen XP weiter, das Level bleibt', () {
+    expect(xpForLevel(maxLevel), 495000);
+    expect(levelFor(xpForLevel(maxLevel) - 1).$1, 99);
+    expect(levelFor(xpForLevel(maxLevel)), (100, 0, 0));
+    expect(levelFor(10000000), (100, 10000000 - 495000, 0), reason: 'kein Level 101');
+  });
+
   test('längste Serie aufeinanderfolgender Tage, auch über Monatsgrenzen', () {
     expect(longestRun([20261129, 20261130, 20261201, 20261203]), 3);
     expect(longestRun([]), 0);

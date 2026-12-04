@@ -360,7 +360,7 @@ Future<void> updateHomeWidget(
       dayKey: key,
       time: formatCompact(Duration(milliseconds: stat?.appTimeMs ?? 0)),
       level: level,
-      progress: needed == 0 ? 0 : (inLevel * 100 ~/ needed),
+      progress: needed == 0 ? 100 : (inLevel * 100 ~/ needed),
       sub: top == null ? null : 'Nr. 1: ${infos[top.packageName]?.label ?? top.packageName}',
       streak: ach.input.currentStreak,
       cookies: rewards.balance,

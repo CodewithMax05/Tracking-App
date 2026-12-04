@@ -33,6 +33,8 @@ class TrackingApp extends StatelessWidget {
         final winter = item.id == 'theme:winter';
         // Regenbogen: eigenes Farbschema (neutral + bunte Akzente)
         final rainbow = item.id == 'theme:rainbow';
+        // Galaxie (Level 50): tiefschwarzes All, immer dunkel
+        final galaxy = item.id == 'theme:galaxy';
         return MaterialApp(
           title: 'GetAddicted',
           // Die App ist auf Deutsch, auch Kalender und Datumsangaben
@@ -44,10 +46,15 @@ class TrackingApp extends StatelessWidget {
             GlobalCupertinoLocalizations.delegate,
           ],
           debugShowCheckedModeBanner: false,
-          theme: midnight || winter
-              ? buildTheme(Brightness.dark, seed: seed, amoled: midnight)
+          theme: midnight || winter || galaxy
+              ? buildTheme(Brightness.dark, seed: seed, amoled: midnight || galaxy)
               : buildTheme(Brightness.light, seed: seed, rainbow: rainbow),
-          darkTheme: buildTheme(Brightness.dark, seed: seed, amoled: midnight, rainbow: rainbow),
+          darkTheme: buildTheme(
+            Brightness.dark,
+            seed: seed,
+            amoled: midnight || galaxy,
+            rainbow: rainbow,
+          ),
           home: ShellScreen(state: state),
         );
       },

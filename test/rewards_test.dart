@@ -251,6 +251,18 @@ void main() {
       expect(r.theme, defaultTheme, reason: 'nicht mehr besessenes Thema fällt zurück');
     });
 
+    test('Belohnungen für hohe Level: 40, 50, 60, 75, 100', () async {
+      final at50 = {for (final i in await grantSpecials(db, 50, 0, t(2, 20))) i.id};
+      expect(at50, containsAll(['title:veteran', 'theme:galaxy']));
+      expect(at50, isNot(contains('frame:diamond')), reason: 'erst ab Level 60');
+      final at100 = {for (final i in await grantSpecials(db, 100, 0, t(2, 20))) i.id};
+      expect(
+        at100,
+        containsAll(['frame:diamond', 'effect:diamonds', 'title:icon', 'title:max', 'frame:max']),
+      );
+      expect(await buyItem(db, shopItem('frame:max')!, 99, t(2, 20)), contains('Level 100'));
+    });
+
     test('Spezialbelohnungen: nicht kaufbar, werden freigeschaltet', () async {
       final rainbow = shopItem('theme:rainbow')!;
       expect(await buyItem(db, rainbow, 30, t(2, 20)), 'Nicht kaufbar: Belohnung für Level 10.');

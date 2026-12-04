@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart' show listEquals;
 import 'package:material_ui/material_ui.dart';
 
 import 'snowfall.dart';
+import 'starfield.dart';
 
 /// Farbiger, weicher Hintergrund. Ohne Farbe dahinter wäre der Glas-Effekt
 /// (Unschärfe) nicht zu sehen.
@@ -19,7 +20,16 @@ class GlassBackground extends StatelessWidget {
   /// Weicher Regenbogen statt der Themenfarben (Thema "Regenbogen")
   final bool rainbow;
 
-  const GlassBackground({super.key, required this.child, this.snow = false, this.rainbow = false});
+  /// Funkelnde Sterne (Thema "Galaxie")
+  final bool stars;
+
+  const GlassBackground({
+    super.key,
+    required this.child,
+    this.snow = false,
+    this.rainbow = false,
+    this.stars = false,
+  });
 
   /// Regenbogenfarben für den Hintergrund: hell und weich, damit die
   /// Schrift auf den Glas-Karten gut lesbar bleibt
@@ -69,6 +79,7 @@ class GlassBackground extends StatelessWidget {
             ),
           ),
           if (snow) const Positioned.fill(child: Snowfall()),
+          if (stars) const Positioned.fill(child: Starfield()),
           // Eigene (durchsichtige) Material-Fläche, sonst wären Tipp-Effekte
           // unter dem farbigen Hintergrund unsichtbar
           BackdropGroup(

@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../usage/achievements.dart' show maxLevel;
 import '../app_state.dart';
 import '../usage/shop.dart';
 import 'level_badge.dart';
@@ -133,7 +134,11 @@ class _LevelUpViewState extends State<_LevelUpView> with TickerProviderStateMixi
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   Text(
-                    widget.preview ? 'VORSCHAU' : 'LEVEL UP!',
+                    widget.preview
+                        ? 'VORSCHAU'
+                        : widget.level >= maxLevel
+                        ? 'MAX LEVEL!'
+                        : 'LEVEL UP!',
                     style: theme.textTheme.titleLarge!.copyWith(
                       color: Colors.white,
                       letterSpacing: 4,
@@ -158,7 +163,7 @@ class _LevelUpViewState extends State<_LevelUpView> with TickerProviderStateMixi
                           builder: (context, child) =>
                               Transform.rotate(angle: -_spin.value * 2 * math.pi, child: child),
                           child: Text(
-                            '${widget.level}',
+                            widget.level >= maxLevel ? 'MAX' : '${widget.level}',
                             style: theme.textTheme.displayLarge!.copyWith(
                               color: c.onPrimary,
                               fontSize: 76,
@@ -311,6 +316,15 @@ abstract class _EffectPainter extends CustomPainter {
     ),
     'effect:fireworks' => _FireworkPainter(anim, seed),
     'effect:gold' => _ConfettiPainter(anim, _pieces(seed, 110, _goldColors)),
+    'effect:diamonds' => _StarPainter(
+      anim,
+      _pieces(seed, 60, const [
+        Colors.white,
+        Color(0xFFB3E5FC),
+        Color(0xFF80DEEA),
+        Color(0xFF4FC3F7),
+      ]),
+    ),
     _ => _ConfettiPainter(anim, _pieces(seed, 90, _confettiColors)),
   };
 
