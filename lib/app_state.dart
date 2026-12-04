@@ -131,6 +131,11 @@ class AppState extends ChangeNotifier {
   /// Zeigt der Zeitraum "heute"? Dann springt er nach Mitternacht mit.
   bool _followsNow = true;
 
+  /// Tag, an dem die App zuletzt in den Hintergrund ging. Ist beim Öffnen
+  /// ein neuer Tag, zeigt die App wieder "heute", auch wenn man vorher in
+  /// einem alten Zeitraum war.
+  int? _pausedDay;
+
   String label(String pkg) => switch (pkg) {
     'android' => apps[pkg]?.label ?? 'Android-System',
     'uid:removed' => 'Deinstallierte Apps',
@@ -160,6 +165,7 @@ class AppState extends ChangeNotifier {
     _autoTimer?.cancel();
     _autoTimer = null;
     _backgroundSince ??= DateTime.now();
+    _pausedDay = dayKey(DateTime.now());
   }
 
   /// Bei der Rückkehr in die App: Ist die Sperrzeit abgelaufen, sofort
@@ -226,7 +232,10 @@ class AppState extends ChangeNotifier {
     hasPermission = ok;
     notifyListeners();
     if (!ok) return;
-    if (_followsNow) period = Period.containing(kind, DateTime.now());
+    final now = DateTime.now();
+    if (_pausedDay != null && _pausedDay != dayKey(now)) _followsNow = true;
+    _pausedDay = null;
+    if (_followsNow) period = Period.containing(kind, now);
     await refresh();
     // Sperr-Dienst sicher laufen lassen (z. B. nach Neustart oder wenn die
     // Overlay-Freigabe gerade erteilt wurde)
@@ -240,6 +249,9 @@ class AppState extends ChangeNotifier {
     error = null;
     notifyListeners();
     try {
+      // Über Mitternacht offen geblieben: "heute" springt mit
+      final now0 = DateTime.now();
+      if (_followsNow && !period.contains(now0)) period = Period.containing(kind, now0);
       final result = await _harvester.run(source: 'App');
       AchievementsData? ach;
       if (result != null) {

@@ -21,7 +21,7 @@ class DailyAggregator {
 
   /// Bei jeder Änderung an der Rechenlogik (Session-Engine, Aggregation)
   /// erhöhen. Dann werden beim nächsten Lauf alle Tage neu berechnet.
-  static const engineVersion = 6;
+  static const engineVersion = 7;
 
   DailyAggregator(this.db);
 
@@ -33,7 +33,9 @@ class DailyAggregator {
     if (!end.isAfter(start)) return;
 
     final streamStart = start.subtract(lookback);
-    final events = await db.eventsBetween(streamStart, end);
+    final events = await db.eventsBetween(streamStart, end)
+      // Einrichtungsassistent u. ä. zählen nie als Nutzung (seit engineVersion 7)
+      ..removeWhere((e) => isIgnoredPackage(e.package));
     final launchers = await db.launcherPackages();
 
     // Blick nach vorn: die nächsten Events nach dem Tag mitgeben. Ist das ein

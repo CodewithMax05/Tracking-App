@@ -171,6 +171,7 @@ class _AppDetailScreenState extends State<AppDetailScreen> {
     final notifications = perDay.fold(0, (s, d) => s + d.notifications);
     final media = perDay.fold(Duration.zero, (s, d) => s + d.media);
     final isDay = _period.kind == PeriodKind.day;
+    final messenger = state.category(widget.package) == AppCategory.communication;
     final activeSessions =
         _sessions?.where((s) => s.type == SessionType.active).toList() ?? const <Session>[];
     final avgSession = launches == 0 ? null : active ~/ launches;
@@ -242,15 +243,34 @@ class _AppDetailScreenState extends State<AppDetailScreen> {
                 tile('Tage genutzt', '${perDay.where((d) => d.active > Duration.zero).length}'),
             ],
           ),
-          if (notifications > 0 || media > Duration.zero) ...[
+          if (notifications > 0 || media > Duration.zero || messenger) ...[
             const SizedBox(height: 8),
             Row(
               children: [
-                tile('Benachrichtigungen', '$notifications'),
-                const SizedBox(width: 8),
-                tile('Medien abgespielt', formatCompact(media)),
+                if (notifications > 0 || messenger)
+                  tile(
+                    // Bei Messengern ist jede Benachrichtigung meist eine Nachricht
+                    messenger ? 'Nachrichten (ca.)' : 'Benachrichtigungen',
+                    state.mediaAccess || notifications > 0 ? '$notifications' : '–',
+                  ),
+                if ((notifications > 0 || messenger) && media > Duration.zero)
+                  const SizedBox(width: 8),
+                if (media > Duration.zero) tile('Medien abgespielt', formatCompact(media)),
               ],
             ),
+            // Ohne Benachrichtigungszugriff wird nichts gezählt
+            if (messenger && !state.mediaAccess)
+              Padding(
+                padding: const EdgeInsets.only(top: 4),
+                child: TextButton.icon(
+                  onPressed: () => state.system.openGuided(
+                    'media',
+                    hint: 'Bei GetAddicted den Benachrichtigungszugriff erlauben',
+                  ),
+                  icon: const Icon(Icons.notifications_active_outlined, size: 18),
+                  label: const Text('Zugriff erlauben, um Nachrichten zu zählen'),
+                ),
+              ),
           ],
         ],
       ),

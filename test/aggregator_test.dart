@@ -3,6 +3,7 @@ import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tracking_app/data/aggregator.dart';
 import 'package:tracking_app/data/database.dart';
+import 'package:tracking_app/usage/session_builder.dart' show isIgnoredPackage;
 import 'package:usage_collector/usage_collector.dart';
 
 UsageEvent ev(String pkg, int type, DateTime t) =>
@@ -53,6 +54,24 @@ void main() {
 
     final s2 = await db.sessionsOf(20261202);
     expect(s2.single.start, DateTime(2026, 12, 2).millisecondsSinceEpoch);
+  });
+
+  test('Einrichtungsassistent zählt nie als Nutzung (frisch aufgesetztes Handy)', () async {
+    expect(isIgnoredPackage('com.sec.android.app.SecSetupWizard'), isTrue);
+    expect(isIgnoredPackage('com.google.android.setupwizard'), isTrue);
+    expect(isIgnoredPackage('com.whatsapp'), isFalse);
+    await db.insertEvents([
+      // Samsung-Einrichtungsassistent bleibt ohne PAUSED "im Vordergrund"
+      ev('com.sec.android.app.SecSetupWizard', resumed, DateTime(2026, 12, 2, 0, 30)),
+      ev('a', resumed, DateTime(2026, 12, 2, 9)),
+      ev('a', paused, DateTime(2026, 12, 2, 9, 10)),
+    ]);
+    await agg.update(now: now);
+    final d2 = (await db.dailyStat(20261202))!;
+    // nur A: 20 min nach Mitternacht + 10 min um 9 Uhr
+    expect(d2.appTimeMs, const Duration(minutes: 30).inMilliseconds);
+    final apps = {for (final a in await db.dailyAppStatsOf(20261202)) a.packageName};
+    expect(apps.any(isIgnoredPackage), isFalse);
   });
 
   test('erneutes Berechnen erzeugt keine doppelten Zeilen', () async {

@@ -263,6 +263,12 @@ Aktueller Stand (02.12.2026): **M0 bis M5 erledigt, M6 vorbereitet** (Signierung
 - PIN-Dialog (`_PinDialog` in ui/block_pin.dart): Augen-Symbol zum Anzeigen/Verbergen; beim Festlegen "Zufällige PIN erzeugen" (`randomPin`, 6 Ziffern, `Random.secure`), bleibt verborgen, kein Wiederholen nötig (Rückgabe `(pin, generated)`).
 - Zahl am App-Symbol (Samsung zählt die Benachrichtigungen der App in der Leiste): `MainActivity.onResume` entfernt beim Öffnen alle eigenen Benachrichtigungen außer dauerhaften (Limit-Sperre aktiv, deren Kanal hat ohnehin keinen Punkt). Im Emulator geprüft.
 
+### Einrichtungsassistent, neuer Tag, Nachrichten (04.12.2026, Version 1.0.6)
+
+- **Einrichtungsassistent zählte als Nutzung** (Feldtest Samsung, frisch aufgesetzt: "Samsung Einrichtungsassistent" 0–17 Uhr, "Erste Nutzung 00:00"): `isIgnoredPackage()` (session_builder.dart: Pakete mit "setupwizard", com.android.provision, com.android.managedprovisioning, com.google.android.apps.restore); der Aggregator wirft ihre Events vor der Engine raus. `engineVersion` 7 → alle Tage mit Rohdaten werden neu berechnet. Test in aggregator_test.
+- **Neuer Tag beim Öffnen:** War man auf "heute", zeigt die App schon immer den neuen Tag (`_followsNow`). Neu: Auch wer vorher in einem alten Zeitraum war, landet nach einem Tageswechsel wieder bei "heute" (`_pausedDay`). Bleibt die App über Mitternacht offen, springt "heute" beim minütlichen Sammeln mit.
+- **Nachrichten in den App-Details:** Bei Apps der Kategorie Kommunikation heißt die Kachel "Nachrichten (ca.)" (= gezählte Benachrichtigungen, kein Inhalt) und steht immer da; ohne Benachrichtigungszugriff "–" plus Knopf "Zugriff erlauben, um Nachrichten zu zählen" (`openGuided('media')`).
+
 ## Code-Struktur
 
 - `packages/usage_collector/` – lokales Flutter-Plugin (Kotlin `UsageCollector.kt` + `UsageCollectorPlugin.kt`, `DatabaseKeyStore.kt`, `Notifier.kt`, `MediaListenerService.kt` + `MediaLog.kt`, Dart-Klasse `UsageCollector`, Modelle in `lib/src/models.dart`). Kanal: `com.codewithmax.usage_collector`.

@@ -1,5 +1,17 @@
 import 'package:usage_collector/usage_collector.dart';
 
+/// Apps, die nie als Nutzung zählen: Einrichtungsassistenten (Samsung
+/// "Einrichtungsassistent", Google Setup Wizard, Bereitstellung). Nach dem
+/// Neu-Aufsetzen bleiben sie oft stundenlang "im Vordergrund", ohne dass
+/// jemand das Handy nutzt (Feldtest 04.12.2026: 0–17 Uhr).
+bool isIgnoredPackage(String pkg) {
+  final p = pkg.toLowerCase();
+  return p.contains('setupwizard') ||
+      p == 'com.android.provision' ||
+      p == 'com.android.managedprovisioning' ||
+      p == 'com.google.android.apps.restore';
+}
+
 /// Art einer Sitzung.
 enum SessionType {
   /// App im Vordergrund (sichtbar, Bildschirm an).
