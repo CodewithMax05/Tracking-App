@@ -76,16 +76,15 @@ class UsageCollector {
     int? color,
     String? badge,
     String? tab,
-  }) =>
-      _channel.invokeMethod('showNotification', {
-        'id': id,
-        'title': title,
-        'text': text,
-        'channel': channel,
-        'color': color,
-        'badge': badge,
-        'tab': tab,
-      });
+  }) => _channel.invokeMethod('showNotification', {
+    'id': id,
+    'title': title,
+    'text': text,
+    'channel': channel,
+    'color': color,
+    'badge': badge,
+    'tab': tab,
+  });
 
   /// Datenvolumen pro App und Netz im Zeitraum [start, end).
   Future<List<NetworkUsage>> networkUsage(DateTime start, DateTime end) async {
@@ -104,6 +103,35 @@ class UsageCollector {
   }
 
   /// Ist die Medienerkennung (Benachrichtigungszugriff) erlaubt?
+  // ---------- Limit-Sperre ----------
+
+  /// Stand der Limit-Sperre: an?, PIN gesetzt?, Overlay-Recht?, heute per
+  /// PIN entsperrte Apps.
+  Future<BlockStatus> blockStatus() async {
+    final m = await _channel.invokeMapMethod<String, Object?>('blockStatus') ?? const {};
+    return BlockStatus(
+      enabled: m['enabled'] as bool? ?? false,
+      hasPin: m['hasPin'] as bool? ?? false,
+      overlay: m['overlay'] as bool? ?? false,
+      unlockedToday: {for (final p in (m['unlocked'] as List? ?? const [])) p as String},
+    );
+  }
+
+  /// Sperre an/aus und Tageslimits (Paket -> Minuten); startet oder
+  /// beendet den Sperr-Dienst.
+  Future<void> setBlockConfig({required bool enabled, required Map<String, int> limits}) =>
+      _channel.invokeMethod('setBlockConfig', {'enabled': enabled, 'limits': limits});
+
+  /// Neue Sperr-PIN (4–8 Ziffern), wird nur als Hash gespeichert.
+  Future<void> setBlockPin(String pin) => _channel.invokeMethod('setBlockPin', {'pin': pin});
+
+  /// PIN prüfen. [wait] > 0: zu viele Versuche, so viele Sekunden warten.
+  Future<({bool ok, int wait})> verifyBlockPin(String pin) async {
+    final m =
+        await _channel.invokeMapMethod<String, Object?>('verifyBlockPin', {'pin': pin}) ?? const {};
+    return (ok: m['ok'] as bool? ?? false, wait: m['wait'] as int? ?? 0);
+  }
+
   Future<bool> mediaAccessGranted() async =>
       await _channel.invokeMethod<bool>('mediaAccessGranted') ?? false;
 
@@ -129,5 +157,24 @@ class UsageCollector {
     'streak': streak,
     'cookies': cookies,
     'style': style,
+  });
+}
+
+/// Stand der Limit-Sperre (siehe [UsageCollector.blockStatus]).
+class BlockStatus {
+  final bool enabled;
+  final bool hasPin;
+
+  /// Recht "Über anderen Apps einblenden"
+  final bool overlay;
+
+  /// Heute per PIN freigegebene Apps
+  final Set<String> unlockedToday;
+
+  const BlockStatus({
+    this.enabled = false,
+    this.hasPin = false,
+    this.overlay = false,
+    this.unlockedToday = const {},
   });
 }

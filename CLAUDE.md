@@ -40,7 +40,7 @@ Kurzfassung für Claude. Ausführliches Konzept: `docs/KONZEPT.md` (PDF: `docs/K
 
 M0 Machbarkeitstest → M1 Erfassung → M2 Session-Engine → M3 Dashboard → M4 Auswertungen → M5 Hintergrund erweitert → M6 Release → (M7 iOS, M8 Sync-Backend optional)
 
-Aktueller Stand (02.12.2026): **M0 bis M5 erledigt, M6 vorbereitet** (Signierung über key.properties, Datenschutz, Store-Texte, Onboarding, Widget). Offen für M6: Paketname final entscheiden, Upload-Schlüssel anlegen (macht der Nutzer selbst, siehe docs/RELEASE.md), Test auf echtem Handy, Play Console. Limits sollen Apps ausdrücklich NICHT sperren (Nutzer-Entscheidung).
+Aktueller Stand (02.12.2026): **M0 bis M5 erledigt, M6 vorbereitet** (Signierung über key.properties, Datenschutz, Store-Texte, Onboarding, Widget). Offen für M6: Paketname final entscheiden, Upload-Schlüssel anlegen (macht der Nutzer selbst, siehe docs/RELEASE.md), Test auf echtem Handy, Play Console. **Seit 04.12.2026 (Nutzer-Entscheidung, ersetzt die alte "Limits sperren nicht"):** Limits können Apps auf Wunsch sperren (Limit-Sperre, Entsperren nur mit PIN + doppelter Bestätigung), siehe unten.
 
 **Ausrichtung (vom Nutzer festgelegt): Die App belohnt MEHR Bildschirmzeit.** Mehr Nutzung = positive Farben (Tertiär), weniger = neutral, nie rot. Erfolge, Rekorde und Level zielen auf mehr Nutzung. Limits bleiben als optionales Werkzeug.
 
@@ -246,6 +246,17 @@ Aktueller Stand (02.12.2026): **M0 bis M5 erledigt, M6 vorbereitet** (Signierung
 - Benachrichtigungen-Karte ohne Messenger-Hinweis; Datenvolumen: "Werte sind daher ungenau".
 - Kategorien-Diagramm: `groupSmallCategories` (dashboard_screen.dart) zeigt höchstens 5 Kategorien mit mindestens 1 % einzeln, der Rest wird zu "Weitere (n)" (eine einzelne kleine bleibt einzeln). Prozente jetzt von der Gesamtzeit (vorher nur der 6 gezeigten).
 - **Entwickler-Optionen** (versteckt, 7× auf "Version" in Einstellungen tippen, Meta `devMode`): "Hintergrund-Sammlung testen" (startet den stündlichen WorkManager-Job einmal sofort, nur zum Testen der Erfassung), "Rohdaten ansehen" und die Zeilen "Letzte (Hintergrund-)Sammlung". Für normale Nutzer ausgeblendet. Zum Debuggen bei Testern: Entwickler-Optionen einschalten lassen.
+
+### Echte Limit-Sperre, Tagesaufgaben ohne Uhrzeit (04.12.2026, Version 1.0.4)
+
+- **Tagesaufgaben** nur noch ohne Uhrzeit-Bindung: entfernt "15 min vor 9 Uhr" (morning), "45 min nach 20 Uhr" (evening), "15 min in der goldenen Stunde" (golden); neu "20× entsperren" (unlocks), "Eine App insgesamt 1 h" (favorite), "15 App-Sitzungen (je mind. 1 min)" (sessions). Test prüft, dass keine Uhrzeit-Aufgaben mehr im Pool sind.
+- **Limit-Sperre** (Plugin, Kotlin): `BlockService` = Vordergrund-Dienst (`specialUse`, stille Benachrichtigung "Limit-Sperre aktiv", Kanal `block`), läuft nur wenn Sperre an + App-Limits vorhanden + `Settings.canDrawOverlays`. Bei eingeschaltetem Bildschirm jede Sekunde `queryEvents` (3 s Überlappung, Duplikate per Schlüssel raus), eigener Zähler pro App ab Mitternacht (ACTIVITY_RESUMED/PAUSED, SCREEN_NON_INTERACTIVE), alle 5 min und bei Tageswechsel neu ab Mitternacht. Nie gesperrt: GetAddicted, Startbildschirm(e), Einstellungen, Standard-Telefon, SystemUI. Gesamtlimit sperrt nicht (nur Hinweis).
+- **Sperrbildschirm** `BlockOverlay`: Fenster TYPE_APPLICATION_OVERLAY (kein Activity-Start, der ist ab Android 15 aus dem Hintergrund verboten), bildschirmfüllend (`fitInsetsTypes = 0`), eigenes Zahlenfeld (nicht fokussierbar, keine Tastatur). Ablauf: "Limit erreicht" → "Zum Startbildschirm" oder "Mit PIN entsperren" → PIN → "Wirklich entsperren?" → "Ganz sicher?" (Knopf erst nach 3 s aktiv) → App bis Mitternacht frei.
+- **BlockStore**: Einstellungen, Limits, Sperr-PIN (PBKDF2-HMAC-SHA256, Salz, 20.000 Runden) und heute entsperrte Apps als ein AES-GCM-verschlüsselter Eintrag (Keystore-Alias `tracking_block_key`) in SharedPreferences `app_block`. Nach 5 falschen PINs 60 s Pause. `BlockBootReceiver` (BOOT_COMPLETED, MY_PACKAGE_REPLACED) startet den Dienst neu.
+- Plugin-Methoden `blockStatus`, `setBlockConfig`, `setBlockPin`, `verifyBlockPin`; `openGuided('overlay')` in MainActivity (ab Android 11 zeigt Android erst die Liste; nach dem Erteilen holt `FLAG_ACTIVITY_CLEAR_TOP` die App zurück, im Emulator geprüft).
+- **App-Seite:** Schalter "Apps sperren, wenn das Limit erreicht ist" in Auswertung → Tageslimits (`setupBlocking`: Erklärung, Sperr-PIN zweimal, Overlay-Freigabe). Ausschalten, Limit erhöhen oder entfernen nur mit PIN (`AppState.limitChangeNeedsPin`; strenger machen und neue Limits ohne PIN). "PIN ändern" (alte PIN), "PIN vergessen?" (Displaysperre des Handys per local_auth, dann neue PIN). `AppState.block` (BlockStatus), `_refreshBlock(sync:)` bei jedem Öffnen und nach Limit-Änderungen. Limit-Benachrichtigung sagt bei aktiver Sperre "… ist gesperrt".
+- Im Emulator end-to-end geprüft: Chrome/Messages mit 1-min-Limit → nach ~1 min Sperrbildschirm, falsche PIN abgewiesen, richtige PIN + 2 Bestätigungen → frei; "Zum Startbildschirm" → Sperre weg, erneut öffnen → sofort wieder gesperrt; Dienst startet nach Update neu.
+- Fehler gefunden durch Widget-Test: PIN-Dialog räumte seinen TextEditingController zu früh auf (`whenComplete(dispose)` während der Ausblend-Animation) → eigenes StatefulWidget `_PinDialog`.
 
 ## Code-Struktur
 

@@ -1,7 +1,6 @@
 import 'package:material_ui/material_ui.dart' show IconData, Icons;
 import 'package:usage_collector/usage_collector.dart';
 
-import '../usage/insights.dart';
 import '../usage/session_builder.dart';
 import '../util/categories.dart';
 import '../util/days.dart';
@@ -62,16 +61,18 @@ class QuestDay {
 }
 
 /// Alle möglichen Aufgaben; pro Tag werden drei davon fest ausgewählt.
+/// Nur Aufgaben, die man den ganzen Tag über schaffen kann (keine
+/// Uhrzeiten wie "vor 9 Uhr" oder "in der goldenen Stunde").
 const _pool = [
   'time',
   'apps',
-  'golden',
   'launches',
   'marathon',
-  'evening',
-  'morning',
   'categories',
   'notifications',
+  'unlocks',
+  'favorite',
+  'sessions',
 ];
 
 /// Welche drei Aufgaben es an [day] gibt (für jeden Tag fest, damit App
@@ -119,7 +120,6 @@ Future<QuestDay> loadQuests(AppDatabase db, DateTime day) async {
   final timeTarget = before.isEmpty ? 120 : ((avgMin * 1.1) / 30).ceil().clamp(2, 20) * 30;
 
   final claimed = await db.questRefs(key);
-  int min(Duration d) => d.inMinutes;
   final categories = {
     for (final a in apps)
       if (a.activeMs >= const Duration(minutes: 5).inMilliseconds)
@@ -146,15 +146,6 @@ Future<QuestDay> loadQuests(AppDatabase db, DateTime day) async {
         apps.where((a) => a.activeMs >= 60000).length,
         claimed: c,
       ),
-      'golden' => Quest(
-        id,
-        '15 min in der goldenen Stunde',
-        Icons.wb_sunny_rounded,
-        15,
-        (stat?.goldenMs ?? 0) ~/ 60000,
-        minutes: true,
-        claimed: c,
-      ),
       'launches' => Quest(
         id,
         '40 App-Öffnungen',
@@ -172,22 +163,29 @@ Future<QuestDay> loadQuests(AppDatabase db, DateTime day) async {
         minutes: true,
         claimed: c,
       ),
-      'evening' => Quest(
+      'unlocks' => Quest(
         id,
-        '45 min nach 20 Uhr',
-        Icons.nights_stay_rounded,
-        45,
-        min(usageInWindow(spans, start, 20, 24)),
+        '20× entsperren',
+        Icons.lock_open_rounded,
+        20,
+        stat?.unlocks ?? 0,
+        claimed: c,
+      ),
+      'favorite' => Quest(
+        id,
+        'Eine App insgesamt 1 h',
+        Icons.favorite_rounded,
+        60,
+        apps.fold(0, (m, a) => a.activeMs > m ? a.activeMs : m) ~/ 60000,
         minutes: true,
         claimed: c,
       ),
-      'morning' => Quest(
+      'sessions' => Quest(
         id,
-        '15 min vor 9 Uhr',
-        Icons.wb_twilight_rounded,
+        '15 App-Sitzungen (je mind. 1 min)',
+        Icons.layers_rounded,
         15,
-        min(usageInWindow(spans, start, 5, 9)),
-        minutes: true,
+        spans.where((s) => s.duration >= const Duration(minutes: 1)).length,
         claimed: c,
       ),
       'categories' => Quest(

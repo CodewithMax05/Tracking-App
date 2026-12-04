@@ -52,6 +52,30 @@ class FakeCollector implements UsageCollector {
   @override
   Future<List<NetworkUsage>> networkUsage(DateTime start, DateTime end) async => network;
 
+  // Limit-Sperre
+  bool blockEnabled = false;
+  bool overlay = true;
+  String? blockPin;
+  Map<String, int> blockLimits = {};
+  int blockSyncs = 0;
+
+  @override
+  Future<BlockStatus> blockStatus() async =>
+      BlockStatus(enabled: blockEnabled, hasPin: blockPin != null, overlay: overlay);
+
+  @override
+  Future<void> setBlockConfig({required bool enabled, required Map<String, int> limits}) async {
+    blockEnabled = enabled;
+    blockLimits = Map.of(limits);
+    blockSyncs++;
+  }
+
+  @override
+  Future<void> setBlockPin(String pin) async => blockPin = pin;
+
+  @override
+  Future<({bool ok, int wait})> verifyBlockPin(String pin) async => (ok: pin == blockPin, wait: 0);
+
   @override
   Future<bool> mediaAccessGranted() async => mediaAccess;
 

@@ -34,6 +34,8 @@ void main() {
       day = nextDay(day);
     }
     expect(seen.length, greaterThan(6), reason: 'Abwechslung');
+    // Keine Aufgaben, die an eine Uhrzeit gebunden sind
+    expect(seen.intersection({'morning', 'evening', 'golden'}), isEmpty);
   });
 
   test('Durchschnitt der Woche ohne den angebrochenen Tag', () {

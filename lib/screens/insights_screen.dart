@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../app_state.dart';
 import '../data/database.dart' show totalLimitKey;
 import '../data/insights_repository.dart';
+import '../ui/block_pin.dart';
 import '../ui/coach_tour.dart';
 import '../ui/app_icon.dart';
 import '../ui/charts.dart';
@@ -367,6 +368,92 @@ class _LimitsCard extends StatelessWidget {
 
   List<LimitStatus> get appLimits => data.limits.where((l) => l.package != totalLimitKey).toList();
 
+  /// Schalter "Apps sperren, wenn das Limit erreicht ist".
+  Widget _blockRow(BuildContext context) {
+    final theme = Theme.of(context);
+    final c = theme.colorScheme;
+    final b = state.block;
+    final missing = b.enabled && !b.overlay;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            CookieBadge(
+              color: b.enabled ? c.errorContainer : c.surfaceContainerHighest,
+              size: 40,
+              waves: 8,
+              child: Icon(
+                Icons.block_rounded,
+                size: 20,
+                color: b.enabled ? c.onErrorContainer : c.onSurfaceVariant,
+              ),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'Apps sperren, wenn das Limit erreicht ist',
+                    style: theme.textTheme.titleSmall,
+                  ),
+                  Text(
+                    !b.enabled
+                        ? 'Sonst gibt es nur eine Benachrichtigung'
+                        : missing
+                        ? 'Freigabe „Über anderen Apps einblenden“ fehlt'
+                        : 'An · entsperren nur mit PIN',
+                    style: theme.textTheme.bodySmall!.copyWith(
+                      color: missing ? c.error : c.onSurfaceVariant,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            Switch(
+              value: b.enabled,
+              onChanged: (on) async {
+                if (on) {
+                  await setupBlocking(context, state);
+                } else if (await confirmBlockPin(
+                  context,
+                  state,
+                  reason: 'Um die Sperre auszuschalten',
+                )) {
+                  await state.setBlockEnabled(false);
+                }
+              },
+            ),
+          ],
+        ),
+        if (b.enabled)
+          Wrap(
+            spacing: 4,
+            children: [
+              if (missing)
+                TextButton.icon(
+                  onPressed: () => state.system.openGuided(
+                    'overlay',
+                    hint: 'Bei GetAddicted „Über anderen Apps einblenden“ erlauben',
+                  ),
+                  icon: const Icon(Icons.layers_rounded, size: 18),
+                  label: const Text('Freigabe erteilen'),
+                ),
+              TextButton(
+                onPressed: () => changeBlockPin(context, state),
+                child: const Text('PIN ändern'),
+              ),
+              TextButton(
+                onPressed: () => resetBlockPin(context, state),
+                child: const Text('PIN vergessen?'),
+              ),
+            ],
+          ),
+      ],
+    );
+  }
+
   /// Gesamtlimit für alle Apps zusammen.
   Widget _totalRow(BuildContext context) {
     final theme = Theme.of(context);
@@ -439,6 +526,8 @@ class _LimitsCard extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           _title(context, 'Tageslimits', subtitle: 'Heute'),
+          _blockRow(context),
+          const Divider(height: 24),
           _totalRow(context),
           const Divider(height: 24),
           if (appLimits.isEmpty)
@@ -450,9 +539,13 @@ class _LimitsCard extends StatelessWidget {
             _AppLine(
               state: state,
               package: l.package,
-              subtitle: l.exceeded
+              subtitle: !l.exceeded
+                  ? 'Noch ${formatCompact(l.remaining)} von ${formatCompact(l.limit)}'
+                  : !state.block.enabled
                   ? 'Limit überschritten'
-                  : 'Noch ${formatCompact(l.remaining)} von ${formatCompact(l.limit)}',
+                  : state.block.unlockedToday.contains(l.package)
+                  ? 'Limit erreicht · heute per PIN entsperrt'
+                  : 'Limit erreicht · gesperrt',
               progress: l.fraction,
               progressColor: l.exceeded ? c.error : (l.fraction > 0.8 ? c.tertiary : c.primary),
               trailing: Text(
@@ -490,7 +583,9 @@ class _LimitsCard extends StatelessWidget {
             Padding(
               padding: const EdgeInsets.only(top: 8),
               child: Text(
-                'Geprüft wird bei jeder Sammlung (beim Öffnen und etwa stündlich im Hintergrund).',
+                state.block.enabled
+                    ? 'Gesperrt wird sofort beim Öffnen der App. Das Gesamtlimit erinnert nur per Benachrichtigung.'
+                    : 'Geprüft wird bei jeder Sammlung (beim Öffnen und etwa stündlich im Hintergrund).',
                 style: theme.textTheme.bodySmall!.copyWith(color: c.onSurfaceVariant),
               ),
             ),

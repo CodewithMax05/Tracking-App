@@ -164,6 +164,11 @@ class MainActivity : FlutterFragmentActivity() {
     @Suppress("DEPRECATION")
     private fun openGuided(what: String, hint: String?) {
         val (intent, granted) = when (what) {
+            // Limit-Sperre: "Über anderen Apps einblenden"
+            "overlay" -> Pair(
+                Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:$packageName")),
+                { Settings.canDrawOverlays(this) },
+            )
             "media" -> Pair(
                 Intent(Settings.ACTION_NOTIFICATION_LISTENER_DETAIL_SETTINGS).putExtra(
                     Settings.EXTRA_NOTIFICATION_LISTENER_COMPONENT_NAME,
@@ -181,10 +186,10 @@ class MainActivity : FlutterFragmentActivity() {
             startActivityForResult(intent, guidedRequest)
         } catch (e: Exception) {
             // Ohne Paket-Angabe (manche Hersteller): Liste aller Apps
-            val fallback = if (what == "media") {
-                Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)
-            } else {
-                Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS)
+            val fallback = when (what) {
+                "media" -> Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)
+                "overlay" -> Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION)
+                else -> Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS)
             }
             startActivityForResult(fallback, guidedRequest)
         }
@@ -197,7 +202,23 @@ class MainActivity : FlutterFragmentActivity() {
             override fun run() {
                 if (granted()) {
                     // Kurz warten, damit man den Schalter umspringen sieht
-                    handler.postDelayed({ finishActivity(guidedRequest) }, 500)
+                    handler.postDelayed({
+                        finishActivity(guidedRequest)
+                        // Die Overlay-Freigabe öffnet ab Android 11 erst eine Liste,
+                        // die App-Seite liegt darüber: alles über der App schließen
+                        // (gleiche Aufgabe, daher erlaubt)
+                        if (what == "overlay") {
+                            try {
+                                startActivity(
+                                    Intent(this@MainActivity, MainActivity::class.java).addFlags(
+                                        Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP,
+                                    ),
+                                )
+                            } catch (e: Exception) {
+                                // dann eben per Zurück-Taste
+                            }
+                        }
+                    }, 500)
                     return
                 }
                 if (++runs < 180) handler.postDelayed(this, 1000)

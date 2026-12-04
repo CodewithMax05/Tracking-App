@@ -188,6 +188,13 @@ Future<int> checkLimits(AppDatabase db, UsageCollector collector, DateTime now) 
   final key = dayKey(now);
   final used = await usedToday(db, now);
   final infos = await db.appInfos();
+  BlockStatus? block;
+  try {
+    block = await collector.blockStatus();
+  } catch (_) {
+    block = null;
+  }
+  final blocking = block != null && block.enabled && block.overlay;
   var sent = 0;
   for (final s in limitStatuses(limits, used).where((s) => s.exceeded)) {
     final metaKey = 'limitNotified:${s.package}';
@@ -197,7 +204,9 @@ Future<int> checkLimits(AppDatabase db, UsageCollector collector, DateTime now) 
         : infos[s.package]?.label ?? s.package;
     await collector.showNotification(
       s.package.hashCode & 0x7fffffff,
-      '⏱️ Tageslimit erreicht: $label',
+      blocking && s.package != totalLimitKey
+          ? '⛔ Tageslimit erreicht: $label ist gesperrt'
+          : '⏱️ Tageslimit erreicht: $label',
       '${formatCompact(s.used)} von ${formatCompact(s.limit)} heute genutzt',
       channel: 'limits',
       color: 0xFF2F5D8A,

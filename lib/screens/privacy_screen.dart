@@ -40,6 +40,13 @@ class PrivacyScreen extends StatelessWidget {
           'weil es ohnehin sichtbar auf dem Startbildschirm steht.',
     ),
     (
+      Icons.block_rounded,
+      'Limit-Sperre (optional)',
+      'Nur wenn du sie einschaltest: Ein Dienst prüft bei eingeschaltetem Bildschirm, welche App '
+          'offen ist, und legt nach dem Tageslimit einen Sperrbildschirm darüber. Dafür braucht er '
+          '„Über anderen Apps einblenden“. Deine Sperr-PIN wird nur verschlüsselt als Hash gespeichert.',
+    ),
+    (
       Icons.delete_forever_outlined,
       'Alles löschen',
       'Android-Einstellungen → Apps → GetAddicted → Speicher → „Daten löschen“ entfernt sofort '

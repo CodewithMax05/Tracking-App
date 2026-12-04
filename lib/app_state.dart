@@ -101,6 +101,15 @@ class AppState extends ChangeNotifier {
   /// nicht angesehen wurde (Markierung wie bei Erfolgen zum Abholen)
   int? newReviewYear;
   Map<String, int> limits = {};
+
+  /// Limit-Sperre: Apps nach Erreichen des Tageslimits sperren
+  BlockStatus block = const BlockStatus();
+
+  /// Tageslimits einzelner Apps (ohne Gesamtlimit)
+  Map<String, int> get appLimits => {
+    for (final e in limits.entries)
+      if (e.key != totalLimitKey) e.key: e.value,
+  };
   bool notificationsEnabled = true;
 
   bool? hasPermission;
@@ -219,6 +228,9 @@ class AppState extends ChangeNotifier {
     if (!ok) return;
     if (_followsNow) period = Period.containing(kind, DateTime.now());
     await refresh();
+    // Sperr-Dienst sicher laufen lassen (z. B. nach Neustart oder wenn die
+    // Overlay-Freigabe gerade erteilt wurde)
+    await _refreshBlock(sync: true);
   }
 
   /// Neue Events holen, Tageswerte berechnen, Zeitraum neu laden.
@@ -577,7 +589,46 @@ class AppState extends ChangeNotifier {
     await db.setMeta('limitNotified:$package', '');
     if (minutes != null && !notificationsEnabled) await system.requestNotificationPermission();
     await _load();
+    await _refreshBlock(sync: true);
   }
+
+  // ---------- Limit-Sperre ----------
+
+  /// Braucht diese Änderung die Sperr-PIN? Ja, wenn die Sperre an ist und
+  /// ein App-Limit gelockert oder entfernt wird (sonst wäre die Sperre mit
+  /// zwei Tipps umgangen). Strenger machen geht ohne PIN.
+  bool limitChangeNeedsPin(String package, int? minutes) {
+    if (!block.enabled || package == totalLimitKey) return false;
+    final old = limits[package];
+    if (old == null) return false;
+    return minutes == null || minutes > old;
+  }
+
+  Future<void> _refreshBlock({bool sync = false}) async {
+    try {
+      var s = await collector.blockStatus();
+      if (sync && s.enabled) {
+        await collector.setBlockConfig(enabled: true, limits: appLimits);
+        s = await collector.blockStatus();
+      }
+      block = s;
+      notifyListeners();
+    } catch (_) {
+      // Plattform ohne Sperre (Tests ohne Plugin)
+    }
+  }
+
+  Future<void> setBlockEnabled(bool on) async {
+    await collector.setBlockConfig(enabled: on, limits: appLimits);
+    await _refreshBlock();
+  }
+
+  Future<void> setBlockPin(String pin) async {
+    await collector.setBlockPin(pin);
+    await _refreshBlock();
+  }
+
+  Future<({bool ok, int wait})> verifyBlockPin(String pin) => collector.verifyBlockPin(pin);
 
   Future<void> requestNotifications() => system.requestNotificationPermission();
 }

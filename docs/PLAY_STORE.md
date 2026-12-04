@@ -20,7 +20,7 @@
 >
 > AUSWERTUNG
 > • Vorwochenvergleich, Trend über 8 Wochen, Nachtnutzung, Entsperrungen
-> • Tageslimits pro App oder für alle Apps zusammen, mit Hinweis
+> • Tageslimits pro App oder für alle Apps zusammen, mit Hinweis; auf Wunsch werden Apps nach dem Limit gesperrt (Entsperren nur mit PIN)
 >
 > ERFOLGE
 > • Level und Erfahrungspunkte für deine Nutzung
@@ -55,6 +55,14 @@
 
 **Benachrichtigungszugriff (NotificationListenerService), optional:**
 > Wird nur genutzt, um zu erkennen, wann eine App Medien abspielt (Mediensitzungen) und um Benachrichtigungen pro App zu zählen, ähnlich wie Digital Wellbeing. Inhalte, Titel oder Absender werden weder gelesen noch gespeichert. Die Funktion ist optional und kann jederzeit deaktiviert werden.
+
+**SYSTEM_ALERT_WINDOW** („Über anderen Apps einblenden“), optional:
+> Nur für die vom Nutzer eingeschaltete Limit-Sperre: Ist das selbst gesetzte Tageslimit einer App erreicht, legt GetAddicted einen Sperrbildschirm über diese App. Entsperren ist mit einer vom Nutzer gewählten PIN möglich.
+
+**FOREGROUND_SERVICE_SPECIAL_USE** (Vordergrund-Dienst „specialUse“):
+> Der Dienst läuft nur, wenn der Nutzer die Limit-Sperre eingeschaltet und Limits gesetzt hat. Er prüft bei eingeschaltetem Bildschirm, ob eine App mit erreichtem Tageslimit geöffnet wird, und zeigt dann den Sperrbildschirm. Ohne dauerhaft laufenden Dienst könnte die Sperre nicht rechtzeitig greifen. Es gibt keine passende andere Dienst-Art.
+
+**RECEIVE_BOOT_COMPLETED:** startet nur die Limit-Sperre nach einem Neustart wieder (falls eingeschaltet), außerdem WorkManager (stündliche Datensammlung).
 
 ## Grafiken
 

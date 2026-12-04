@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../app_state.dart';
+import '../ui/block_pin.dart';
 import '../ui/app_icon.dart';
 import '../ui/charts.dart';
 import '../ui/glass.dart';
@@ -338,7 +339,9 @@ class _AppDetailScreenState extends State<AppDetailScreen> {
           const SizedBox(height: 8),
           if (minutes == null)
             Text(
-              'Kein Limit. Mit Limit bekommst du eine Benachrichtigung, sobald es erreicht ist.',
+              state.block.enabled
+                  ? 'Kein Limit. Mit Limit wird die App gesperrt, sobald es erreicht ist.'
+                  : 'Kein Limit. Mit Limit bekommst du eine Benachrichtigung, sobald es erreicht ist.',
               style: theme.textTheme.bodyMedium!.copyWith(color: c.onSurfaceVariant),
             )
           else ...[
@@ -433,7 +436,18 @@ class _AppDetailScreenState extends State<AppDetailScreen> {
       current: current,
     );
     if (picked == null) return;
-    await state.setLimit(widget.package, picked == 0 ? null : picked);
+    final minutes = picked == 0 ? null : picked;
+    // Bei aktiver Sperre: Lockern oder Entfernen nur mit Sperr-PIN
+    if (state.limitChangeNeedsPin(widget.package, minutes)) {
+      if (!context.mounted) return;
+      final ok = await confirmBlockPin(
+        context,
+        state,
+        reason: minutes == null ? 'Um das Limit zu entfernen' : 'Um das Limit zu erhöhen',
+      );
+      if (!ok) return;
+    }
+    await state.setLimit(widget.package, minutes);
   }
 
   /// Datenvolumen dieser App im Zeitraum (null = keins).

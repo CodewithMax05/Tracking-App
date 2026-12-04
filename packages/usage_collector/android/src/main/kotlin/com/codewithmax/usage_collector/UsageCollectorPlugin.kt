@@ -21,6 +21,7 @@ class UsageCollectorPlugin : FlutterPlugin, MethodChannel.MethodCallHandler {
     private lateinit var collector: UsageCollector
     private lateinit var keyStore: DatabaseKeyStore
     private lateinit var notifier: Notifier
+    private lateinit var blockStore: BlockStore
     private lateinit var appContext: android.content.Context
     private lateinit var worker: ExecutorService
     private val mainHandler = Handler(Looper.getMainLooper())
@@ -30,6 +31,7 @@ class UsageCollectorPlugin : FlutterPlugin, MethodChannel.MethodCallHandler {
         collector = UsageCollector(binding.applicationContext)
         keyStore = DatabaseKeyStore(binding.applicationContext)
         notifier = Notifier(binding.applicationContext)
+        blockStore = BlockStore(binding.applicationContext)
         // Abfragen können bei vielen Events dauern -> nicht im UI-Thread
         worker = Executors.newSingleThreadExecutor()
         channel = MethodChannel(binding.binaryMessenger, "com.codewithmax.usage_collector")
@@ -98,6 +100,41 @@ class UsageCollectorPlugin : FlutterPlugin, MethodChannel.MethodCallHandler {
                 result.success(null)
             }
             "databaseKey" -> runInBackground(result) { keyStore.databaseKey() }
+            // ---------- Limit-Sperre ----------
+            "blockStatus" -> runInBackground(result) {
+                val c = blockStore.config()
+                mapOf(
+                    "enabled" to c.enabled,
+                    "hasPin" to c.hasPin,
+                    "overlay" to android.provider.Settings.canDrawOverlays(appContext),
+                    "unlocked" to c.unlocked.filterValues { it == todayKey() }.keys.toList(),
+                )
+            }
+            "setBlockConfig" -> {
+                val enabled = call.argument<Boolean>("enabled") ?: false
+                val limits = (call.argument<Map<String, Number>>("limits") ?: emptyMap())
+                    .mapValues { it.value.toInt() }
+                runInBackground(result) {
+                    blockStore.setConfig(enabled, limits)
+                    mainHandler.post { BlockService.sync(appContext) }
+                    null
+                }
+            }
+            "setBlockPin" -> {
+                val pin = call.argument<String>("pin") ?: ""
+                if (pin.length !in 4..8 || !pin.all { it.isDigit() }) {
+                    result.error("ARGS", "PIN muss 4 bis 8 Ziffern haben", null)
+                    return
+                }
+                runInBackground(result) { blockStore.setPin(pin); null }
+            }
+            "verifyBlockPin" -> {
+                val pin = call.argument<String>("pin") ?: ""
+                runInBackground(result) {
+                    val (ok, wait) = blockStore.verifyPin(pin)
+                    mapOf("ok" to ok, "wait" to wait)
+                }
+            }
             "notificationsEnabled" -> result.success(notifier.enabled())
             "showNotification" -> {
                 val id = call.argument<Number>("id")?.toInt() ?: 0

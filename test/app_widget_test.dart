@@ -394,6 +394,68 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('Limit-Sperre: einschalten mit PIN, lockern und ausschalten nur mit PIN', (tester) async {
+    await tester.runAsync(() => db.setLimit('com.example.chat', 30));
+    android.overlay = false; // Freigabe fehlt noch
+    final system = FakeSystem();
+    final state = await start(tester, system: system);
+    await tester.tap(find.byIcon(Icons.insights_outlined));
+    await tester.pump(const Duration(seconds: 1));
+    final label = find.text('Apps sperren, wenn das Limit erreicht ist', skipOffstage: false);
+    await tester.ensureVisible(label);
+    await tester.pump();
+    expect(find.text('Sonst gibt es nur eine Benachrichtigung'), findsOneWidget);
+
+    Future<void> enterPin(String pin) async {
+      await tester.enterText(find.byType(TextField), pin);
+      await tester.tap(find.text('OK'));
+      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 100)));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 500));
+    }
+
+    // Einschalten: Erklärung, PIN zweimal, dann Weg zur Overlay-Freigabe
+    await tester.tap(find.byType(Switch));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+    await tester.ensureVisible(find.text('Einrichten'));
+    await tester.pump();
+    await tester.tap(find.text('Einrichten'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(find.text('Sperr-PIN festlegen'), findsOneWidget);
+    await enterPin('1234');
+    expect(find.text('PIN wiederholen'), findsOneWidget);
+    await enterPin('1234');
+    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 200)));
+    await tester.pump(const Duration(seconds: 1));
+    expect(android.blockPin, '1234');
+    expect(android.blockEnabled, isTrue);
+    expect(android.blockLimits, {'com.example.chat': 30}, reason: 'Gesamtlimit sperrt nicht');
+    expect(system.guided, contains('overlay'));
+    expect(find.text('Freigabe „Über anderen Apps einblenden“ fehlt'), findsOneWidget);
+
+    // Strenger geht ohne PIN, lockern/entfernen nur mit PIN
+    expect(state.limitChangeNeedsPin('com.example.chat', 20), isFalse);
+    expect(state.limitChangeNeedsPin('com.example.chat', 45), isTrue);
+    expect(state.limitChangeNeedsPin('com.example.chat', null), isTrue);
+    expect(state.limitChangeNeedsPin('*', null), isFalse);
+    expect(state.limitChangeNeedsPin('com.example.neu', 10), isFalse);
+
+    // Ausschalten: falsche PIN hält die Sperre an, richtige schaltet aus
+    await tester.tap(find.byType(Switch));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+    await enterPin('0000');
+    expect(find.text('Falsche PIN'), findsOneWidget);
+    expect(android.blockEnabled, isTrue);
+    await enterPin('1234');
+    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 200)));
+    await tester.pump(const Duration(seconds: 1));
+    expect(android.blockEnabled, isFalse);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('Cookie-Zähler: Menü mit Erklärung und Shop', (tester) async {
     await start(tester);
     await tester.tap(find.byIcon(Icons.emoji_events_outlined));

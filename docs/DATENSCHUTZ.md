@@ -37,6 +37,10 @@ Es werden keine Daten an Dritte oder an den Entwickler übertragen. Es gibt kein
 | Benachrichtigungszugriff (optional) | Medienwiedergabe erkennen und Benachrichtigungen pro App zählen |
 | Benachrichtigungen senden | Hinweis bei erreichtem Tageslimit und bei neuen Erfolgen |
 | Biometrie | Optionale App-Sperre |
+| Über anderen Apps einblenden (optional) | Limit-Sperre: Sperrbildschirm über Apps, deren Tageslimit erreicht ist |
+| Vordergrund-Dienst, Start nach Neustart (nur mit Limit-Sperre) | Die Sperre bleibt aktiv, auch wenn GetAddicted geschlossen ist; stille Benachrichtigung „Limit-Sperre aktiv“ |
+
+Die Sperr-PIN der Limit-Sperre wird nur als gesalzener Hash gespeichert, zusammen mit den Limits verschlüsselt (Schlüssel im Android-Keystore).
 
 Alle Berechtigungen lassen sich jederzeit in den Android-Einstellungen entziehen.
 
