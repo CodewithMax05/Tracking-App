@@ -344,3 +344,12 @@ int resolveCategory(String package, AppInfo? info, {int? userChoice}) {
   if (info?.isSystem ?? false) return AppCategory.system;
   return AppCategory.unknown;
 }
+
+/// Kurzvideo-Apps, die als Video eingeordnet sind, aber zum Scrollen
+/// gemacht sind (TikTok).
+const _scrollVideoApps = {'com.zhiliaoapp.musically', 'com.ss.android.ugc.trill'};
+
+/// Zählt die App für Scroll-Marathons? Social Media (Instagram, Snapchat,
+/// Reddit, X …) und TikTok.
+bool isScrollApp(String pkg, int category) =>
+    category == AppCategory.social || _scrollVideoApps.contains(pkg);

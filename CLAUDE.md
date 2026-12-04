@@ -269,6 +269,14 @@ Aktueller Stand (02.12.2026): **M0 bis M5 erledigt, M6 vorbereitet** (Signierung
 - **Neuer Tag beim Öffnen:** War man auf "heute", zeigt die App schon immer den neuen Tag (`_followsNow`). Neu: Auch wer vorher in einem alten Zeitraum war, landet nach einem Tageswechsel wieder bei "heute" (`_pausedDay`). Bleibt die App über Mitternacht offen, springt "heute" beim minütlichen Sammeln mit.
 - **Nachrichten in den App-Details:** Bei Apps der Kategorie Kommunikation heißt die Kachel "Nachrichten (ca.)" (= gezählte Benachrichtigungen, kein Inhalt) und steht immer da; ohne Benachrichtigungszugriff "–" plus Knopf "Zugriff erlauben, um Nachrichten zu zählen" (`openGuided('media')`).
 
+### Wiedergaben, Reaktionszeit, Scroll-Marathons (04.12.2026, Version 1.0.7)
+
+- **Engine** (`summarize`, session_builder.dart): `AppUsageSummary.mediaPlays` (Mediensitzungen, die im Tag beginnen), `reactionTime`/`reactions` über `reactionsOf()` (pro Öffnen die Zeit seit der ersten unbeantworteten Benachrichtigung davor; Benachrichtigung bei offener App zählt nicht; über `maxReaction` = 60 min auch nicht).
+- **Scroll-Marathons** (`scrollMarathons()` in usage/insights.dart): aktive Sitzungen in Scroll-Apps (`isScrollApp`: Kategorie Social + TikTok) ab `scrollMarathonMin` = 20 min am Stück, Lücken bis 30 s verbinden. Aggregator ermittelt sie mit `resolveCategory` pro Tag.
+- **Schema 12:** `daily_app_stats.media_plays|reaction_ms|reactions|scroll_marathons`, `daily_stats.scroll_marathons|longest_scroll_ms|longest_scroll_pkg` (alle per `_addColumn`, Migrationstest "Update von Schema 11"). `engineVersion` 8 → Tage mit Rohdaten werden neu berechnet; ältere Tage haben 0.
+- **Anzeige:** App-Details (Kacheln je nach App, paarweise): "Nachrichten (ca.)" + "Reaktionszeit Ø" (Kommunikation), "Medien abgespielt" + "Wiedergaben", "Scroll-Marathons" (Scroll-Apps). Auswertung: Karte "Scroll-Marathons" (7/14 Tage, längster der letzten 7 Tage mit App und Tag). Neuer Erfolg **Scroll-Marathon** (id `scroll`, 1/10/25/50/100/250). Reels/Shorts zählen geht nicht (bräuchte Bildschirm-Mitlesen per Bedienungshilfe, bewusst ausgeschlossen).
+- Tests: `test/extras_test.dart` (Reaktionszeit, Scroll-Marathons, Aggregator speichert alles pro Tag).
+
 ## Code-Struktur
 
 - `packages/usage_collector/` – lokales Flutter-Plugin (Kotlin `UsageCollector.kt` + `UsageCollectorPlugin.kt`, `DatabaseKeyStore.kt`, `Notifier.kt`, `MediaListenerService.kt` + `MediaLog.kt`, Dart-Klasse `UsageCollector`, Modelle in `lib/src/models.dart`). Kanal: `com.codewithmax.usage_collector`.

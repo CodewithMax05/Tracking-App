@@ -31,6 +31,12 @@ class InsightsData {
 
   final List<LimitStatus> limits;
 
+  /// Scroll-Marathons pro Tag (14 Tage, wie [days])
+  final List<int> scroll;
+
+  /// Längster Scroll-Marathon der letzten 7 Tage: Dauer, App, Tag
+  final (Duration, String?, DateTime?) longestScroll;
+
   const InsightsData({
     required this.days,
     required this.night,
@@ -42,6 +48,8 @@ class InsightsData {
     required this.comparedDays,
     required this.changes,
     required this.limits,
+    this.scroll = const [],
+    this.longestScroll = (Duration.zero, null, null),
   });
 
   /// Veränderung zur Vorwoche (null = Vorwoche ohne Daten).
@@ -151,6 +159,15 @@ class InsightsRepository {
     final beforeApps = await appTimeBetween(db, lastStart, sameTimeDaysAgo(now, 7), launchers);
     Duration sum(Map<String, Duration> m) => m.values.fold(Duration.zero, (s, v) => s + v);
 
+    // --- Scroll-Marathons ---
+    final scroll = [for (final d in dayList) stats[dayKey(d)]?.scrollMarathons ?? 0];
+    var longestScroll = (Duration.zero, null as String?, null as DateTime?);
+    for (final d in dayList.skip(dayList.length - 7)) {
+      final s = stats[dayKey(d)];
+      if (s == null || s.longestScrollMs <= longestScroll.$1.inMilliseconds) continue;
+      longestScroll = (Duration(milliseconds: s.longestScrollMs), s.longestScrollPkg, d);
+    }
+
     // --- Tageslimits ---
     final todayApps = await usedToday(db, today);
 
@@ -165,6 +182,8 @@ class InsightsRepository {
       comparedDays: compared,
       changes: biggestChanges(nowApps, beforeApps),
       limits: limitStatuses(await db.limits(), todayApps),
+      scroll: scroll,
+      longestScroll: longestScroll,
     );
   }
 }

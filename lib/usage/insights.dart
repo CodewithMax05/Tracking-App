@@ -111,3 +111,55 @@ List<LimitStatus> limitStatuses(Map<String, int> limitMinutes, Map<String, Durat
   for (final MapEntry(key: pkg, value: m) in limitMinutes.entries)
     LimitStatus(pkg, Duration(minutes: m), usedToday[pkg] ?? Duration.zero),
 ]..sort((a, b) => b.fraction.compareTo(a.fraction));
+
+/// Ab so langer Zeit am Stück in einer Social-Media-App ist es ein
+/// Scroll-Marathon.
+const scrollMarathonMin = Duration(minutes: 20);
+
+/// Kurze Unterbrechungen (Benachrichtigung, App-Wechsel hin und zurück)
+/// unterbrechen einen Marathon nicht.
+const scrollMarathonGap = Duration(seconds: 30);
+
+/// Scroll-Marathons: Sitzungen in "Scroll-Apps" ([isScroll], z. B. Social
+/// Media) von mindestens [scrollMarathonMin] am Stück.
+({int count, Duration longest, String? longestPkg, Map<String, int> perApp}) scrollMarathons(
+  Iterable<Session> sessions,
+  bool Function(String package) isScroll,
+) {
+  final byApp = <String, List<Session>>{};
+  for (final s in sessions) {
+    if (s.type != SessionType.active || !isScroll(s.package)) continue;
+    byApp.putIfAbsent(s.package, () => []).add(s);
+  }
+  var count = 0;
+  var longest = Duration.zero;
+  String? longestPkg;
+  final perApp = <String, int>{};
+  void finish(String pkg, DateTime from, DateTime to) {
+    final d = to.difference(from);
+    if (d < scrollMarathonMin) return;
+    count++;
+    perApp[pkg] = (perApp[pkg] ?? 0) + 1;
+    if (d > longest) {
+      longest = d;
+      longestPkg = pkg;
+    }
+  }
+
+  for (final MapEntry(key: pkg, value: list) in byApp.entries) {
+    list.sort((a, b) => a.start.compareTo(b.start));
+    var from = list.first.start;
+    var to = list.first.end;
+    for (final s in list.skip(1)) {
+      if (s.start.difference(to) <= scrollMarathonGap) {
+        if (s.end.isAfter(to)) to = s.end;
+      } else {
+        finish(pkg, from, to);
+        from = s.start;
+        to = s.end;
+      }
+    }
+    finish(pkg, from, to);
+  }
+  return (count: count, longest: longest, longestPkg: longestPkg, perApp: perApp);
+}

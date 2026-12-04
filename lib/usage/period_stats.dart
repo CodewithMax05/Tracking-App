@@ -38,6 +38,16 @@ class AppTotal {
   /// Benachrichtigungen (bei Messengern ungefähr die Nachrichten)
   final int notifications;
 
+  /// Gestartete Wiedergaben (Musik/Video)
+  final int mediaPlays;
+
+  /// Reaktionszeit auf Benachrichtigungen: Summe und Anzahl
+  final Duration reactionTime;
+  final int reactions;
+
+  /// Scroll-Marathons (ab 20 min am Stück)
+  final int scrollMarathons;
+
   const AppTotal(
     this.package, {
     this.active = Duration.zero,
@@ -45,6 +55,10 @@ class AppTotal {
     this.launches = 0,
     this.media = Duration.zero,
     this.notifications = 0,
+    this.mediaPlays = 0,
+    this.reactionTime = Duration.zero,
+    this.reactions = 0,
+    this.scrollMarathons = 0,
   });
 
   Duration get total => active + service;

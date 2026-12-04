@@ -100,7 +100,7 @@ class AchievementRepository {
     }
 
     var total = Duration.zero, best = Duration.zero;
-    var longest = 0, golden = 0, daysUsed = 0;
+    var longest = 0, golden = 0, daysUsed = 0, scroll = 0;
     // Beste Zeit an einem Tag je Tageszeit ("Rund um die Uhr")
     final bestWindows = List.filled(dayCycleWindows.length, Duration.zero);
     final byDay = <int, int>{};
@@ -111,6 +111,7 @@ class AchievementRepository {
       if (d.appTimeMs > 0) daysUsed++;
       byDay[d.dayKey] = d.appTimeMs;
       if ((d.longestSessionMs ?? 0) > longest) longest = d.longestSessionMs!;
+      scroll += d.scrollMarathons;
       final hourly = decodeHourly(d.hourlySec);
       for (final (w, (_, from, to, _)) in dayCycleWindows.indexed) {
         var sum = Duration.zero;
@@ -212,6 +213,7 @@ class AchievementRepository {
       maxAppsPerDay: maxOf(appsPerDay.values),
       totalApps: daysPerApp.length,
       bestWindows: bestWindows,
+      scrollMarathons: scroll,
       maxNotificationsPerDay: maxOf(notifPerDay.values),
       totalMedia: media,
       totalBytes: bytes,

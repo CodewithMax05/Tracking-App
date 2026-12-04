@@ -38,7 +38,8 @@ void main() {
   }
 
   Future<Set<String>> columns(AppDatabase db, String table) async => {
-    for (final r in await db.customSelect('PRAGMA table_info($table)').get()) r.read<String>('name'),
+    for (final r in await db.customSelect('PRAGMA table_info($table)').get())
+      r.read<String>('name'),
   };
 
   Future<void> expectCurrent() async {
@@ -50,7 +51,11 @@ void main() {
       expect(day?.appTimeMs, 3600000, reason: 'Nutzungsdaten bleiben erhalten');
       expect(
         await columns(db, 'daily_stats'),
-        containsAll(['background_ms', 'golden_ms', 'hourly_sec']),
+        containsAll(['background_ms', 'golden_ms', 'hourly_sec', 'scroll_marathons']),
+      );
+      expect(
+        await columns(db, 'daily_app_stats'),
+        containsAll(['media_plays', 'reaction_ms', 'reactions', 'scroll_marathons']),
       );
       expect(await columns(db, 'cookie_ledger'), contains('ref'));
       expect(await columns(db, 'achievements'), contains('claimed_at'));
@@ -74,9 +79,19 @@ void main() {
     'ALTER TABLE daily_stats DROP COLUMN golden_ms',
   ];
   const hourlyOf11 = ['ALTER TABLE daily_stats DROP COLUMN hourly_sec'];
+  const extrasOf12 = [
+    'ALTER TABLE daily_app_stats DROP COLUMN media_plays',
+    'ALTER TABLE daily_app_stats DROP COLUMN reaction_ms',
+    'ALTER TABLE daily_app_stats DROP COLUMN reactions',
+    'ALTER TABLE daily_app_stats DROP COLUMN scroll_marathons',
+    'ALTER TABLE daily_stats DROP COLUMN scroll_marathons',
+    'ALTER TABLE daily_stats DROP COLUMN longest_scroll_ms',
+    'ALTER TABLE daily_stats DROP COLUMN longest_scroll_pkg',
+  ];
 
   test('Update von Schema 8 (Stand vor Cookies und Shop)', () async {
     await createOld(8, [
+      ...extrasOf12,
       ...hourlyOf11,
       ...extrasOf10,
       'DROP INDEX cookie_ledger_ref',
@@ -90,12 +105,22 @@ void main() {
   test('Halb abgebrochener Umbau von 8 (Fehler beim Freund am 03.12.)', () async {
     // Schritt 9 lief durch (Tabellen mit Spalte ref angelegt), Schritt 10
     // brach bei "ref noch einmal anlegen" ab; Version blieb 8
-    await createOld(8, [...hourlyOf11, ...extrasOf10, 'DROP INDEX cookie_ledger_ref']);
+    await createOld(8, [
+      ...extrasOf12,
+      ...hourlyOf11,
+      ...extrasOf10,
+      'DROP INDEX cookie_ledger_ref',
+    ]);
     await expectCurrent();
   });
 
   test('Update von Schema 10', () async {
-    await createOld(10, hourlyOf11);
+    await createOld(10, [...extrasOf12, ...hourlyOf11]);
+    await expectCurrent();
+  });
+
+  test('Update von Schema 11 (Wiedergaben, Reaktionszeit, Scroll-Marathons)', () async {
+    await createOld(11, extrasOf12);
     await expectCurrent();
   });
 

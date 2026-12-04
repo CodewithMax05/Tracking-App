@@ -71,6 +71,13 @@ class DailyAppStats extends Table {
   /// Anzahl Benachrichtigungen (seit Schema 5)
   IntColumn get notifications => integer().withDefault(const Constant(0))();
 
+  /// Seit Schema 12: gestartete Wiedergaben, Reaktionszeit auf
+  /// Benachrichtigungen (Summe ms + Anzahl), Scroll-Marathons
+  IntColumn get mediaPlays => integer().withDefault(const Constant(0))();
+  IntColumn get reactionMs => integer().withDefault(const Constant(0))();
+  IntColumn get reactions => integer().withDefault(const Constant(0))();
+  IntColumn get scrollMarathons => integer().withDefault(const Constant(0))();
+
   @override
   Set<Column> get primaryKey => {dayKey, packageName};
 }
@@ -104,6 +111,12 @@ class DailyStats extends Table {
   /// Schema 11, null = wird aus den Sitzungen nachgeholt). Für den Erfolg
   /// "Rund um die Uhr" (Zeit in bestimmten Tageszeiten).
   TextColumn get hourlySec => text().nullable()();
+
+  /// Scroll-Marathons des Tages (seit Schema 12): Anzahl, längster und
+  /// in welcher App
+  IntColumn get scrollMarathons => integer().withDefault(const Constant(0))();
+  IntColumn get longestScrollMs => integer().withDefault(const Constant(0))();
+  TextColumn get longestScrollPkg => text().nullable()();
 
   @override
   Set<Column> get primaryKey => {dayKey};
@@ -246,7 +259,7 @@ class AppDatabase extends _$AppDatabase {
   /// 9 = Cookies, Abholen von Erfolgen, Shop, 10 = Schlüssel für
   /// Gutschriften, vorberechnete Tageskennzahlen.
   @override
-  int get schemaVersion => 11;
+  int get schemaVersion => 12;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -312,6 +325,23 @@ class AppDatabase extends _$AppDatabase {
       }
       if (from < 11) {
         await _addColumn(m, dailyStats, dailyStats.hourlySec);
+      }
+      if (from < 12) {
+        for (final c in [
+          dailyAppStats.mediaPlays,
+          dailyAppStats.reactionMs,
+          dailyAppStats.reactions,
+          dailyAppStats.scrollMarathons,
+        ]) {
+          await _addColumn(m, dailyAppStats, c);
+        }
+        for (final c in [
+          dailyStats.scrollMarathons,
+          dailyStats.longestScrollMs,
+          dailyStats.longestScrollPkg,
+        ]) {
+          await _addColumn(m, dailyStats, c);
+        }
       }
     },
     beforeOpen: (details) async {

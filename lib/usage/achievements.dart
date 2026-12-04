@@ -50,6 +50,9 @@ class AchievementInput {
   /// Tage, an denen die goldene Stunde mindestens 15 min genutzt wurde
   final int goldenHoursUsed;
 
+  /// Scroll-Marathons insgesamt (Social Media ab 20 min am Stück)
+  final int scrollMarathons;
+
   /// Meiste App-Zeit an einem Wochenende (Sa + So)
   final Duration bestWeekend;
 
@@ -67,6 +70,7 @@ class AchievementInput {
     this.maxAppsPerDay = 0,
     this.totalApps = 0,
     this.bestWindows = const [],
+    this.scrollMarathons = 0,
     this.maxNotificationsPerDay = 0,
     this.totalMedia = Duration.zero,
     this.totalBytes = 0,
@@ -287,6 +291,15 @@ final achievementDefs = <AchievementDef>[
     unit: AchievementUnit.count,
     tiers: const [1, 5, 20, 50, 100],
     value: (i) => i.goldenHoursUsed,
+  ),
+  AchievementDef(
+    id: 'scroll',
+    title: 'Scroll-Marathon',
+    description: '{}× 20 min am Stück in Social Media',
+    icon: Icons.swipe_up_rounded,
+    unit: AchievementUnit.count,
+    tiers: const [1, 10, 25, 50, 100, 250],
+    value: (i) => i.scrollMarathons,
   ),
   AchievementDef(
     id: 'weekend',

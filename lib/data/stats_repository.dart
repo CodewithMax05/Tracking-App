@@ -139,6 +139,10 @@ class StatsRepository {
             active: Duration(milliseconds: r.activeMs),
             service: Duration(milliseconds: r.serviceMs),
             launches: r.launches,
+            mediaPlays: r.mediaPlays,
+            reactionTime: Duration(milliseconds: r.reactionMs),
+            reactions: r.reactions,
+            scrollMarathons: r.scrollMarathons,
           )
         else
           AppTotal(package),

@@ -73,6 +73,7 @@ class InsightsScreen extends StatelessWidget {
                   right: [
                     _UnlocksCard(data: data),
                     _NightCard(state: state, data: data),
+                    _ScrollCard(state: state, data: data),
                   ],
                 ),
               ],
@@ -633,6 +634,64 @@ class _Stat extends StatelessWidget {
 }
 
 /// Kompakte App-Zeile (Icon, Name, optional Fortschritt), öffnet Details.
+/// Scroll-Marathons: ab 20 min am Stück in Social Media (und TikTok).
+class _ScrollCard extends StatelessWidget {
+  final AppState state;
+  final InsightsData data;
+
+  const _ScrollCard({required this.state, required this.data});
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final c = theme.colorScheme;
+    final week = data.scroll.length > 7 ? data.scroll.sublist(data.scroll.length - 7) : data.scroll;
+    final count7 = week.fold(0, (s, n) => s + n);
+    final count14 = data.scroll.fold(0, (s, n) => s + n);
+    final (longest, pkg, day) = data.longestScroll;
+    return GlassPanel(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          _title(
+            context,
+            'Scroll-Marathons',
+            subtitle: 'Ab ${scrollMarathonMin.inMinutes} min am Stück in Social Media',
+          ),
+          Row(
+            children: [
+              _Stat(label: 'Letzte 7 Tage', value: '$count7'),
+              const SizedBox(width: 8),
+              _Stat(label: 'Letzte 14 Tage', value: '$count14'),
+            ],
+          ),
+          const SizedBox(height: 12),
+          if (pkg != null && day != null) ...[
+            Text('Längster Marathon (7 Tage)', style: theme.textTheme.labelLarge),
+            _AppLine(
+              state: state,
+              package: pkg,
+              subtitle: formatDay(day),
+              trailing: Text(
+                formatCompact(longest),
+                style: theme.textTheme.titleSmall!.copyWith(
+                  fontWeight: FontWeight.w800,
+                  color: c.onSurface,
+                ),
+              ),
+            ),
+          ] else
+            Text(
+              'Noch kein Scroll-Marathon. Ab ${scrollMarathonMin.inMinutes} min am Stück in '
+              'Instagram, TikTok, Snapchat & Co. zählt einer.',
+              style: theme.textTheme.bodyMedium!.copyWith(color: c.onSurfaceVariant),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
 class _AppLine extends StatelessWidget {
   final AppState state;
   final String package;

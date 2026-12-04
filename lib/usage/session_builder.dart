@@ -72,8 +72,20 @@ class AppUsageSummary {
   int launches = 0;
   int notifications = 0;
 
+  /// Wie oft eine Wiedergabe (Musik/Video) gestartet wurde
+  int mediaPlays = 0;
+
+  /// Reaktionszeit: Zeit von einer Benachrichtigung bis zum Öffnen der App
+  /// (Summe und Anzahl, siehe [reactionsOf])
+  Duration reactionTime = Duration.zero;
+  int reactions = 0;
+
   AppUsageSummary(this.package);
 }
+
+/// Längste Zeit zwischen Benachrichtigung und Öffnen, die noch als
+/// "Reaktion" zählt. Wer erst Stunden später reinschaut, hat nicht reagiert.
+const maxReaction = Duration(minutes: 60);
 
 /// Ergebnis für einen Zeitraum.
 class UsageReport {
@@ -433,14 +445,27 @@ UsageReport summarize(
       if (!s.start.isBefore(start)) a.launches++;
     } else if (s.type == SessionType.media) {
       a.media += clipped.duration;
+      if (!s.start.isBefore(start)) a.mediaPlays++;
     } else {
       a.foregroundService += clipped.duration;
     }
   }
 
+  final notified = <String, List<DateTime>>{};
   for (final (pkg, t) in r.notifications) {
     if (t.isBefore(start) || !t.isBefore(end)) continue;
     apps.putIfAbsent(pkg, () => AppUsageSummary(pkg)).notifications++;
+    notified.putIfAbsent(pkg, () => []).add(t);
+  }
+  for (final MapEntry(key: pkg, value: times) in notified.entries) {
+    final opens = [
+      for (final s in r.sessions)
+        if (s.package == pkg && s.type == SessionType.active) TimeSpan(s.start, s.end),
+    ];
+    final (total, count) = reactionsOf(times, opens);
+    apps[pkg]!
+      ..reactionTime = total
+      ..reactions = count;
   }
 
   var screenOn = Duration.zero;
@@ -540,4 +565,31 @@ List<Session> _merge(List<Session> sessions, Duration gap) {
   }
   result.sort((a, b) => a.start.compareTo(b.start));
   return result;
+}
+
+/// Reaktionszeiten einer App: Für jedes Öffnen ([opens], aktive Sitzungen)
+/// die Zeit seit der ersten Benachrichtigung davor, auf die noch nicht
+/// reagiert wurde. Benachrichtigungen, während die App ohnehin offen war,
+/// zählen nicht; Öffnen nach mehr als [maxReaction] auch nicht.
+/// Ergebnis: (Summe, Anzahl).
+(Duration, int) reactionsOf(List<DateTime> notifications, List<TimeSpan> opens) {
+  final sorted = [...opens]..sort((a, b) => a.start.compareTo(b.start));
+  final times = [...notifications]..sort();
+  var total = Duration.zero;
+  var count = 0;
+  DateTime? usedOpen;
+  for (final t in times) {
+    // App war gerade offen: keine Reaktion nötig
+    if (sorted.any((o) => !o.start.isAfter(t) && o.end.isAfter(t))) continue;
+    final next = sorted.where((o) => !o.start.isBefore(t)).firstOrNull;
+    if (next == null) continue;
+    // Mehrere Nachrichten vor demselben Öffnen: nur die erste zählt
+    if (next.start == usedOpen) continue;
+    final d = next.start.difference(t);
+    if (d > maxReaction) continue;
+    usedOpen = next.start;
+    total += d;
+    count++;
+  }
+  return (total, count);
 }

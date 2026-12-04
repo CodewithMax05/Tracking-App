@@ -5,6 +5,7 @@ import '../usage/insights.dart';
 import '../usage/period_stats.dart' show hourlyTotals;
 import '../usage/session_builder.dart';
 import '../usage/shop.dart';
+import '../util/categories.dart';
 import '../util/days.dart';
 import 'database.dart';
 
@@ -21,7 +22,7 @@ class DailyAggregator {
 
   /// Bei jeder Änderung an der Rechenlogik (Session-Engine, Aggregation)
   /// erhöhen. Dann werden beim nächsten Lauf alle Tage neu berechnet.
-  static const engineVersion = 7;
+  static const engineVersion = 8;
 
   DailyAggregator(this.db);
 
@@ -59,6 +60,13 @@ class DailyAggregator {
     );
 
     final key = dayKey(start);
+    // Scroll-Marathons: Social Media (und TikTok) ab 20 min am Stück
+    final infos = await db.appInfos();
+    final choices = await db.categoryChoicesMap();
+    final scroll = scrollMarathons(
+      report.sessions,
+      (pkg) => isScrollApp(pkg, resolveCategory(pkg, infos[pkg], userChoice: choices[pkg])),
+    );
     final extras = dayExtras([
       for (final s in report.sessions)
         if (s.type == SessionType.active && !launchers.contains(s.package))
@@ -78,6 +86,9 @@ class DailyAggregator {
         earlyMs: Value(extras.early.inMilliseconds),
         goldenMs: Value(extras.golden.inMilliseconds),
         hourlySec: Value(encodeHourly(extras.hourly)),
+        scrollMarathons: Value(scroll.count),
+        longestScrollMs: Value(scroll.longest.inMilliseconds),
+        longestScrollPkg: Value(scroll.longestPkg),
       ),
       perApp: [
         for (final a in report.apps.values)
@@ -89,6 +100,10 @@ class DailyAggregator {
             launches: a.launches,
             mediaMs: Value(a.media.inMilliseconds),
             notifications: Value(a.notifications),
+            mediaPlays: Value(a.mediaPlays),
+            reactionMs: Value(a.reactionTime.inMilliseconds),
+            reactions: Value(a.reactions),
+            scrollMarathons: Value(scroll.perApp[a.package] ?? 0),
           ),
       ],
       daySessions: [

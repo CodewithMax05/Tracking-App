@@ -214,6 +214,28 @@ class _AppDetailScreenState extends State<AppDetailScreen> {
       ),
     );
 
+    final mediaPlays = perDay.fold(0, (s, d) => s + d.mediaPlays);
+    final reactions = perDay.fold(0, (s, d) => s + d.reactions);
+    final reactionTime = perDay.fold(Duration.zero, (s, d) => s + d.reactionTime);
+    final scroll = perDay.fold(0, (s, d) => s + d.scrollMarathons);
+    final scrollApp = isScrollApp(widget.package, state.category(widget.package));
+    final counted = state.mediaAccess || notifications > 0;
+    final extra = <Widget>[
+      if (notifications > 0 || messenger)
+        tile(
+          // Bei Messengern ist jede Benachrichtigung meist eine Nachricht
+          messenger ? 'Nachrichten (ca.)' : 'Benachrichtigungen',
+          counted ? '$notifications' : '–',
+        ),
+      // Wie schnell du nach einer Nachricht reinschaust (Median wäre
+      // genauer, Durchschnitt reicht für ein Gefühl)
+      if (messenger || reactions > 0)
+        tile('Reaktionszeit Ø', reactions == 0 ? '–' : formatCompact(reactionTime ~/ reactions)),
+      if (media > Duration.zero) tile('Medien abgespielt', formatCompact(media)),
+      if (mediaPlays > 0) tile('Wiedergaben', '$mediaPlays×'),
+      if (scrollApp) tile('Scroll-Marathons', '$scroll'),
+    ];
+
     final statsCard = GlassPanel(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -243,35 +265,29 @@ class _AppDetailScreenState extends State<AppDetailScreen> {
                 tile('Tage genutzt', '${perDay.where((d) => d.active > Duration.zero).length}'),
             ],
           ),
-          if (notifications > 0 || media > Duration.zero || messenger) ...[
+          // Weitere Kennzahlen, je nach App (Messenger, Medien, Social Media)
+          for (var i = 0; i < extra.length; i += 2) ...[
             const SizedBox(height: 8),
             Row(
               children: [
-                if (notifications > 0 || messenger)
-                  tile(
-                    // Bei Messengern ist jede Benachrichtigung meist eine Nachricht
-                    messenger ? 'Nachrichten (ca.)' : 'Benachrichtigungen',
-                    state.mediaAccess || notifications > 0 ? '$notifications' : '–',
-                  ),
-                if ((notifications > 0 || messenger) && media > Duration.zero)
-                  const SizedBox(width: 8),
-                if (media > Duration.zero) tile('Medien abgespielt', formatCompact(media)),
+                extra[i],
+                if (i + 1 < extra.length) ...[const SizedBox(width: 8), extra[i + 1]],
               ],
             ),
-            // Ohne Benachrichtigungszugriff wird nichts gezählt
-            if (messenger && !state.mediaAccess)
-              Padding(
-                padding: const EdgeInsets.only(top: 4),
-                child: TextButton.icon(
-                  onPressed: () => state.system.openGuided(
-                    'media',
-                    hint: 'Bei GetAddicted den Benachrichtigungszugriff erlauben',
-                  ),
-                  icon: const Icon(Icons.notifications_active_outlined, size: 18),
-                  label: const Text('Zugriff erlauben, um Nachrichten zu zählen'),
-                ),
-              ),
           ],
+          // Ohne Benachrichtigungszugriff wird nichts gezählt
+          if (messenger && !state.mediaAccess)
+            Padding(
+              padding: const EdgeInsets.only(top: 4),
+              child: TextButton.icon(
+                onPressed: () => state.system.openGuided(
+                  'media',
+                  hint: 'Bei GetAddicted den Benachrichtigungszugriff erlauben',
+                ),
+                icon: const Icon(Icons.notifications_active_outlined, size: 18),
+                label: const Text('Zugriff erlauben, um Nachrichten zu zählen'),
+              ),
+            ),
         ],
       ),
     );
