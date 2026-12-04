@@ -442,7 +442,33 @@ void main() {
     expect(state.limitChangeNeedsPin('*', null), isFalse);
     expect(state.limitChangeNeedsPin('com.example.neu', 10), isFalse);
 
+    // PIN ändern mit zufälliger PIN: bleibt verborgen, kein Wiederholen nötig
+    await tester.ensureVisible(find.text('PIN ändern'));
+    await tester.pump();
+    await tester.tap(find.text('PIN ändern'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+    await enterPin('1234');
+    await tester.tap(find.text('Zufällige PIN erzeugen'));
+    await tester.pump();
+    final field = tester.widget<TextField>(find.byType(TextField));
+    expect(field.obscureText, isTrue, reason: 'erzeugte PIN bleibt verborgen');
+    final generated = field.controller!.text;
+    expect(generated, matches(RegExp(r'^\d{6}$')));
+    await tester.tap(find.byTooltip('PIN anzeigen'));
+    await tester.pump();
+    expect(tester.widget<TextField>(find.byType(TextField)).obscureText, isFalse);
+    await tester.tap(find.text('OK'));
+    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 200)));
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.text('PIN wiederholen'), findsNothing);
+    expect(android.blockPin, generated);
+    android.blockPin = '1234'; // für den Rest des Tests wieder bekannt
+
     // Ausschalten: falsche PIN hält die Sperre an, richtige schaltet aus
+    await tester.ensureVisible(find.byType(Switch));
+    await tester.pump();
     await tester.tap(find.byType(Switch));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 500));

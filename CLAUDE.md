@@ -258,6 +258,11 @@ Aktueller Stand (02.12.2026): **M0 bis M5 erledigt, M6 vorbereitet** (Signierung
 - Im Emulator end-to-end geprüft: Chrome/Messages mit 1-min-Limit → nach ~1 min Sperrbildschirm, falsche PIN abgewiesen, richtige PIN + 2 Bestätigungen → frei; "Zum Startbildschirm" → Sperre weg, erneut öffnen → sofort wieder gesperrt; Dienst startet nach Update neu.
 - Fehler gefunden durch Widget-Test: PIN-Dialog räumte seinen TextEditingController zu früh auf (`whenComplete(dispose)` während der Ausblend-Animation) → eigenes StatefulWidget `_PinDialog`.
 
+### Zufalls-PIN, Benachrichtigungen beim Öffnen weg (04.12.2026, Version 1.0.5)
+
+- PIN-Dialog (`_PinDialog` in ui/block_pin.dart): Augen-Symbol zum Anzeigen/Verbergen; beim Festlegen "Zufällige PIN erzeugen" (`randomPin`, 6 Ziffern, `Random.secure`), bleibt verborgen, kein Wiederholen nötig (Rückgabe `(pin, generated)`).
+- Zahl am App-Symbol (Samsung zählt die Benachrichtigungen der App in der Leiste): `MainActivity.onResume` entfernt beim Öffnen alle eigenen Benachrichtigungen außer dauerhaften (Limit-Sperre aktiv, deren Kanal hat ohnehin keinen Punkt). Im Emulator geprüft.
+
 ## Code-Struktur
 
 - `packages/usage_collector/` – lokales Flutter-Plugin (Kotlin `UsageCollector.kt` + `UsageCollectorPlugin.kt`, `DatabaseKeyStore.kt`, `Notifier.kt`, `MediaListenerService.kt` + `MediaLog.kt`, Dart-Klasse `UsageCollector`, Modelle in `lib/src/models.dart`). Kanal: `com.codewithmax.usage_collector`.

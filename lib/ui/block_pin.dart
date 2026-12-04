@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -6,28 +8,33 @@ import '../app_state.dart';
 /// Dialoge rund um die Limit-Sperre: Sperr-PIN festlegen und prüfen,
 /// Sperre einrichten.
 
-/// Neue Sperr-PIN festlegen (zweimal eingeben). null = abgebrochen.
+/// Neue Sperr-PIN festlegen. Selbst eingetippt: zweimal eingeben.
+/// "Zufällige PIN": wird erzeugt und bleibt verborgen (man kennt sie dann
+/// selbst nicht, außer man schaut mit dem Auge nach). null = abgebrochen.
 Future<String?> askNewBlockPin(BuildContext context) async {
   final first = await _pinDialog(
     context,
     title: 'Sperr-PIN festlegen',
     text:
         'Mit dieser PIN (4 bis 8 Ziffern) entsperrst du gesperrte Apps. '
-        'Tipp: Lass sie dir von jemand anderem setzen, dann hältst du dich leichter dran.',
+        'Tipp: Lass dir eine zufällige PIN erzeugen und gib sie jemand anderem, '
+        'dann hältst du dich leichter dran.',
+    allowGenerate: true,
   );
   if (first == null || !context.mounted) return null;
+  if (first.generated) return first.pin;
   final second = await _pinDialog(
     context,
     title: 'PIN wiederholen',
     text: 'Zur Sicherheit noch einmal.',
   );
   if (second == null || !context.mounted) return null;
-  if (first != second) {
+  if (first.pin != second.pin) {
     ScaffoldMessenger.of(context)
         .showSnackBar(const SnackBar(content: Text('Die PINs stimmen nicht überein.')));
     return null;
   }
-  return first;
+  return first.pin;
 }
 
 /// Sperr-PIN abfragen und prüfen. true = richtig.
@@ -35,9 +42,14 @@ Future<bool> confirmBlockPin(BuildContext context, AppState state, {required Str
   String? error;
   for (;;) {
     if (!context.mounted) return false;
-    final pin = await _pinDialog(context, title: 'Sperr-PIN eingeben', text: reason, error: error);
-    if (pin == null) return false;
-    final r = await state.verifyBlockPin(pin);
+    final entered = await _pinDialog(
+      context,
+      title: 'Sperr-PIN eingeben',
+      text: reason,
+      error: error,
+    );
+    if (entered == null) return false;
+    final r = await state.verifyBlockPin(entered.pin);
     if (r.ok) return true;
     error = r.wait > 0 ? 'Zu viele Versuche. Warte ${r.wait} Sekunden.' : 'Falsche PIN';
   }
@@ -150,24 +162,38 @@ Future<void> resetBlockPin(BuildContext context, AppState state) async {
   }
 }
 
-Future<String?> _pinDialog(
+Future<({String pin, bool generated})?> _pinDialog(
   BuildContext context, {
   required String title,
   required String text,
   String? error,
-}) => showDialog<String>(
+  bool allowGenerate = false,
+}) => showDialog<({String pin, bool generated})>(
   context: context,
-  builder: (_) => _PinDialog(title: title, text: text, error: error),
+  builder: (_) => _PinDialog(title: title, text: text, error: error, allowGenerate: allowGenerate),
 );
 
-/// PIN-Eingabe. Eigenes Widget, damit das Eingabefeld erst nach der
-/// Ausblend-Animation aufgeräumt wird.
+/// Zufällige 6-stellige PIN (sicherer Zufall).
+String randomPin() {
+  final r = Random.secure();
+  return List.generate(6, (_) => r.nextInt(10)).join();
+}
+
+/// PIN-Eingabe mit Augen-Symbol (anzeigen/verbergen) und auf Wunsch
+/// "Zufällige PIN erzeugen". Eigenes Widget, damit das Eingabefeld erst nach
+/// der Ausblend-Animation aufgeräumt wird.
 class _PinDialog extends StatefulWidget {
   final String title;
   final String text;
   final String? error;
+  final bool allowGenerate;
 
-  const _PinDialog({required this.title, required this.text, this.error});
+  const _PinDialog({
+    required this.title,
+    required this.text,
+    this.error,
+    this.allowGenerate = false,
+  });
 
   @override
   State<_PinDialog> createState() => _PinDialogState();
@@ -175,6 +201,8 @@ class _PinDialog extends StatefulWidget {
 
 class _PinDialogState extends State<_PinDialog> {
   final _controller = TextEditingController();
+  bool _visible = false;
+  bool _generated = false;
 
   @override
   void dispose() {
@@ -184,37 +212,70 @@ class _PinDialogState extends State<_PinDialog> {
 
   void _submit() {
     final pin = _controller.text;
-    if (pin.length >= 4) Navigator.of(context).pop(pin);
+    if (pin.length >= 4) Navigator.of(context).pop((pin: pin, generated: _generated));
   }
 
+  void _generate() => setState(() {
+    _controller.text = randomPin();
+    _generated = true;
+    _visible = false; // bleibt verborgen, bis man aufs Auge tippt
+  });
+
   @override
-  Widget build(BuildContext context) => AlertDialog(
-    title: Text(widget.title),
-    content: Column(
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(widget.text),
-        const SizedBox(height: 12),
-        TextField(
-          controller: _controller,
-          autofocus: true,
-          obscureText: true,
-          keyboardType: TextInputType.number,
-          maxLength: 8,
-          inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-          decoration: InputDecoration(
-            labelText: 'PIN',
-            errorText: widget.error,
-            border: const OutlineInputBorder(),
-          ),
-          onSubmitted: (_) => _submit(),
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return AlertDialog(
+      title: Text(widget.title),
+      content: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(widget.text),
+            const SizedBox(height: 12),
+            TextField(
+              controller: _controller,
+              autofocus: !widget.allowGenerate,
+              obscureText: !_visible,
+              keyboardType: TextInputType.number,
+              maxLength: 8,
+              inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+              decoration: InputDecoration(
+                labelText: 'PIN',
+                errorText: widget.error,
+                border: const OutlineInputBorder(),
+                suffixIcon: IconButton(
+                  tooltip: _visible ? 'PIN verbergen' : 'PIN anzeigen',
+                  onPressed: () => setState(() => _visible = !_visible),
+                  icon: Icon(_visible ? Icons.visibility_off_rounded : Icons.visibility_rounded),
+                ),
+              ),
+              // Selbst geändert: dann ist es keine erzeugte PIN mehr
+              onChanged: (_) {
+                if (_generated) setState(() => _generated = false);
+              },
+              onSubmitted: (_) => _submit(),
+            ),
+            if (widget.allowGenerate) ...[
+              TextButton.icon(
+                onPressed: _generate,
+                icon: const Icon(Icons.casino_rounded),
+                label: const Text('Zufällige PIN erzeugen'),
+              ),
+              if (_generated)
+                Text(
+                  'Eine zufällige PIN ist eingesetzt und bleibt verborgen. Mit dem Auge kannst du '
+                  'sie anzeigen, z. B. um sie jemandem zu geben.',
+                  style: theme.textTheme.bodySmall,
+                ),
+            ],
+          ],
         ),
+      ),
+      actions: [
+        TextButton(onPressed: () => Navigator.of(context).pop(), child: const Text('Abbrechen')),
+        FilledButton(onPressed: _submit, child: const Text('OK')),
       ],
-    ),
-    actions: [
-      TextButton(onPressed: () => Navigator.of(context).pop(), child: const Text('Abbrechen')),
-      FilledButton(onPressed: _submit, child: const Text('OK')),
-    ],
-  );
+    );
+  }
 }

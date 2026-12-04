@@ -39,6 +39,25 @@ class MainActivity : FlutterFragmentActivity() {
         pendingTab = intent?.getStringExtra("getaddicted.tab")
     }
 
+    /**
+     * Beim Öffnen die Benachrichtigungen der App wegräumen: Sie sind dann
+     * gesehen, und Samsung & Co. zählen sie sonst weiter als Zahl am
+     * App-Symbol. Was es abzuholen gibt, zeigt die App selbst (Punkte).
+     * Dauerhafte (Limit-Sperre aktiv) bleiben stehen.
+     */
+    override fun onResume() {
+        super.onResume()
+        try {
+            val nm = getSystemService(android.app.NotificationManager::class.java)
+            for (n in nm.activeNotifications) {
+                if (n.notification.flags and android.app.Notification.FLAG_ONGOING_EVENT != 0) continue
+                nm.cancel(n.tag, n.id)
+            }
+        } catch (e: Exception) {
+            // nicht schlimm
+        }
+    }
+
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         intent.getStringExtra("getaddicted.tab")?.let { pendingTab = it }
